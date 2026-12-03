@@ -244,7 +244,7 @@ export class GameManager {
     // 1. Argent d'abord (idempotent : `settle:<gameId>`).
     if (g.stake.buyInCents > 0) {
       const outcome = g.aborted ? "aborted" : g.result === "1-0" ? "white" : g.result === "0-1" ? "black" : "draw";
-      const plan = settleDuel(g.stake.buyInCents, g.white.userId, g.black.userId, outcome, this.cfg.rakeBps);
+      const plan = settleDuel(g.stake.buyInCents, g.white.userId, g.black.userId, outcome, this.cfg.duelRakeBps);
       await retry("règlement", () => applySettlement(this.ledger, g.gameId, g.stake.currency, plan, { gameId: g.gameId }));
       payouts = plan.payouts;
       rakeCents = plan.rakeCents;

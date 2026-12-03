@@ -13,7 +13,7 @@ const flagEmoji = (c: string) => (c ? String.fromCodePoint(...[...c].map((x) => 
 function nextPath(): string {
   if (typeof window === "undefined") return "/play";
   const n = new URLSearchParams(window.location.search).get("next") ?? "";
-  return /^\/(play|history|repertoire|direct|classement|profil|partie|amis|retransmissions|tournoi|tournois|club|clubs|analyse|defi|ordinateur)(\/[\w-]{1,64})?(\?[\w=&%,-]*)?$/.test(n) ? n : "/play";
+  return /^\/(play|history|repertoire|direct|classement|profil|partie|amis|retransmissions|tournoi|tournois|club|clubs|analyse|defi|ordinateur|portefeuille)(\/[\w-]{1,64})?(\?[\w=&%,-]*)?$/.test(n) ? n : "/play";
 }
 
 const KNOWN = "arena_has_account"; // ce navigateur a déjà un compte : on propose « Se connecter » d'abord
@@ -75,11 +75,11 @@ export default function Home() {
       <div className="hidden lg:flex lg:flex-col lg:gap-5">
         <p className="font-display text-5xl font-bold tracking-tight"><Logo /></p>
         <p className="max-w-[30ch] font-display text-3xl font-bold leading-tight">Les échecs en compétition, tous les soirs.</p>
-        <p className="max-w-[46ch] text-muted">Des tournois officiels tous les soirs avec une dotation garantie, des pronostics en direct sur les plus grands matchs, tes tournois de club programmés en 30 secondes. Chaque partie analysée par Stockfish 19.</p>
+        <p className="max-w-[46ch] text-muted">Des duels avec mise, des tournois payants tous les soirs avec une dotation garantie, tes tournois de club programmés en 30 secondes. Chaque partie analysée par Stockfish 19.</p>
         <LandingShowcase />
         <ul className="grid gap-2 text-sm text-muted">
           <li>🏆 Suisse ou élimination directe, de 3 à 128 joueurs : entrée, dotation, podium payé</li>
-          <li>📈 Pronostics en direct sur le Championnat du monde : cotes recalculées à chaque coup</li>
+          <li>⚔️ Duels avec mise : le gagnant empoche le pot, 5 % de commission seulement</li>
           <li>🏛 La page de ton club : classement du mois, annonces, batailles contre d'autres clubs</li>
           <li>🔗 « Joue contre moi » : un lien WhatsApp, ton ami joue même sans compte</li>
           <li>📚 Répertoire d'ouvertures construit à partir de tes parties</li>
@@ -189,7 +189,7 @@ export default function Home() {
           <ul className="grid gap-1.5">
             <li>♟ Parties rapides en bullet, blitz et rapide, avec classement Elo.</li>
             <li>🏆 Tournois suisse ou à élimination directe, de 3 à 128 joueurs, avec entrée et dotation : programmés à l'heure que tu veux, chaque semaine si tu veux, partagés par un lien.</li>
-            <li>📈 Pronostics en direct sur les grands matchs : des cotes qui bougent à chaque coup.</li>
+            <li>🪙 Un portefeuille clair : chaque mise, chaque gain, chaque commission, ligne par ligne.</li>
             <li>🏛 Clubs : la page de ton club, son classement interne et ses tournois.</li>
             <li>🔍 Analyse de chaque partie avec Stockfish 19, et essai de tes propres coups.</li>
             <li>📚 Répertoire d'ouvertures construit à partir de tes parties, avec exercices et armes secrètes analysées par Stockfish.</li>

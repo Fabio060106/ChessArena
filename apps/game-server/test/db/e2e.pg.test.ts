@@ -70,10 +70,13 @@ describe.skipIf(!pgAvailable())("bout en bout — PostgreSQL", () => {
       await new Promise((r) => c.emit("game:move", { gameId: g.gameId, uci, ply }, r));
     }
     const o = await over;
-    expect(o).toMatchObject({ result: "0-1", termination: "checkmate", rakeCents: 40 });
+    expect(o).toMatchObject({ result: "0-1", termination: "checkmate", rakeCents: 20 }); // duel : 5 %
     expect(o.ratingChanges![g.black.userId]).toEqual({ before: 1500, after: 1520 });
 
-    expect(await balance(g.black.userId)).toBe(10_000 - 200 + 360);
+    expect(await balance(g.black.userId)).toBe(10_000 - 200 + 380);
+    // portefeuille : mouvements lus dans PostgreSQL, du plus récent au plus ancien
+    const h = await new PgLedger(db.pool).history(acct.user(g.black.userId, "PLAY"), "PLAY", 10);
+    expect(h.map((x) => [x.key, x.amountCents])).toEqual([[`settle:${g.gameId}`, 380], [`lock:${g.gameId}`, -200], [`faucet:${g.black.userId}:welcome`, 10_000]]);
     const row = (await db.pool.query("SELECT * FROM games WHERE id = $1", [g.gameId])).rows[0];
     expect(row).toMatchObject({ result: "0-1", rated: true, black_rating_after: 1520, buy_in_cents: "200" });
     expect(row.pgn).toMatch(/Qh4#/);

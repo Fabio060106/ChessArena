@@ -16,8 +16,10 @@ export interface GameServerConfig {
   devAuth: boolean;
   databaseUrl: string;
   analysisUrl: string;
-  /** Rake en points de base : 1000 = 10 %. */
+  /** Commission des tournois, en points de base : 1000 = 10 %. */
   rakeBps: number;
+  /** Commission des duels (1 contre 1 avec mise) : 500 = 5 %. */
+  duelRakeBps: number;
   /** ADR-9 — interrupteur global argent réel. */
   realMoneyEnabled: boolean;
   /** Pays (ISO-3166) où l'argent réel est autorisé. Vide = nulle part. */
@@ -73,6 +75,7 @@ export const defaultConfig: GameServerConfig = {
   databaseUrl: "",
   analysisUrl: "http://localhost:4100",
   rakeBps: 1000,
+  duelRakeBps: 500,
   realMoneyEnabled: false,
   realMoneyCountries: [],
   firstMoveTimeoutMs: 20_000,
@@ -114,6 +117,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GameServerConf
     databaseUrl: env.DATABASE_URL ?? "",
     analysisUrl: env.ANALYSIS_URL ?? defaultConfig.analysisUrl,
     rakeBps: Number(env.RAKE_BPS ?? defaultConfig.rakeBps),
+    duelRakeBps: Number(env.DUEL_RAKE_BPS ?? defaultConfig.duelRakeBps),
     realMoneyEnabled: env.REAL_MONEY_ENABLED === "1",
     realMoneyCountries: (env.REAL_MONEY_COUNTRIES ?? "").split(",").map((s) => s.trim()).filter(Boolean),
     auditLogPath: env.AUDIT_LOG_PATH ?? defaultConfig.auditLogPath,

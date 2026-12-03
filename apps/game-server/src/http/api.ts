@@ -21,7 +21,10 @@ import { AccountError, type AccountService } from "../auth/accounts.js";
 import { tournamentCard, type TournamentStore } from "../tournaments/TournamentStore.js";
 import { ClubError, cleanDescription, cleanName, cleanPost, type ClubStore } from "../clubs/ClubStore.js";
 import { clubSeason, monthOf, officialSeason } from "../clubs/season.js";
-import { OFFICIAL_CREATOR, type ClubSeason, type SngSnapshot } from "@chessarena/shared";
+import { describeEntry } from "../settlement/walletLabels.js";
+import { acct, type Ledger } from "../settlement/ledger.js";
+import { DAILY_TOPUP } from "../dailyTopUp.js";
+import { OFFICIAL_CREATOR, type ClubSeason, type SngSnapshot, type WalletResponse } from "@chessarena/shared";
 
 /** Audience du jeton de service émis par le serveur web pour les routes /auth/* (jamais par un navigateur). */
 export const AUTH_SERVICE_AUDIENCE = "chessarena-auth-service";
@@ -75,6 +78,8 @@ export interface ApiDeps {
   clubs?: ClubStore;
   /** tournois : instantané en direct (en mémoire) ou enregistré, historique d'un joueur */
   tournaments?: { live(id: string): SngSnapshot | null; store: TournamentStore; showcase?(): { upcoming: SngSnapshot[]; running: SngSnapshot[] }; mine?(userId: string): SngSnapshot | null };
+  /** grand livre : solde et mouvements du portefeuille de jetons */
+  ledger?: Ledger;
   /** partie en cours d'un joueur (profil : bouton « Regarder ») */
   liveGameOf?: (userId: string) => string | null;
   /** modération du chat : privés de chat (mis à jour à chaud) */
@@ -687,6 +692,21 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
       send(200, { ok: true });
       return true;
     }
+    // portefeuille de jetons : solde, derniers mouvements en clair, commissions en vigueur
+    if (url.pathname === "/account/wallet" && req.method === "GET") {
+      const ledger = need(d.ledger);
+      const account = acct.user(claims.sub, "PLAY");
+      const raw = ledger.history ? await ledger.history(account, "PLAY", 60) : [];
+      const body: WalletResponse = {
+        balanceCents: await ledger.balance(account, "PLAY"),
+        entries: raw.map(describeEntry),
+        duelRakeBps: d.cfg.duelRakeBps, tournamentRakeBps: d.cfg.rakeBps,
+        dailyTopUp: { belowCents: DAILY_TOPUP.belowCents, amountCents: DAILY_TOPUP.amountCents },
+      };
+      send(200, body);
+      return true;
+    }
+
     if (url.pathname === "/account/leaderboard" && req.method === "GET") {
       const tc = url.searchParams.get("tc") ?? "blitz_3_0";
       if (!(tc in TIME_CONTROLS)) throw new HttpError(400, "BAD_TIME_CONTROL");

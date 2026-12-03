@@ -16,6 +16,7 @@ const LINKS = [
   ["/classement", "Classement"],
   ["/history", "Mes parties"],
   ["/repertoire", "Répertoire"],
+  ["/portefeuille", "Portefeuille"],
   ["/profil", "Mon profil"],
 ] as const;
 

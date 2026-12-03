@@ -732,6 +732,25 @@ export interface PredictionsMine {
   leaders: Array<{ userId: string; netCents: Cents; bets: number; won: number }>;
 }
 
+/** Portefeuille du joueur : solde et derniers mouvements, en clair. */
+export interface WalletEntry {
+  kind: "gift" | "duel" | "tournament" | "refund" | "other";
+  label: string;
+  /** positif = crédit, négatif = débit */
+  amountCents: Cents;
+  at: string;
+  href: string | null;
+}
+export interface WalletResponse {
+  balanceCents: Cents;
+  entries: WalletEntry[];
+  /** commissions en vigueur (points de base) : duels, tournois */
+  duelRakeBps: number;
+  tournamentRakeBps: number;
+  /** recharge du jour : en dessous de ce solde, +amount à la connexion (une fois par jour) */
+  dailyTopUp: { belowCents: Cents; amountCents: Cents };
+}
+
 export interface ServerToClientEvents {
   "queue:joined": (p: { timeControl: TimeControlId; stake: Stake }) => void;
   "queue:left": () => void;

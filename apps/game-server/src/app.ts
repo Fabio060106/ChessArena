@@ -22,6 +22,7 @@ function parseRelaySource(raw: string): { source: "lcc" | "lichess"; id: string;
 }
 import { CHALLENGE_TTL_MS, ChallengeService, type Challenge } from "./social/ChallengeService.js";
 import { LINK_CODE_RE, OpenChallengeService, type OpenChallenge } from "./social/OpenChallengeService.js";
+import { DAILY_TOPUP } from "./dailyTopUp.js";
 import { acct, InMemoryLedger, PgLedger, lockStakes, refundOrphanedEscrows, type Ledger } from "./settlement/ledger.js";
 import { ChatService } from "./social/ChatService.js";
 import { basicSignals, type BasicSignal } from "./fairplay/basicSignals.js";
@@ -80,9 +81,7 @@ interface SocketData {
 export type ArenaIO = Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
 type ArenaSocket = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
 
-/** Recharge quotidienne de jetons (bêta). */
-export const DAILY_TOPUP = { belowCents: 5_000, amountCents: 2_000 } as const;
-
+export { DAILY_TOPUP } from "./dailyTopUp.js";
 export interface GameServerDeps {
   pool?: pg.Pool;
   ledger?: Ledger;
@@ -201,7 +200,7 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
 
   const http = createServer((req, res) => {
     if (/^\/(admin|wallet|account|kyc|auth)\//.test(req.url ?? "")) {
-      void handleApi(req, res, { imports, relays, reviews, parseRelaySource, cfg, moderation, withdrawals, limits, kyc, deposits, killSwitch, geo, exporter, pool, repo, accounts, liveGameOf: (u) => games.activeGameOf(u)?.id ?? null, chatMuted,
+      void handleApi(req, res, { ledger, imports, relays, reviews, parseRelaySource, cfg, moderation, withdrawals, limits, kyc, deposits, killSwitch, geo, exporter, pool, repo, accounts, liveGameOf: (u) => games.activeGameOf(u)?.id ?? null, chatMuted,
         clubs, tournaments: { live: (id) => tournaments.get(id)?.snapshot() ?? null, store, showcase: () => tournaments.showcase(), mine: (u) => tournaments.activeFor(u)[0]?.snapshot() ?? null }, memoryReports,
       fairplayMem, isOnline: (u) => (io.of("/").adapter.rooms.get(userRoom(u))?.size ?? 0) > 0, kickUser: (u) => { for (const sk of io.of("/").sockets.values()) if (sk.data.user?.userId === u) sk.disconnect(true); } });
       return;

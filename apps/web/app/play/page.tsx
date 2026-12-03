@@ -21,6 +21,8 @@ import { MoveNav, usePlyKeys } from "../../components/MoveNav";
 import { replayFromSans } from "../../lib/replay";
 import { useAttention } from "../../hooks/useAttention";
 import { markWelcomed, WelcomeCard } from "../../components/WelcomeCard";
+import { BalancePill } from "../../components/BalancePill";
+import { refreshWallet } from "../../lib/wallet";
 import { LinkChallenge } from "../../components/LinkChallenge";
 import { OfficialBanner } from "../../components/OfficialBanner";
 import { RelayBanner } from "../../components/RelayBanner";
@@ -107,7 +109,7 @@ function Arena({ userId, flag, dev, inviteId, wantTournament = false }: { userId
     setBrowse(c >= liveLast ? null : c);
   }, [liveLast]);
   usePlyKeys(navPly, liveLast, go, !!view.start);
-  useEffect(() => { setConfirmResign(false); setShowResult(true); }, [view.phase]);
+  useEffect(() => { setConfirmResign(false); setShowResult(true); refreshWallet(); }, [view.phase]); // mise engagée, gain versé : solde à jour
   useEffect(() => { if (view.start) markWelcomed(); }, [view.start]); // première partie : plus de carte de bienvenue
   // onglet en arrière-plan : titre qui clignote quand c'est à moi (et notification au début d'une partie si déjà autorisée)
   useAttention({ myTurn: playing && isMyTurn(view), gameId: playing ? view.start?.gameId ?? null : null, opponent: (view.myColor === "w" ? view.start?.black.userId : view.start?.white.userId) ?? null });
@@ -227,6 +229,7 @@ function Arena({ userId, flag, dev, inviteId, wantTournament = false }: { userId
           {view.connected ? "connecté" : "reconnexion…"}
         </span>
         <div className="ml-auto flex items-center gap-1.5">
+          <BalancePill />
           <FlipButton onFlip={flip} className="!px-2 !py-1 text-xs" />
           {!dev && (
             <button type="button" title="Se déconnecter"

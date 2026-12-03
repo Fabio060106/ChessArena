@@ -171,14 +171,22 @@ describe("partie complète", () => {
 
     const blackId = start.black.userId;
     const whiteId = start.white.userId;
-    expect(o).toMatchObject({ result: "0-1", termination: "checkmate", rakeCents: 40 });
-    expect(o.payouts).toEqual({ [blackId]: 360, [whiteId]: 0 });
-    // faucet 10 000 − 200 + 360 pour le gagnant, 10 000 − 200 pour le perdant
-    expect(await server.ledger.balance(`user:${blackId}:PLAY`, "PLAY")).toBe(10_160);
+    // duel : commission de 5 % sur le pot (400 → 20)
+    expect(o).toMatchObject({ result: "0-1", termination: "checkmate", rakeCents: 20 });
+    expect(o.payouts).toEqual({ [blackId]: 380, [whiteId]: 0 });
+    // faucet 10 000 − 200 + 380 pour le gagnant, 10 000 − 200 pour le perdant
+    expect(await server.ledger.balance(`user:${blackId}:PLAY`, "PLAY")).toBe(10_180);
     expect(await server.ledger.balance(`user:${whiteId}:PLAY`, "PLAY")).toBe(9_800);
-    expect(await server.ledger.balance("house:rake:PLAY", "PLAY")).toBe(40);
+    expect(await server.ledger.balance("house:rake:PLAY", "PLAY")).toBe(20);
     expect((server.ledger as InMemoryLedger).totalOf("PLAY")).toBe(0); // partie double : Σ = 0
     expect(server.games.activeGames).toBe(0);
+
+    // portefeuille du gagnant : solde et mouvements en clair, commissions affichées
+    const w = (await (await fetch(`${url}/account/wallet`, { headers: { authorization: `Bearer ${token({ sub: blackId })}` } })).json()) as import("@chessarena/shared").WalletResponse;
+    expect(w.balanceCents).toBe(10_180);
+    expect(w.entries.map((e) => [e.label, e.amountCents])).toEqual([["Gain de duel", 380], ["Mise de duel", -200], ["Jetons de bienvenue", 10_000]]);
+    expect(w.entries[0]!.href).toBe(`/partie/${start.gameId}`);
+    expect([w.duelRakeBps, w.tournamentRakeBps]).toEqual([500, 1000]);
   });
 
   it("game:state diffusé aux deux joueurs avec horodatage serveur", async () => {
@@ -698,7 +706,7 @@ describe("anti-triche de base : signaux, signalement, revue par l'organisateur",
     expect(c.reports).toEqual(["fp-honnete : il jouait comme un moteur"]);
     expect(list.cases.some((x) => x.gameId === id && x.userId === "fp-honnete")).toBe(false);
 
-    const gone = once(suspect, "disconnect");
+    const gone = new Promise<void>((r) => suspect.once("disconnect", () => r()));
     expect((await post("/auth/admin/fairplay-review", { by: "Fabio060106", gameId: id, userId: "fp-suspect", verdict: "cheat" })).status).toBe(200);
     await gone;
     const after = (await (await post("/auth/admin/fairplay", { by: "Fabio060106" })).json()) as { cases: Array<{ gameId: string }> };

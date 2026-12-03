@@ -43,7 +43,12 @@ export interface Ledger {
   openEscrows(): Promise<Array<{ account: string; currency: Currency; balanceCents: Cents }>>;
   /** Apport net de chaque contrepartie à un escrow (pour rembourser à l'identique). */
   escrowContributions(escrowAccount: string, currency: Currency): Promise<EscrowContribution[]>;
+  /** Mouvements d'un compte, du plus récent au plus ancien (portefeuille du joueur). */
+  history?(account: string, currency: Currency, limit: number): Promise<HistoryEntry[]>;
 }
+
+/** Un mouvement sur un compte : la clé d'idempotence dit ce que c'était (mise, gain, entrée…). */
+export interface HistoryEntry { key: string; amountCents: Cents; at: string }
 
 // ─── Erreurs typées ──────────────────────────────────────────────────────────
 export class LedgerError extends Error {
@@ -264,6 +269,14 @@ export class PgLedger implements Ledger {
     this.opts.audit?.append("ledger.post", { key, currency, transactionId, postings, meta });
   }
 
+  async history(account: string, currency: Currency, limit: number): Promise<HistoryEntry[]> {
+    const r = await this.pool.query<{ key: string; amount: string; at: Date }>(
+      `SELECT t.idempotency_key AS key, e.amount_cents AS amount, e.created_at AS at
+         FROM ledger_entries e JOIN ledger_transactions t ON t.id = e.transaction_id
+        WHERE e.account = $1 AND e.currency = $2 ORDER BY e.id DESC LIMIT $3`, [account, currency, Math.max(1, Math.min(200, limit))]);
+    return r.rows.map((x) => ({ key: x.key, amountCents: Number(x.amount), at: x.at.toISOString() }));
+  }
+
   async balance(account: string, currency: Currency): Promise<Cents> {
     // comptes maison : pas de cache (cf. migration), lecture par somme des écritures
     const r = account.startsWith("house:")
@@ -358,7 +371,7 @@ function mapPgError(e: unknown, key: string, currency: Currency): unknown {
 // Mémoire (dev sans base, tests unitaires) — mêmes invariants, mêmes erreurs
 // ═════════════════════════════════════════════════════════════════════════════
 export class InMemoryLedger implements Ledger {
-  private entries: Array<Posting & { currency: Currency; key: string }> = [];
+  private entries: Array<Posting & { currency: Currency; key: string; at: string }> = [];
   private txs = new Map<string, { id: string; hash: string; currency: Currency }>();
   private balances = new Map<string, Cents>();
   private accountCurrency = new Map<string, Currency>();
@@ -386,10 +399,15 @@ export class InMemoryLedger implements Ledger {
     this.txs.set(key, { id, hash, currency });
     for (const p of postings) {
       this.accountCurrency.set(p.account, currency);
-      this.entries.push({ ...p, currency, key });
+      this.entries.push({ ...p, currency, key, at: new Date().toISOString() });
       this.balances.set(p.account, (this.balances.get(p.account) ?? 0) + p.amountCents);
     }
     return { status: "applied", transactionId: id };
+  }
+
+  async history(account: string, currency: Currency, limit: number): Promise<HistoryEntry[]> {
+    return this.entries.filter((e) => e.account === account && e.currency === currency).slice(-limit).reverse()
+      .map((e) => ({ key: e.key, amountCents: e.amountCents, at: e.at }));
   }
 
   async balance(account: string, currency: Currency): Promise<Cents> {
