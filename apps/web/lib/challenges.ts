@@ -4,6 +4,7 @@ import type { ChallengeAck, ChallengeUpdate, ChallengeView, LinkChallengeAck, Li
 import { getSocket, type AuthProvider, type ArenaSocket } from "./socket";
 import { TC_LABEL } from "./social";
 import { sound } from "./sound";
+import { refreshWallet } from "./wallet";
 
 /** Messages des refus de défi, pour le joueur. */
 export function challengeError(code: string | undefined, who?: string): string {
@@ -56,7 +57,10 @@ function notify(text: string): void {
 export function initChallenges(getAuth: AuthProvider): void {
   if (socket) return;
   socket = getSocket(getAuth);
+  // jetons de bienvenue ou recharge du jour crédités à la connexion : la pastille de solde suit
+  socket.on("connect", () => { setTimeout(refreshWallet, 800); });
   socket.on("tokens:gift", (g) => {
+    refreshWallet();
     notify(`🎁 Recharge du jour : +${g.amountCents / 100} jetons (solde : ${g.balanceCents / 100} jetons).`);
   });
   socket.on("challenge:incoming", (c) => {

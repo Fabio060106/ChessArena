@@ -1,4 +1,5 @@
 "use client";
+import { prizePlan } from "../lib/stakes";
 import { ShareButtons } from "./ShareButtons";
 import { memo, useEffect, useState } from "react";
 import { SITE_NAME } from "../lib/site";
@@ -129,7 +130,7 @@ export const TournamentHUD = memo(function TournamentHUD(p: Props) {
       ) : (
       <div className="panel relative overflow-hidden p-4">
         <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-gold/10 blur-2xl" />
-        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">Prizepool</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">Dotation</p>
         <p className="tabular font-display text-3xl font-bold text-gold">{formatMoney(prize.poolCents, t.currency)}</p>
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
           <dt className="text-muted">Entrées</dt>
@@ -364,7 +365,8 @@ function CreateForm({ busy, onCreate }: { busy: boolean; onCreate: (p: SngCreate
       </button>
     );
   }
-  const pool = Math.floor(entry * size * 0.9);
+  const structure = system === "swiss" && size >= 8 ? [5000, 3000, 2000] : [6500, 3500];
+  const plan = prizePlan(entry, size, structure);
   return (
     <form className="panel flex flex-col gap-3 p-3" onSubmit={(e) => { e.preventDefault(); onCreate({ size, timeControl: tc, buyInCents: entry, name: name.trim() || undefined, system, ...(system === "swiss" && rounds ? { rounds } : {}), ...(system === "arena" ? { arenaMinutes: minutes } : {}), ...(when === "time" ? { startsAt: new Date(startAt).toISOString(), ...(weekly ? { repeatWeekly: true } : {}) } : {}), ...(club && !(system === "arena" && battle) ? { clubSlug: club, ...(membersOnly ? { membersOnly: true } : {}) } : {}), ...(system === "arena" && battle ? { teamClubs: teams, teamLeaders: leaders } : {}) }); }}>
       <div className="flex items-center justify-between">
@@ -490,13 +492,25 @@ function CreateForm({ busy, onCreate }: { busy: boolean; onCreate: (p: SngCreate
           {ENTRIES.map((x) => <button key={x} type="button" aria-pressed={entry === x} onClick={() => setEntry(x)} className={`tabular ${pick} ${entry === x ? on : off}`}>{x === 0 ? "Gratuit" : x / 100}</button>)}
         </div>
       </div>
+      {entry > 0 && system !== "arena" && (
+        <div className="rounded-xl border border-gold/40 bg-gold/5 p-2.5 text-xs" aria-label="Dotation si complet">
+          <p className="flex flex-wrap justify-between gap-x-2 text-muted">
+            <span>{size} × {formatMoney(entry, "PLAY")} = {formatMoney(plan.grossCents, "PLAY")}</span>
+            <span>commission 10 % : −{formatMoney(plan.rakeCents, "PLAY")}</span>
+          </p>
+          <p className="mt-1 font-semibold text-gold">À gagner : {formatMoney(plan.netCents, "PLAY")}</p>
+          <p className="tabular mt-0.5 flex flex-wrap gap-x-3">{plan.prizes.map((c, i) => <span key={i}>{["🥇", "🥈", "🥉"][i]} {formatMoney(c, "PLAY")}</span>)}</p>
+          <p className="mt-1 text-[11px] text-muted">Si le tournoi n'est pas complet, la dotation suit le nombre d'inscrits.</p>
+        </div>
+      )}
+      {entry > 0 && system === "arena" && <p className="text-xs text-gold">Cagnotte si complet : {formatMoney(plan.netCents, "PLAY")} après 10 % de commission.</p>}
       <p className="text-xs leading-relaxed text-muted">
         {system === "arena"
-          ? `Jusqu'à ${size} joueurs pendant ${minutes} minutes : un nouvel adversaire dès que ta partie est finie, victoire 2 points, série 🔥 après deux victoires (victoires à 4). On peut arriver en cours de route.${entry > 0 ? ` Cagnotte ≈ ${formatMoney(pool, "PLAY")}.` : ""}`
+          ? `Jusqu'à ${size} joueurs pendant ${minutes} minutes : un nouvel adversaire dès que ta partie est finie, victoire 2 points, série 🔥 après deux victoires (victoires à 4). On peut arriver en cours de route.`
           : system === "swiss"
-          ? `${size} joueurs : ${swissRoundsFor(size, rounds)} rondes, tout le monde joue chaque ronde (victoire 1, nulle ½). Les rondes s'adaptent au nombre d'inscrits.${entry > 0 ? ` Cagnotte ≈ ${formatMoney(pool, "PLAY")} (${size >= 8 ? "50 % / 30 % / 20 %" : "65 % / 35 %"}).` : ""}`
+          ? `${size} joueurs : ${swissRoundsFor(size, rounds)} rondes, tout le monde joue chaque ronde (victoire 1, nulle ½). Les rondes s'adaptent au nombre d'inscrits.`
           : <>{(() => { const b = bracketInfo(size); return `${size} joueurs : ${b.rounds} tour${b.rounds > 1 ? "s" : ""}${b.byes > 0 ? `, ${b.byes} exempt${b.byes > 1 ? "s" : ""} au 1er tour (les mieux classés)` : ""}. `; })()}
-        En cas de nulle : revanche, puis Armageddon.{entry > 0 ? ` Cagnotte ≈ ${formatMoney(pool, "PLAY")} (65 % / 35 %).` : ""}</>}
+        En cas de nulle : revanche, puis Armageddon.</>}
         {" "}{system === "arena" && when !== "time" ? "Elle démarre quand tu la lances (au moins 3 inscrits)." : when === "time" && startAt ? `Départ automatique ${startsLabel(new Date(startAt).toISOString())} (au moins 3 inscrits) ; les inscrits restent libres de jouer d'autres parties jusqu'à 5 min avant.` : "Il démarre dès qu'il est complet, ou quand tu le lances."}
       </p>
       <button type="submit" disabled={busy || (system === "arena" && battle && teams.length < 2)} className="neon-btn rounded-lg px-3 py-2.5 font-semibold">{busy ? "Création…" : "Créer et m'inscrire"}</button>

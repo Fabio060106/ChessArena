@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import type { TimeControlId } from "@chessarena/shared";
 import { stakeLabel, waitingFor } from "../lib/queue";
+import { duelOutcome } from "../lib/stakes";
+import { formatMoney } from "../lib/tournament";
 
 const OPTIONS: Array<{ id: TimeControlId; label: string; family: string }> = [
   { id: "bullet_1_0", label: "1 + 0", family: "Bullet" },
@@ -64,6 +66,7 @@ export function Lobby({ queued, queuedStake, defaultStake, stats = {}, disabled,
             </button>
           ))}
         </div>
+        <StakeOutcome stake={stake} />
       </div>
       <div className="grid grid-cols-2 gap-2">
         {OPTIONS.map((o) => {
@@ -120,5 +123,20 @@ function LongWait({ onLeave }: { onLeave: () => void }) {
       <a href="/ordinateur" onClick={onLeave} className="font-semibold text-neon underline">Joue contre l'ordinateur</a> en attendant,
       ou <a href="/amis" onClick={onLeave} className="font-semibold text-neon underline">défie un ami par lien</a>.
     </p>
+  );
+}
+
+/** Ce que la mise choisie rapporte, avant de lancer la recherche : victoire, nulle, défaite. */
+function StakeOutcome({ stake }: { stake: number }) {
+  if (stake === 0) return <p className="mt-1.5 px-1 text-[11px] text-muted">Partie classée sans mise. Choisis une mise pour jouer le pot.</p>;
+  const o = duelOutcome(stake);
+  const m = (c: number) => formatMoney(c, "PLAY");
+  return (
+    <div className="mt-1.5 grid grid-cols-3 gap-1.5 text-center text-[11px]" aria-label="Gains possibles">
+      <span className="rounded-lg border border-win/40 bg-win/10 px-1 py-1"><b className="tabular block text-sm text-win">+{m(o.winCents - stake)}</b>victoire</span>
+      <span className="rounded-lg border border-line px-1 py-1"><b className="tabular block text-sm">{o.drawCents - stake < 0 ? "−" : "+"}{m(Math.abs(o.drawCents - stake))}</b>nulle</span>
+      <span className="rounded-lg border border-line px-1 py-1"><b className="tabular block text-sm text-muted">−{m(stake)}</b>défaite</span>
+      <span className="col-span-3 text-muted">Pot de {m(o.potCents)} · le gagnant reçoit {m(o.winCents)} (commission {m(o.rakeCents)}, 5 %)</span>
+    </div>
   );
 }

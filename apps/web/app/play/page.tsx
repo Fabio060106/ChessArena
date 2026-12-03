@@ -220,22 +220,22 @@ function Arena({ userId, flag, dev, inviteId, wantTournament = false }: { userId
 
   return (
     <main className="arena-app">
-      <header className="mx-auto flex h-13 max-w-[1400px] items-center gap-3 px-3 lg:px-6">
+      <header className="mx-auto flex h-13 max-w-[1400px] items-center gap-2 px-3 sm:gap-3 lg:px-6">
         <h1 className="font-display text-lg font-bold tracking-tight">
           <Logo />
         </h1>
         <span className={`flex items-center gap-1.5 text-xs ${view.connected ? "text-win" : "text-gold"}`}>
           <span className={`size-1.5 rounded-full ${view.connected ? "bg-win" : "animate-pulse bg-gold"}`} />
-          {view.connected ? "connecté" : "reconnexion…"}
+          <span className={view.connected ? "hidden sm:inline" : ""}>{view.connected ? "connecté" : "reconnexion…"}</span>
         </span>
         <div className="ml-auto flex items-center gap-1.5">
           <BalancePill />
           <FlipButton onFlip={flip} className="!px-2 !py-1 text-xs" />
           {!dev && (
-            <button type="button" title="Se déconnecter"
+            <button type="button" title="Se déconnecter" aria-label="Se déconnecter"
               onClick={() => void fetch("/api/session", { method: "DELETE" }).finally(() => { window.location.href = "/"; })}
               className="rounded-lg bg-surface-2 px-2 py-1.5 text-xs text-muted hover:text-text">
-              Quitter
+              <span className="sm:hidden" aria-hidden>⏻</span><span className="hidden sm:inline">Quitter</span>
             </button>
           )}
           <button type="button" onClick={() => updateSettings({ soundOn: !settings.soundOn })} aria-pressed={settings.soundOn}
