@@ -100,17 +100,20 @@ function rarity(fen, uci) {
   const rows = masterRows(fen);
   if (rows) {
     const total = rows.reduce((s, r) => s + r[1], 0);
-    const r = rows.find((x) => x[0] === uci);
-    const n = r ? r[1] : 0;
-    if (total >= 20 && n / total > 0.04) return null; // coup courant chez les maîtres
-    return { kind: n === 0 ? "inédit" : "rare", masters: n, total };
+    // assez de parties pour juger : la rareté vient des maîtres ; sinon, du livre d'ouvertures (plus bas)
+    if (total >= 30) {
+      const r = rows.find((x) => x[0] === uci);
+      const n = r ? r[1] : 0;
+      if (n / total > 0.02) return null; // joué par plus de 2 % des maîtres : de la théorie, pas une surprise
+      return { kind: n === 0 ? "inédit" : "rare", masters: n, total, reliable: true };
+    }
   }
   const after = book.lookup(play(fen, uci));
   const branches = book.branches(fen);
   const named = branches.find((b) => b.uci === uci);
-  if (!after && !named) return { kind: "hors-livre" };
+  if (!after && !named) return { kind: "hors-livre", reliable: false };
   const main = book.mainBranches(fen);
-  if (named && !main.some((b) => b.uci === uci)) return { kind: "rare", name: named.name };
+  if (named && !main.some((b) => b.uci === uci)) return { kind: "rare", name: named.name, reliable: false };
   return null; // théorie connue
 }
 
@@ -220,6 +223,8 @@ await Promise.all([...positions.values()].map(async (p) => {
     if (cost > (mine ? 45 : 70) || cand.cp < (mine ? -40 : -90)) continue;
     const rare = rarity(p.fen, cand.uci);
     if (!rare) continue;
+    // rareté non mesurée sur les maîtres : le meilleur coup du moteur est presque toujours la théorie
+    if (!rare.reliable && cand.uci === best.uci) continue;
     const st = await study(p.fen, cand.uci, turn);
     if (!st) continue;
     const s = { ...st }; // copie : le cache garde l'analyse brute
@@ -231,10 +236,10 @@ await Promise.all([...positions.values()].map(async (p) => {
     const onlyRecapture = s.holding.length > 0 && s.holding.every((h) => h.includes("x") && h.replace(/[+#]/g, "").endsWith(to));
     if (onlyRecapture) s.hard = false;
     const score = practical(realCost, s);
-    // une alerte n'est utile que si elle pose un vrai problème au joueur
-    if (!mine && ((!s.traps.length && (!s.hard || onlyRecapture)) || score < 30)) continue;
-    // une arme sans base de maîtres doit poser un problème concret : défense difficile à trouver ou piège naturel
-    if (mine && (score < 35 || (!hasMaster && !s.traps.length && !s.hard))) continue;
+    // pas de banalité : une trouvaille doit poser un problème concret à celui qui la subit —
+    // un piège naturel (réponse tentante qui perd plus d'un pion), ou une défense difficile avec au plus 2 coups qui tiennent
+    const concrete = s.traps.length > 0 || (s.hard && !onlyRecapture && s.holding.length <= 2);
+    if (!concrete || score < (mine ? 45 : 40)) continue;
     found.push({
       kind: mine ? "arme" : "alerte",
       side: p.side, ply: p.ply, fen: p.fen,
