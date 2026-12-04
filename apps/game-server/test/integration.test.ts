@@ -993,6 +993,13 @@ describe("import de parties Lichess", () => {
     expect(await (await api("DELETE", "/account/imports")).json()).toEqual({ deleted: 2 });
     expect((await (await api("GET", "/account/imports")).json() as { count: number }).count).toBe(0);
   });
+  it("bases d'ouvertures du joueur : vide, enregistrement, relecture, refus si invalide", async () => {
+    expect(await (await api("GET", "/account/bases")).json()).toEqual({ data: null, updatedAt: null });
+    const data = { v: 1, bases: [{ id: "b1", name: "Répertoire blancs", side: "w", lines: ["e4 e5 Nf3", "e4 c5 c3"], createdAt: "2026-12-05T00:00:00Z" }] };
+    expect((await api("PUT", "/account/bases", { data })).status).toBe(200);
+    expect((await (await api("GET", "/account/bases")).json() as { data: unknown }).data).toEqual(data);
+    expect((await api("PUT", "/account/bases", { data: [1, 2] })).status).toBe(400);
+  });
   it("fichier PGN → parties du joueur dans le répertoire, sans doublon, suppression par origine", async () => {
     const pgn = `[White "Dupont, Jean"]\n[Black "Martin"]\n[Result "1-0"]\n[Date "2024.03.17"]\n\n1. e4 {note} e5 2. Nf3 (2. f4) Nc6 3. Bb5 a6 1-0\n\n[White "X"]\n[Black "Y"]\n[Result "0-1"]\n\n1. d4 d5 2. c4 e6 0-1\n`;
     expect((await api("POST", "/account/imports/pgn", { pgn, players: [] })).status).toBe(400);

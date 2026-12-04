@@ -25,6 +25,9 @@ import { AuditPanel } from "../../components/AuditPanel";
 import { analysisLink } from "../../lib/bot";
 import { WeaponCard } from "../../components/WeaponCard";
 import { candidatePositions, findWeapon, type Line } from "../../lib/personalWeapons";
+import { asBases, baseAsRepertoire, basePaths, basePgn, basePositions, linesFromPgn, sideLabel, BASE_LIMITS } from "../../lib/bases";
+import { auditPositions } from "../../lib/masterAudit";
+import type { BasesDoc, UserBase } from "@chessarena/shared";
 import { epdOf } from "../../lib/openingBook";
 
 const ANALYSIS_DEPTH = 14;
@@ -44,7 +47,7 @@ export default function RepertoirePage() {
   const [doc, setDoc] = useState<RepertoireDoc>(emptyDoc);
   const [color, setColor] = useState<Color>("w");
   const [mode, setMode] = useState<"tree" | "train" | "drill">("tree");
-  const [hub, setHub] = useState<"arbre" | "conseils" | "parties">("arbre");
+  const [hub, setHub] = useState<"arbre" | "conseils" | "parties" | "bases">("arbre");
   const [book, setBook] = useState<OpeningBook | null>(null);
   useEffect(() => { void loadOpeningBook().then(setBook); }, []);
   const [trainKey, setTrainKey] = useState<string | null>(null);
@@ -188,7 +191,7 @@ export default function RepertoirePage() {
         )}
         {resp && (
           <div className="mb-3 flex gap-1 rounded-xl bg-surface-2 p-1" role="tablist" aria-label="Rubriques du répertoire">
-            {([["arbre", "Mon répertoire"], ["conseils", "Conseils d'ouvertures"], ["parties", "Mes parties"]] as const).map(([k, label]) => (
+            {([["arbre", "Mon répertoire"], ["conseils", "Conseils"], ["bases", "Mes bases"], ["parties", "Mes parties"]] as const).map(([k, label]) => (
               <button key={k} type="button" role="tab" aria-selected={hub === k} onClick={() => setHub(k)}
                 className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold sm:text-sm ${hub === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"}`}>{label}</button>
             ))}
@@ -201,6 +204,7 @@ export default function RepertoirePage() {
             <OwnGamesList games={resp.games} />
           </div>
         )}
+        {resp && hub === "bases" && <MyBases />}
         {resp && hub === "conseils" && (
           <div className="flex flex-col gap-3">
             <PersonalAudit trees={trees} paths={paths} doc={doc} />
@@ -900,6 +904,119 @@ function PersonalWeapons({ trees, paths }: { trees: Record<Color, Tree>; paths: 
       )}
       {state && !state.running && !state.found.length && <p className="text-[13px] text-muted">Aucune arme ne passe nos critères dans tes lignes actuelles : on ne propose que du solide. Reviens après de nouvelles parties.</p>}
       {state?.found.map((w) => <WeaponCard key={w.fen + w.uci} w={w} onShow={(m) => openMoves(m)} active={false} />)}
+    </section>
+  );
+}
+
+/** Moteur Stockfish du navigateur, présenté comme une fonction d'analyse MultiPV (point de vue du camp au trait). */
+function browserAnalyse(engine: Engine) {
+  return (fen: string, depth: number, multiPv: number) => new Promise<Line[]>((res) => {
+    let last: Line[] = [];
+    const black = fen.split(" ")[1] === "b";
+    void engine.analyseLines(fen, depth, multiPv, (ls) => { last = ls.filter((l) => l.pv[0]).map((l) => ({ uci: l.pv[0]!, cp: (black ? -1 : 1) * scoreToCp(l.score), pv: l.pv })); }).then(() => res(last));
+  });
+}
+
+/**
+ * Mes bases : le joueur importe ses répertoires (PGN avec variantes : ChessBase, Lichess, Chessable…) s'il le souhaite.
+ * L'outil les lit telles quelles et travaille dessus : bilan face aux maîtres, armes sur ses lignes, export.
+ */
+function MyBases() {
+  const [doc, setDoc] = useState<BasesDoc | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [form, setForm] = useState<{ name: string; side: Color; pgn: string }>({ name: "", side: "w", pgn: "" });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void fetch("/api/bases", { cache: "no-store" }).then(async (r) => setDoc(r.ok ? asBases(((await r.json()) as { data: unknown }).data) : asBases(null))).catch(() => setDoc(asBases(null))); }, []);
+  const save = async (next: BasesDoc) => {
+    setBusy(true); setErr(null);
+    const r = await fetch("/api/bases", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: next }) }).catch(() => null);
+    setBusy(false);
+    if (!r?.ok) { setErr(r?.status === 413 ? "Bases trop volumineuses : supprime une base ou importe moins de lignes." : "Enregistrement impossible pour l'instant. Garde ton fichier PGN et réessaie."); return false; }
+    setDoc(next); return true;
+  };
+  const create = async () => {
+    const { lines, errors, games } = linesFromPgn(form.pgn);
+    if (!lines.length) { setErr("Aucune ligne lisible dans ce PGN (position de départ standard requise)."); return; }
+    const base: UserBase = { id: Math.random().toString(36).slice(2, 10), name: form.name.trim() || `Base ${sideLabel(form.side)}`, side: form.side, lines: lines.map((l) => l.join(" ")), createdAt: new Date().toISOString() };
+    if (await save({ v: 1, bases: [...(doc?.bases ?? []), base] })) {
+      setForm({ name: "", side: form.side, pgn: "" });
+      setErr(`Base créée : ${lines.length} ligne${lines.length > 1 ? "s" : ""} tirée${lines.length > 1 ? "s" : ""} de ${games} partie${games > 1 ? "s" : ""}${errors ? ` (${errors} variante${errors > 1 ? "s" : ""} illisible${errors > 1 ? "s" : ""} ignorée${errors > 1 ? "s" : ""})` : ""}.`);
+    }
+  };
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    const t = await f.text();
+    setForm((x) => ({ ...x, pgn: t, name: x.name || f.name.replace(/\.pgn$/i, "") }));
+  };
+  if (!doc) return <section className="panel p-3 text-sm text-muted">Chargement de tes bases…</section>;
+  return (
+    <div className="flex flex-col gap-3">
+      <section className="panel flex flex-col gap-2 p-3" aria-label="Créer une base">
+        <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-neon">Créer une base</h2>
+        <p className="text-[13px] text-muted">Importe ton répertoire tel que tu l'as construit (export PGN de ChessBase, Lichess, Chessable…), variantes comprises. Chaque fin de variante devient une ligne (jusqu'à {BASE_LIMITS.lines} lignes, {BASE_LIMITS.plies} demi-coups).</p>
+        <div className="flex flex-wrap gap-2">
+          <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nom (ex. Répertoire blancs)" maxLength={60} className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm" aria-label="Nom de la base" />
+          <div className="flex gap-1" role="group" aria-label="Je joue">
+            {(["w", "b"] as const).map((c) => <button key={c} type="button" aria-pressed={form.side === c} onClick={() => setForm({ ...form, side: c })} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${form.side === c ? "border-neon/60 bg-neon/10 text-neon" : "border-line text-muted"}`}>Je joue les {sideLabel(c)}</button>)}
+          </div>
+        </div>
+        <label className="text-xs text-muted">Fichier PGN <input type="file" accept=".pgn,text/plain" onChange={(e) => void onFile(e.target.files?.[0])} className="mt-1 block text-xs" /></label>
+        <textarea value={form.pgn} onChange={(e) => setForm({ ...form, pgn: e.target.value })} rows={4} placeholder="…ou colle le PGN ici" className="rounded-lg border border-line bg-surface-2 p-2 font-mono text-xs" aria-label="PGN" />
+        <button type="button" disabled={busy || !form.pgn.trim()} onClick={() => void create()} className="neon-btn self-start rounded-lg px-3 py-1.5 text-sm font-semibold disabled:opacity-50">Créer la base</button>
+        {err && <p role="status" className="text-[13px]">{err}</p>}
+      </section>
+      {doc.bases.map((b) => <BaseCard key={b.id} base={b} onDelete={() => void save({ v: 1, bases: doc.bases.filter((x) => x.id !== b.id) })} />)}
+    </div>
+  );
+}
+
+function BaseCard({ base, onDelete }: { base: UserBase; onDelete: () => void }) {
+  const [audit, setAudit] = useState<Audit | "loading" | null>(null);
+  const [games, setGames] = useState(0);
+  const [arms, setArms] = useState<{ running: boolean; done: number; total: number; found: Weapon[] } | null>(null);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const runAudit = async () => {
+    setAudit("loading");
+    setGames((await loadMasterMeta())?.games ?? 0);
+    const pos = auditPositions([baseAsRepertoire(base)], base.side);
+    const ms = new Map<string, MasterMove[]>(await Promise.all(pos.map(async (p) => [p.epd, await masterMoves(p.fen)] as [string, MasterMove[]])));
+    setAudit(auditRepertoire(pos, ms, base.side));
+  };
+  const runArms = async () => {
+    const cands = candidatePositions(basePositions(base), basePaths(base), base.side, new Set(), 10, 1);
+    const engine = new Engine();
+    const analyse = browserAnalyse(engine);
+    setArms({ running: true, done: 0, total: cands.length, found: [] });
+    for (const [i, c] of cands.entries()) {
+      const w = await findWeapon(c, base.side, analyse, await masterMoves(c.fen)).catch(() => null);
+      setArms((s) => ({ running: true, done: i + 1, total: cands.length, found: w ? [...(s?.found ?? []), { ...w, line: base.name }] : s?.found ?? [] }));
+    }
+    engine.terminate();
+    setArms((s) => (s ? { ...s, running: false } : s));
+  };
+  const download = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([basePgn(base)], { type: "application/x-chess-pgn" }));
+    a.download = `${base.name.replace(/[^\p{L}\p{N}\- ]+/gu, "_")}.pgn`;
+    a.click();
+  };
+  return (
+    <section className="panel flex flex-col gap-2 p-3" aria-label={`Base ${base.name}`}>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-semibold">{base.name}</h3>
+        <span className="tabular shrink-0 text-xs text-muted">{sideLabel(base.side)} · {base.lines.length} lignes</span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => void runAudit()} className="rounded-lg border border-neon/50 px-3 py-1.5 text-xs font-semibold text-neon">Bilan face aux maîtres</button>
+        <button type="button" disabled={arms?.running} onClick={() => void runArms()} className="rounded-lg border border-gold/50 px-3 py-1.5 text-xs font-semibold text-gold disabled:opacity-50">Chercher des armes</button>
+        <button type="button" onClick={download} className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted hover:text-text">Exporter (PGN)</button>
+        <button type="button" onClick={() => (confirmDel ? onDelete() : setConfirmDel(true))} className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted hover:text-danger">{confirmDel ? "Confirmer la suppression" : "Supprimer"}</button>
+      </div>
+      {audit === "loading" && <p className="text-[13px] text-muted">Confrontation aux parties de maîtres…</p>}
+      {audit && audit !== "loading" && <AuditPanel audit={audit} games={games} title={`${base.name} face aux maîtres`} onShow={(m) => openMoves(m)} />}
+      {arms?.running && <p className="text-[13px]" aria-live="polite">Recherche d'armes : {arms.done}/{arms.total}…</p>}
+      {arms && !arms.running && !arms.found.length && <p className="text-[13px] text-muted">Aucune arme ne passe nos critères dans cette base pour l'instant.</p>}
+      {arms?.found.map((w) => <WeaponCard key={w.fen + w.uci} w={w} active={false} onShow={(m) => openMoves(m)} />)}
     </section>
   );
 }

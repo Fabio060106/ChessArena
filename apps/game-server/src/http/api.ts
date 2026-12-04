@@ -5,7 +5,7 @@ import type { RelayService } from "../relay/RelayService.js";
 import { parsePgnImport, PGN_IMPORT_MAX_BYTES } from "../imports/pgnImport.js";
 import { IMPORT_SPEEDS, importedToRepertoire, validLichessName, type ImportService, type ImportSpeed } from "../imports/lichessImport.js";
 import { REVIEW_MAX_BYTES, reviewStoreKey, validReview, type ReviewStore } from "../relay/ReviewStore.js";
-import { REPERTOIRE_MAX_BYTES, SETTINGS_MAX_BYTES, type GameRepository } from "../persistence/GameRepository.js";
+import { BASES_MAX_BYTES, REPERTOIRE_MAX_BYTES, SETTINGS_MAX_BYTES, type GameRepository } from "../persistence/GameRepository.js";
 import { TIME_CONTROLS, type ArenaJwtClaims, type DecisionRequest, type RgLimitKind, type TimeControlId } from "@chessarena/shared";
 import type { GameServerConfig } from "../config.js";
 import { CaseAlreadyResolvedError, CaseNotFoundError, type ModerationService } from "../fairplay/ModerationService.js";
@@ -803,6 +803,19 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
     if (url.pathname === "/account/imports" && req.method === "DELETE") {
       const source = url.searchParams.get("source");
       send(200, { deleted: await need(d.repo).deleteImportedGames(claims.sub, source === "lichess" || source === "pgn" ? source : undefined) });
+      return true;
+    }
+    // ─── Bases d'ouvertures du joueur (créées dans l'outil) ───────────────────────
+    if (url.pathname === "/account/bases" && req.method === "GET") {
+      const saved = await need(d.repo).getBases(claims.sub);
+      send(200, { data: saved?.data ?? null, updatedAt: saved?.updatedAt ?? null });
+      return true;
+    }
+    if (url.pathname === "/account/bases" && req.method === "PUT") {
+      const b = await body(req, BASES_MAX_BYTES + 1024);
+      if (!b.data || typeof b.data !== "object" || Array.isArray(b.data)) throw new HttpError(400, "BAD_PAYLOAD");
+      if (Buffer.byteLength(JSON.stringify(b.data)) > BASES_MAX_BYTES) throw new HttpError(413, "TOO_LARGE");
+      send(200, await need(d.repo).saveBases(claims.sub, b.data));
       return true;
     }
     if (url.pathname === "/account/repertoire" && req.method === "PUT") {

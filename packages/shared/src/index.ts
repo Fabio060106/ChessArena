@@ -1099,3 +1099,15 @@ export interface PlayerOpenings {
   white: Record<string, OpeningStat[]>;
   black: Record<string, OpeningStat[]>;
 }
+
+/** Bases d'ouvertures créées par le joueur dans l'outil (GET/PUT /account/bases). */
+export interface UserBase {
+  id: string;
+  name: string;
+  /** camp du joueur dans cette base */
+  side: Color;
+  /** chaque ligne : coups SAN depuis la position initiale, séparés par des espaces */
+  lines: string[];
+  createdAt: string;
+}
+export interface BasesDoc { v: 1; bases: UserBase[] }

@@ -45,6 +45,8 @@ export interface GameRepository {
   listImportedGames(userId: string, limit: number): Promise<ImportedGame[]>;
   deleteImportedGames(userId: string, source?: "lichess" | "pgn"): Promise<number>;
   saveRepertoire(userId: string, data: unknown): Promise<{ updatedAt: string }>;
+  getBases(userId: string): Promise<{ data: unknown; updatedAt: string } | null>;
+  saveBases(userId: string, data: unknown): Promise<{ updatedAt: string }>;
   /** Réglages du joueur (apparence, son) : petits, retrouvés sur tous ses appareils. */
   getSettings(userId: string): Promise<unknown | null>;
   saveSettings(userId: string, data: unknown): Promise<void>;
@@ -74,6 +76,8 @@ const HISTORY_POINTS = 200;
 
 /** Taille maximale du document de répertoire (octets JSON). */
 export const REPERTOIRE_MAX_BYTES = 1_048_576;
+/** bases d'ouvertures créées par le joueur (répertoires importés avec leurs variantes) */
+export const BASES_MAX_BYTES = 4_194_304;
 export const SETTINGS_MAX_BYTES = 4_096;
 
 function toRepertoireGame(row: GameRow, userId: string): RepertoireGame {
@@ -363,6 +367,22 @@ export class PgGameRepository implements GameRepository {
     return row ? { data: row.data, updatedAt: row.updated_at.toISOString() } : null;
   }
 
+  async getBases(userId: string): Promise<{ data: unknown; updatedAt: string } | null> {
+    const r = await this.pool.query<{ data: unknown; updated_at: Date }>("SELECT data, updated_at FROM user_bases WHERE user_id = $1", [userId]);
+    const row = r.rows[0];
+    return row ? { data: row.data, updatedAt: row.updated_at.toISOString() } : null;
+  }
+
+  async saveBases(userId: string, data: unknown): Promise<{ updatedAt: string }> {
+    await this.ensureUser(userId);
+    const r = await this.pool.query<{ updated_at: Date }>(
+      `INSERT INTO user_bases (user_id, data) VALUES ($1, $2::jsonb)
+       ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = now() RETURNING updated_at`,
+      [userId, JSON.stringify(data)],
+    );
+    return { updatedAt: r.rows[0]!.updated_at.toISOString() };
+  }
+
   async saveRepertoire(userId: string, data: unknown): Promise<{ updatedAt: string }> {
     await this.ensureUser(userId);
     const r = await this.pool.query<{ updated_at: Date }>(
@@ -520,6 +540,16 @@ export class InMemoryGameRepository implements GameRepository {
   }
   async saveSettings(userId: string, data: unknown): Promise<void> {
     this.settings.set(userId, data);
+  }
+
+  private bases = new Map<string, { data: unknown; updatedAt: string }>();
+  async getBases(userId: string): Promise<{ data: unknown; updatedAt: string } | null> {
+    return this.bases.get(userId) ?? null;
+  }
+  async saveBases(userId: string, data: unknown): Promise<{ updatedAt: string }> {
+    const updatedAt = new Date().toISOString();
+    this.bases.set(userId, { data, updatedAt });
+    return { updatedAt };
   }
 
   private repertoires = new Map<string, { data: unknown; updatedAt: string }>();

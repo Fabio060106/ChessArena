@@ -21,12 +21,12 @@ export interface Candidate { key: string; fen: string; before: string[]; played:
 /** Positions où le joueur a le trait, assez fréquentes dans ses parties, pas trop profondes, pas déjà couvertes. */
 export function candidatePositions(
   nodes: Iterable<{ key: string; fen: string; ply: number; total: number; moves: ReadonlyArray<{ uci: string }> }>,
-  paths: ReadonlyMap<string, readonly string[]>, side: Color, known: ReadonlySet<string>, max = 10,
+  paths: ReadonlyMap<string, readonly string[]>, side: Color, known: ReadonlySet<string>, max = 10, minGames = 2,
 ): Candidate[] {
   const out: Candidate[] = [];
   for (const n of nodes) {
     const before = paths.get(n.key);
-    if (!before || n.total < 2 || n.ply < 4 || n.ply > 18 || (n.fen.split(" ")[1] ?? "w") !== side) continue;
+    if (!before || n.total < minGames || n.ply < 4 || n.ply > 18 || (n.fen.split(" ")[1] ?? "w") !== side) continue;
     if (known.has(epdOf(n.fen))) continue;
     out.push({ key: n.key, fen: n.fen, before: [...before], played: n.moves.map((m) => m.uci), games: n.total });
   }
