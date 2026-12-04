@@ -75,10 +75,11 @@ class Engine {
   }
 }
 const engines = Array.from({ length: WORKERS }, () => new Engine());
-const maia = startMaia(1900);
+const maias = [1100, 1500, 1900].map((l) => startMaia(l)).filter(Boolean);
+const maia = maias.find((m) => m.level === 1900) ?? null;
 const leela = startLeela();
 console.log(leela ? "Leela (réseau expert) : second avis sur chaque trouvaille" : "Leela (réseau expert) absente : Stockfish seul");
-console.log(maia ? "Leela (réseau Maia 1900) : réponses humaines naturelles" : "Leela absente : réponses naturelles d'après Stockfish (profondeur 6)");
+console.log(maias.length ? `Leela (réseaux Maia ${maias.map((m) => m.level).join(", ")}) : réponses humaines naturelles par niveau` : "Leela absente : réponses naturelles d'après Stockfish (profondeur 6)");
 const free = [...engines];
 const waiting = [];
 async function analyse(fen, depth, multipv) {
@@ -162,16 +163,24 @@ async function study(fen, uci, mover) {
   // un piège, c'est une réponse qui paraît bonne à faible profondeur et qui perd à grande profondeur
   // réponses « naturelles » : d'après Maia (Leela entraînée sur des parties humaines de ~1900), ce qu'un vrai joueur de club
   // jouerait ici — le coup le plus probable, et tout coup choisi au moins 12 % du temps. Sans Leela : recherche courte de Stockfish.
-  const natural = new Map(); // uci → { why, p }
+  const natural = new Map(); // uci → { why, p (niveau 1900), by: { niveau: p } }
   const shallow = await analyse(after, 6, 6);
-  if (maia) {
-    const pol = await maia.policy(after);
-    pol.forEach((m, i) => { if (i === 0 || m.p >= 0.12) natural.set(m.uci, { why: i === 0 ? "premier réflexe" : "coup tentant", p: m.p }); });
+  if (maias.length) {
+    // un coup est « naturel » s'il l'est pour au moins un niveau (1100, 1500 ou 1900) ; on garde sa probabilité à chaque niveau
+    const pols = await Promise.all(maias.map((m) => m.policy(after)));
+    const by = new Map();
+    pols.forEach((pol, li) => pol.forEach((m) => { const x = by.get(m.uci) ?? {}; x[maias[li].level] = Math.round(m.p * 100); by.set(m.uci, x); }));
+    pols.forEach((pol, li) => pol.forEach((m, i) => {
+      if (!(i === 0 || m.p >= 0.12)) return;
+      const prev = natural.get(m.uci);
+      const why = i === 0 ? "premier réflexe" : "coup tentant";
+      if (!prev || (why === "premier réflexe" && prev.why !== why)) natural.set(m.uci, { why, p: (by.get(m.uci)?.[1900] ?? 0) / 100, by: by.get(m.uci) });
+    }));
   } else {
     for (const r of shallow) if (r.cp >= shallow[0].cp - 40) natural.set(r.uci, { why: r === shallow[0] ? "premier réflexe" : "coup tentant", p: null });
   }
   const traps = [];
-  for (const [u, { why, p: prob }] of natural) {
+  for (const [u, { why, p: prob, by: humanBy }] of natural) {
     if (holding.some((h) => h.uci === u)) continue;
     let cpOpp = replies.find((r) => r.uci === u)?.cp;
     const fenT = play(after, u);
@@ -182,7 +191,7 @@ async function study(fen, uci, mover) {
     if (gain >= 120 && forMover(cpOpp) >= 100) {
       const c = new Chess(after);
       const m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
-      traps.push({ reply: m.san, why: m.captured ? (why === "premier réflexe" ? "prise naturelle" : "prise tentante") : why, eval: forMover(cpOpp), gain, punish: pvSan(fenT, refute[0].pv, 7), human: prob === null ? null : Math.round(prob * 100) });
+      traps.push({ reply: m.san, why: m.captured ? (why === "premier réflexe" ? "prise naturelle" : "prise tentante") : why, eval: forMover(cpOpp), gain, punish: pvSan(fenT, refute[0].pv, 7), human: prob === null ? null : Math.round(prob * 100), humanBy: humanBy ?? null });
     }
   }
   // l'adversaire doit-il trouver un coup que le premier réflexe ne donne pas ?
@@ -203,7 +212,7 @@ async function study(fen, uci, mover) {
     eval: forMover(bestDef.cp),
     bestDefense: pvSan(after, bestDef.pv, 8),
     holding: holding.map((r) => sanOf(after, r.uci)).filter(Boolean),
-    traps: traps.slice(0, 3),
+    traps: traps.slice(0, 4),
     hard,
     precise: precise ? sanOf(fenD, mine[0].uci) : null,
   };
@@ -290,7 +299,7 @@ await Promise.all([...positions.values()].map(async (p) => {
 }));
 save();
 for (const e of engines) e.p.kill();
-maia?.stop();
+for (const m of maias) m.stop();
 leela?.stop();
 
 // on garde les meilleures trouvailles : par répertoire, au plus 6 armes et 4 alertes, les plus pratiques d'abord
@@ -299,7 +308,7 @@ const byRep = {};
 for (const f of found) for (const c of f.contexts) {
   const list = (byRep[c.rep] ??= []);
   const n = list.filter((x) => x.kind === f.kind).length;
-  if (n >= (f.kind === "arme" ? 6 : 4)) continue;
+  if (n >= (f.kind === "arme" ? 8 : 5)) continue;
   if (f.style === "positionnel" && list.filter((x) => x.style === "positionnel").length >= 2) continue;
   // pas deux trouvailles sur le même coup (transpositions)
   if (list.some((x) => x.uci === f.uci && x.fen === f.fen)) continue;

@@ -111,3 +111,30 @@ export function auditElsewhere(all: readonly RepertoireDef[], repId: string, sid
   for (const r of all) if (r.id !== repId && r.side === side) for (const p of auditPositions([r], side)) for (const uci of p.rep.keys()) out.add(`${p.epd}|${uci}`);
   return out;
 }
+
+/**
+ * Positions du répertoire PERSONNEL d'un joueur (arbre tiré de ses parties) :
+ * - à son trait : le coup qu'il joue (son choix de répertoire, sinon le plus fréquent) ;
+ * - au trait adverse : toutes les réponses qu'il a déjà rencontrées.
+ * Seulement les positions vues dans au moins `minGames` parties : ses vraies lignes, pas un accident.
+ */
+export function auditPositionsFromTree(
+  nodes: Iterable<{ key: string; fen: string; ply: number; total: number; moves: ReadonlyArray<{ uci: string; san: string }> }>,
+  paths: ReadonlyMap<string, readonly string[]>,
+  side: "w" | "b",
+  chosen: (key: string) => { uci: string; san: string } | null,
+  minGames = 2,
+  maxPly = 20,
+): AuditPosition[] {
+  const out: AuditPosition[] = [];
+  for (const n of nodes) {
+    const before = paths.get(n.key);
+    if (!before || n.total < minGames || n.ply >= maxPly || !n.moves.length) continue;
+    const mine = (n.fen.split(" ")[1] ?? "w") === side;
+    const rep = new Map<string, string>();
+    if (mine) { const c = chosen(n.key) ?? n.moves[0]!; rep.set(c.uci, c.san); }
+    else for (const m of n.moves) rep.set(m.uci, m.san);
+    out.push({ epd: epdOf(n.fen), fen: n.fen, before: [...before], mine, rep });
+  }
+  return out;
+}

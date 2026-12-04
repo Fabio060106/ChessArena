@@ -20,6 +20,9 @@ import { coachAt, rankRepertoires, refRepertoire, type RefRepertoire } from "../
 import { loadOpeningBook, type OpeningBook } from "../../lib/openingBook";
 import { loadWeapons, weaponCoach, weaponsFor, type Weapon } from "../../lib/weapons";
 import { loadMasterMeta, masterMoves, type MasterMeta, type MasterMove } from "../../lib/masterDb";
+import { auditPositionsFromTree, auditRepertoire, type Audit } from "../../lib/masterAudit";
+import { AuditPanel } from "../../components/AuditPanel";
+import { analysisLink } from "../../lib/bot";
 
 const ANALYSIS_DEPTH = 14;
 const MARK_CLS: Record<string, string> = { "??": "text-danger", "?": "text-[#fb923c]", "?!": "text-gold" };
@@ -195,7 +198,12 @@ export default function RepertoirePage() {
             <OwnGamesList games={resp.games} />
           </div>
         )}
-        {resp && hub === "conseils" && <OpeningAdvice games={resp.games} />}
+        {resp && hub === "conseils" && (
+          <div className="flex flex-col gap-3">
+            <PersonalAudit trees={trees} paths={paths} doc={doc} />
+            <OpeningAdvice games={resp.games} />
+          </div>
+        )}
         {resp && hub === "arbre" && (
           <>
             {/* ─── Bandeau : couleur, analyse, entraînement, export ─── */}
@@ -776,5 +784,46 @@ function Dashboard({ games, imported, doc, due, drillsDue, lines, mastered, onSe
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Bilan de TON répertoire (tiré de tes parties) face aux parties de maîtres : les réponses fréquentes que tu n'as
+ * jamais rencontrées (à préparer avant qu'un adversaire te les joue), et tes coups que la pratique conteste.
+ */
+function PersonalAudit({ trees, paths, doc }: { trees: Record<Color, Tree>; paths: Record<Color, Map<string, string[]>>; doc: RepertoireDoc }) {
+  const [res, setRes] = useState<{ meta: MasterMeta | null; audits: Partial<Record<Color, Audit>> } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const meta = await loadMasterMeta();
+      const audits: Partial<Record<Color, Audit>> = {};
+      if (meta) for (const c of ["w", "b"] as const) {
+        const pos = auditPositionsFromTree(trees[c].nodes.values(), paths[c], c, (key) => repertoireMove(trees[c].nodes.get(key), key, doc));
+        if (!pos.length) continue;
+        const ms = new Map<string, MasterMove[]>(await Promise.all(pos.map(async (p) => [p.epd, await masterMoves(p.fen)] as [string, MasterMove[]])));
+        audits[c] = auditRepertoire(pos, ms, c);
+      }
+      if (live) setRes({ meta, audits });
+    })();
+    return () => { live = false; };
+  }, [trees, paths, doc]);
+  const open = (moves: string) => {
+    const c = new Chess();
+    const ucis: string[] = [];
+    for (const san of moves.split(" ")) { const m = c.move(san); ucis.push(m.from + m.to + (m.promotion ?? "")); }
+    window.location.href = analysisLink(ucis);
+  };
+  if (!res) return <section className="panel p-3 text-sm text-muted">Confrontation de ton répertoire aux parties de maîtres…</section>;
+  if (!res.meta) return null;
+  const entries = (["w", "b"] as const).filter((c) => res.audits[c]);
+  if (!entries.length) return <section className="panel p-3 text-sm text-muted">Importe quelques parties : ton répertoire sera confronté à {res.meta.games.toLocaleString("fr-FR")} parties de maîtres.</section>;
+  return (
+    <>
+      {entries.map((c) => (
+        <AuditPanel key={c} audit={res.audits[c]!} games={res.meta!.games} onShow={(m) => open(m)}
+          title={`Ton répertoire avec les ${c === "w" ? "Blancs" : "Noirs"} face aux maîtres`} />
+      ))}
+    </>
   );
 }

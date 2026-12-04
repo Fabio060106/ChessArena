@@ -38,3 +38,22 @@ describe("bilan face aux maîtres", () => {
     expect(movesLabel(["e4", "e5", "Nf3"], "Nc6")).toBe("1.e4 e5 2.Nf3 Nc6");
   });
 });
+
+describe("bilan du répertoire personnel", () => {
+  it("à mon trait : mon coup ; au trait adverse : tout ce que j'ai rencontré ; lignes trop rares ignorées", async () => {
+    const { auditPositionsFromTree } = await import("./masterAudit");
+    const start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    const afterE4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+    const nodes = [
+      { key: "s", fen: start, ply: 0, total: 5, moves: [{ uci: "e2e4", san: "e4" }, { uci: "d2d4", san: "d4" }] },
+      { key: "e4", fen: afterE4, ply: 1, total: 4, moves: [{ uci: "e7e5", san: "e5" }, { uci: "c7c5", san: "c5" }] },
+      { key: "d4", fen: "x b", ply: 1, total: 1, moves: [{ uci: "d7d5", san: "d5" }] },
+    ];
+    const paths = new Map<string, string[]>([["s", []], ["e4", ["e4"]], ["d4", ["d4"]]]);
+    const pos = auditPositionsFromTree(nodes, paths, "w", () => null);
+    expect(pos).toHaveLength(2);
+    expect([...pos[0]!.rep.values()]).toEqual(["e4"]);
+    expect(pos[1]!.mine).toBe(false);
+    expect([...pos[1]!.rep.values()]).toEqual(["e5", "c5"]);
+  });
+});

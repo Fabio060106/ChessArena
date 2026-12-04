@@ -13,7 +13,9 @@ import { buildExercises, buildTree, compareGames, learningPlan, type StudyReport
 import { frenchOpening, loadOpeningBook, type OpeningBook } from "../../../../lib/openingBook";
 import { loadWeapons, numbered as numberedFrom, weaponCoach, weaponExercises, weaponsFor, type Weapon } from "../../../../lib/weapons";
 import { loadMasterMeta, masterModels, masterMoves, type MasterMeta, type MasterModels, type MasterMove } from "../../../../lib/masterDb";
-import { auditElsewhere, auditPositions, auditRepertoire, movesLabel, type Audit } from "../../../../lib/masterAudit";
+import { auditElsewhere, auditPositions, auditRepertoire, type Audit } from "../../../../lib/masterAudit";
+import { AuditPanel } from "../../../../components/AuditPanel";
+import { BANDS, bandLabel, bandOf, playerLevel, weaponsForLevel, type Band, type PlayerLevel } from "../../../../lib/playerLevel";
 import { REPERTOIRES } from "../../../../lib/repertoireBook";
 import { evalLabel, loadPlans, type LinePlan, type PlansFile } from "../../../../lib/plans";
 
@@ -45,6 +47,11 @@ function RepertoireBook() {
   // armes secrètes et surprises (préparées hors ligne avec Stockfish)
   const [weapons, setWeapons] = useState<Weapon[] | null>(null);
   useEffect(() => { void loadWeapons().then((f) => setWeapons(weaponsFor(f, sections.map((r) => r.id)))); }, [sections]);
+  // niveau des adversaires du joueur (d'après ses parties) : les pièges sont choisis pour eux ; modifiable
+  const [level, setLevel] = useState<PlayerLevel | null>(null);
+  const [bandPick, setBandPick] = useState<Band | null>(null);
+  const band: Band = bandPick ?? bandOf(level?.opponents ?? level?.player ?? null);
+  const shownWeapons = useMemo(() => (weapons ? weaponsForLevel(weapons, band) : null), [weapons, band]);
   const exercises = useMemo(() => {
     const base: Array<{ fen: string; answers: string[]; answerSan: string; prompt: string; before: string; why?: string }> = rep ? buildExercises(rep, tree) : [];
     // les exercices d'armes secrètes s'intercalent (un sur trois) pour varier
@@ -93,7 +100,7 @@ function RepertoireBook() {
     if (!rep) return;
     void fetch("/api/repertoire", { cache: "no-store" })
       .then(async (r) => (r.ok ? ((await r.json()) as RepertoireResponse) : null))
-      .then((d) => { if (d) { setStudy(compareGames(rep, tree, d.games)); setStudyState("ok"); } else setStudyState("none"); })
+      .then((d) => { if (d) { setStudy(compareGames(rep, tree, d.games)); setLevel(playerLevel(d.games)); setStudyState("ok"); } else setStudyState("none"); })
       .catch(() => setStudyState("none"));
   }, [rep, tree]);
   // première ligne affichée par défaut
@@ -265,18 +272,27 @@ function RepertoireBook() {
 
           {tab === "armes" && (
             <section className="panel flex flex-col gap-3 p-3" aria-label="Armes secrètes">
-              {weapons === null ? <p className="text-sm text-muted">Chargement…</p> : !weapons.length ? (
+              <div className="rounded-lg border border-line bg-surface-2/40 p-2 text-[13px]" aria-label="Niveau des adversaires">
+                <p>{level?.opponents ? <>Tes adversaires : <b className="tabular">~{level.opponents}</b> d'après tes {level.games} dernières parties.</> : "Importe tes parties : les armes seront choisies pour le niveau de tes adversaires."} Pièges calibrés pour les joueurs de :</p>
+                <div className="mt-1.5 flex gap-1.5" role="group" aria-label="Niveau des adversaires">
+                  {BANDS.map((b) => (
+                    <button key={b} type="button" aria-pressed={band === b} onClick={() => setBandPick(b)}
+                      className={`flex-1 rounded-md border px-2 py-1 text-xs font-semibold ${band === b ? "border-neon/60 bg-neon/10 text-neon" : "border-line text-muted hover:text-text"}`}>{bandLabel(b)}</button>
+                  ))}
+                </div>
+              </div>
+              {shownWeapons === null ? <p className="text-sm text-muted">Chargement…</p> : !shownWeapons.length ? (
                 <p className="text-sm text-muted">Aucune arme ne passe nos critères pour ce répertoire : on ne garde qu'un coup rare chez les maîtres, solide pour Stockfish, et qui tend un vrai piège ou gagne un avantage positionnel durable. Pas de remplissage. Le plan de chaque ligne est dans l'onglet Lignes.</p>
               ) : (
                 <>
                   <p className="text-xs text-muted">Des coups rares chez les maîtres que Stockfish juge solides. Soit ils tendent un piège dans lequel un joueur de club tombe vraiment (Leela, réseau Maia, sait ce qu'il joue), soit ils gagnent quelque chose de durable : une case, une structure, un fou. Et les surprises que tes adversaires peuvent te faire, avec l'antidote.</p>
                   {(["arme", "alerte"] as const).map((kind) => {
-                    const list = weapons.filter((w) => w.kind === kind);
+                    const list = shownWeapons.filter((w) => w.kind === kind);
                     if (!list.length) return null;
                     return (
                       <div key={kind} className="flex flex-col gap-2">
                         <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-neon">{kind === "arme" ? "Tes armes secrètes" : "Surprises à connaître"}</h2>
-                        {list.map((w) => <WeaponCard key={w.fen + w.uci} w={w} onShow={show} active={shown?.label === weaponLabel(w)} />)}
+                        {list.map((w) => <WeaponCard key={w.fen + w.uci} w={w} band={band} onShow={show} active={shown?.label === weaponLabel(w)} />)}
                       </div>
                     );
                   })}
@@ -397,8 +413,8 @@ function RepertoireBook() {
 const weaponLabel = (w: Weapon) => `${w.line} — ${numberedFrom([w.move], w.ply)}!?`;
 
 /** Une arme secrète (ou une surprise adverse) expliquée comme par un entraîneur. */
-function WeaponCard({ w, onShow, active }: { w: Weapon; onShow: (moves: string, label: string, at?: number) => void; active: boolean }) {
-  const c = weaponCoach(w);
+function WeaponCard({ w, band, onShow, active }: { w: Weapon; band: Band; onShow: (moves: string, label: string, at?: number) => void; active: boolean }) {
+  const c = weaponCoach(w, band);
   const [open, setOpen] = useState(false);
   const line = [w.prefix, w.move, ...w.bestDefense].filter(Boolean).join(" ");
   return (
@@ -432,56 +448,6 @@ function WeaponCard({ w, onShow, active }: { w: Weapon; onShow: (moves: string, 
         <button type="button" onClick={() => setOpen((o) => !o)} className="text-xs text-muted hover:text-text">{open ? "Moins" : "La suite à connaître"}</button>
       </div>
     </article>
-  );
-}
-
-/** Bilan face aux maîtres : trous de préparation et coups contestés, chacun cliquable pour voir la position. */
-function AuditPanel({ audit, games, onShow }: { audit: Audit; games: number; onShow: (moves: string, label: string, at?: number) => void }) {
-  const pct = audit.checked ? Math.round((100 * audit.confirmed) / audit.checked) : 0;
-  return (
-    <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface-2/40 p-3" aria-label="Bilan face aux maîtres">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-neon">Ton répertoire face aux maîtres</h2>
-        <span className="tabular text-xs text-muted">{games.toLocaleString("fr-FR")} parties</span>
-      </div>
-      <p className="text-sm"><b className="tabular text-win">{pct} %</b> de tes coups sont joués et réussissent chez les maîtres <span className="text-muted">({audit.confirmed}/{audit.checked} vérifiés)</span>.</p>
-      {audit.gaps.length > 0 && (
-        <div>
-          <h3 className="text-xs font-semibold text-gold">⚠️ Trous dans ta préparation</h3>
-          <p className="mb-1 text-[11px] text-muted">Réponses fréquentes chez les maîtres que ton répertoire ne prévoit pas. Touche une ligne pour la voir.</p>
-          <ul className="flex flex-col gap-1">
-            {audit.gaps.map((g, i) => (
-              <li key={i}>
-                <button type="button" onClick={() => onShow([...g.before, g.move].join(" "), `Trou : ${movesLabel(g.before, g.move)}`)}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-surface-2">
-                  <span className="min-w-0 flex-1">{movesLabel(g.before)} <b className="text-text">{movesLabel(g.before, g.move).slice(movesLabel(g.before).length).trim()}</b></span>
-                  <span className="tabular shrink-0 rounded-md bg-gold/15 px-1.5 py-0.5 text-xs font-semibold text-gold" title={`${g.games} parties`}>{g.share} %</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {audit.doubts.length > 0 && (
-        <div>
-          <h3 className="mb-1 text-xs font-semibold text-gold">🔍 Coups à reconsidérer</h3>
-          <ul className="flex flex-col gap-1">
-            {audit.doubts.map((d, i) => (
-              <li key={i}>
-                <button type="button" onClick={() => onShow([...d.before, d.move].join(" "), `À reconsidérer : ${movesLabel(d.before, d.move)}`)}
-                  className="w-full rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-surface-2">
-                  <span>{movesLabel(d.before)} <b>{movesLabel(d.before, d.move).slice(movesLabel(d.before).length).trim()}</b></span>
-                  <span className="block text-xs text-muted">{d.reason === "rare"
-                    ? `Joué par ${d.share} % des maîtres ; ils préfèrent ${d.alt} (${d.altShare} %, ${d.altScore} % de score)`
-                    : `${d.score} % de score chez les maîtres, contre ${d.altScore} % pour ${d.alt} (${d.altShare} % des parties)`}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {!audit.gaps.length && !audit.doubts.length && <p className="text-sm text-muted">Aucun trou ni coup contesté : ton répertoire couvre ce que jouent les maîtres.</p>}
-    </div>
   );
 }
 

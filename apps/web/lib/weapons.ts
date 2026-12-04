@@ -9,7 +9,7 @@ import { ideaOf, moveFacts } from "./commentary";
  */
 
 /** `human` : % de joueurs de ~1900 qui jouent cette réponse (Leela, réseau Maia), si connu */
-export interface WeaponTrap { reply: string; why: string; eval: number; gain: number; punish: string[]; human?: number | null }
+export interface WeaponTrap { reply: string; why: string; eval: number; gain: number; punish: string[]; human?: number | null; humanBy?: Partial<Record<1100 | 1500 | 1900, number>> | null }
 /** gain positionnel (avant-poste, structure, fous, couleurs…) au bout de la meilleure défense */
 export interface WeaponTheme { key: string; text: string; weight: number }
 export interface Weapon {
@@ -95,7 +95,7 @@ export function rarityText(w: Weapon): string {
 }
 
 /** Ce qu'un entraîneur dirait de la trouvaille : l'idée, le prix, le problème posé, les pièges, la suite. */
-export function weaponCoach(w: Weapon): { title: string; idea: string; verdict: string; problem: string | null; traps: string[]; follow: string; gains: string[] } {
+export function weaponCoach(w: Weapon, band?: 1100 | 1500 | 1900): { title: string; idea: string; verdict: string; problem: string | null; traps: string[]; follow: string; gains: string[] } {
   const mover: Color = new Chess(w.fen).turn();
   const f = moveFacts(w.fen, w.uci, w.ply + 1);
   const idea = f ? ideaOf(f, true) : "";
@@ -117,7 +117,8 @@ export function weaponCoach(w: Weapon): { title: string; idea: string; verdict: 
   }
   const traps = w.traps.map((t) => {
     const punish = numbered(t.punish.slice(0, 5), nextPly + 1);
-    const human = t.human ? `, ${t.human} % des joueurs de club la jouent` : "";
+    const odds = band ? (t.humanBy?.[band] ?? (band === 1900 ? t.human : null)) : t.human;
+    const human = odds ? `, ${odds} % des joueurs ${band === 1100 ? "de moins de 1300" : band === 1500 ? "de 1300 à 1700" : band === 1900 ? "de plus de 1700" : "de club"} la jouent` : "";
     return `${numbered([t.reply], nextPly)}? (${t.why}${human}) ${punish} et ${w.kind === "arme" ? "tu gagnes" : "l'adversaire gagne"} ${t.eval >= 2500 ? "la partie" : `environ ${(t.gain / 100).toFixed(1).replace(".", ",")} pion${t.gain >= 200 ? "s" : ""}`}.`;
   });
   const follow = `Meilleure défense : ${numbered(w.bestDefense.slice(0, 6), nextPly)}${w.precise ? `. Coup précis à connaître ensuite : ${w.precise}` : ""}. Position finale : ${evalWhite(w.eval, mover)}.`;
