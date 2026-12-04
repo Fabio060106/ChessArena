@@ -1089,3 +1089,13 @@ export function pgnSpeed(tc: string | undefined): "bullet" | "blitz" | "rapid" |
   const est = Number(m[1]) + 40 * Number(m[2] ?? 0);
   return est < 180 ? "bullet" : est < 480 ? "blitz" : est < 1500 ? "rapid" : "classical";
 }
+
+/** GET /account/players/:pseudo/openings : les ouvertures d'un joueur (parties du site), agrégées — jamais les parties elles-mêmes. */
+export interface OpeningStat { san: string; games: number; /** points du joueur (1 / ½ / 0) */ points: number }
+export interface PlayerOpenings {
+  pseudo: string;
+  games: number;
+  /** clé : coups SAN depuis le départ séparés par des espaces ("" = position initiale) ; valeur : coups joués ensuite */
+  white: Record<string, OpeningStat[]>;
+  black: Record<string, OpeningStat[]>;
+}

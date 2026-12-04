@@ -21,6 +21,7 @@ import { AccountError, type AccountService } from "../auth/accounts.js";
 import { tournamentCard, type TournamentStore } from "../tournaments/TournamentStore.js";
 import { ClubError, cleanDescription, cleanName, cleanPost, type ClubStore } from "../clubs/ClubStore.js";
 import { clubSeason, monthOf, officialSeason } from "../clubs/season.js";
+import { openingTree } from "../openings.js";
 import { describeEntry } from "../settlement/walletLabels.js";
 import { acct, type Ledger } from "../settlement/ledger.js";
 import { DAILY_TOPUP } from "../dailyTopUp.js";
@@ -634,6 +635,19 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
       const pgns = await need(d.repo).exportPgns(claims.sub, 20_000);
       res.writeHead(200, { "content-type": "application/x-chess-pgn; charset=utf-8", "cache-control": "no-store" });
       res.end(pgns.map((x) => x.trim()).join("\n\n") + "\n");
+      return true;
+    }
+    // ouvertures d'un joueur (pour préparer une partie contre lui) : agrégées, jamais les parties elles-mêmes
+    const pom = url.pathname.match(/^\/account\/players\/([^/]{1,200})\/openings$/);
+    if (pom && req.method === "GET") {
+      let pseudo: string;
+      try { pseudo = decodeURIComponent(pom[1]!); } catch { throw new HttpError(400, "BAD_PSEUDO"); }
+      const repo = need(d.repo);
+      const p = await repo.getProfile(pseudo);
+      if (!p) throw new HttpError(404, "NOT_FOUND");
+      // parties du site + parties publiques importées de Lichess (jamais les fichiers PGN personnels)
+      const [site, imported] = await Promise.all([repo.listRepertoireGames(p.userId, 200), repo.listImportedGames(p.userId, 300)]);
+      send(200, openingTree(p.userId, [...site, ...imported.filter((g) => g.source === "lichess").map(importedToRepertoire)]));
       return true;
     }
     const pm = url.pathname.match(/^\/account\/players\/([^/]{1,200})$/);
