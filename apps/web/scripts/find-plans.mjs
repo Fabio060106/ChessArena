@@ -10,6 +10,7 @@ import { REPERTOIRES } from "../lib/repertoireBook.ts";
 import { epdOf } from "../lib/openingBook.ts";
 import { portrait, positionalGains } from "../lib/positional.ts";
 import { startLeela } from "./maia.mjs";
+import { norms, pieceValues, standouts, startStaticEval } from "./pieceValues.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
@@ -45,6 +46,8 @@ class Engine {
 }
 const engines = Array.from({ length: WORKERS }, () => new Engine());
 const leela = startLeela();
+const statics = startStaticEval();
+const valuesAt = new Map(); // fin de plan → valeurs des pièces
 console.log(leela ? "Leela (réseau expert) : chances pratiques de chaque ligne" : "Leela absente");
 const free = [...engines], waiting = [];
 async function analyse(fen) {
@@ -97,6 +100,7 @@ await Promise.all(jobs.map(async (j) => {
   // Leela : gains / nulles / pertes (‰) vus du camp du répertoire
   const lz = leela ? await leela.evaluate(j.fen, 500) : null;
   const leelaWdl = lz ? (turn === j.side ? lz.wdl : [lz.wdl[2], lz.wdl[1], lz.wdl[0]]) : null;
+  valuesAt.set(`${j.rep}|${j.line}`, { fen: end.fen, values: await pieceValues(statics, end.fen) });
   (out[j.rep] ??= {})[j.line] = {
     eval: evalForRep,
     leela: leelaWdl,
@@ -107,6 +111,19 @@ await Promise.all(jobs.map(async (j) => {
     counter: p[opp].slice(0, 2),
   };
 }));
+// les pièces qui font la différence, par rapport à la valeur habituelle de chaque type (mesurée sur toutes les fins de plan)
+const nrm = norms([...valuesAt.values()].flatMap((x) => x.values));
+for (const [k, { values }] of valuesAt) {
+  const [rep, line] = k.split("|");
+  const side = jobs.find((j) => j.rep === rep && j.line === line)?.side;
+  const st = standouts(values, nrm);
+  const plan = out[rep]?.[line];
+  if (!plan) continue;
+  // d'abord tes pièces fortes et ses pièces faibles (ce qui te favorise), puis l'inverse
+  plan.pieces = [...st.filter((x) => (x.color === side) === (x.delta > 0)), ...st.filter((x) => (x.color === side) !== (x.delta > 0))].slice(0, 4).map((x) => ({ text: x.text, good: (x.color === side) === (x.delta > 0) }));
+}
+statics.stop();
+console.log("valeurs habituelles (échelle du réseau) :", JSON.stringify(nrm));
 for (const e of engines) e.p.kill();
 leela?.stop();
 writeFileSync(OUT, JSON.stringify({ builtAt: new Date().toISOString(), depth: DEPTH, source: "Stockfish 19 + analyse positionnelle", reps: out }));

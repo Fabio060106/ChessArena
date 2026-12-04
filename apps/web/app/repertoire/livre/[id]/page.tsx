@@ -431,6 +431,12 @@ function PlanCard({ plan, startPly, onShow }: { plan: LinePlan; startPly: number
           {plan.gains.map((g) => <li key={g.key + g.text}><span className="text-win">✓</span> {g.text}</li>)}
         </ul>
       )}
+      {plan.pieces && plan.pieces.length > 0 && (
+        <div className="mt-1.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted" title="Valeur de chaque pièce mesurée par le réseau d'évaluation de Stockfish 19 : la position avec la pièce, moins la position sans elle">Les pièces qui comptent</p>
+          <ul className="flex flex-col gap-0.5">{plan.pieces.map((x) => <li key={x.text}><span className={x.good ? "text-win" : "text-danger"}>{x.good ? "▲" : "▼"}</span> {x.text}</li>)}</ul>
+        </div>
+      )}
       {!plan.gains.length && plan.assets.length > 0 && (
         <ul className="mt-1.5 flex flex-col gap-0.5">{plan.assets.map((g) => <li key={g.text}><span className="text-win">✓</span> {g.text}</li>)}</ul>
       )}

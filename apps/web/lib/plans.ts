@@ -7,6 +7,8 @@ export interface LinePlan {
   /** Leela : gains / nulles / pertes (‰) pour le camp du répertoire */
   leela?: [number, number, number] | null;
   plan: string[];
+  /** pièces qui font la différence (valeur mesurée par le réseau de Stockfish, par rapport aux autres pièces de leur camp) */
+  pieces?: Array<{ text: string; good: boolean }>;
   gains: Theme[];
   concessions: Theme[];
   assets: Theme[];
