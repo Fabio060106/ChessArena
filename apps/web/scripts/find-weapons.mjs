@@ -11,7 +11,7 @@ import { REPERTOIRES } from "../lib/repertoireBook.ts";
 import { OpeningBook, epdOf } from "../lib/openingBook.ts";
 import { shardOf } from "../lib/masterDb.ts";
 import { positionalGains } from "../lib/positional.ts";
-import { startMaia } from "./maia.mjs";
+import { startLeela, startMaia } from "./maia.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
@@ -76,6 +76,8 @@ class Engine {
 }
 const engines = Array.from({ length: WORKERS }, () => new Engine());
 const maia = startMaia(1900);
+const leela = startLeela();
+console.log(leela ? "Leela (réseau expert) : second avis sur chaque trouvaille" : "Leela (réseau expert) absente : Stockfish seul");
 console.log(maia ? "Leela (réseau Maia 1900) : réponses humaines naturelles" : "Leela absente : réponses naturelles d'après Stockfish (profondeur 6)");
 const free = [...engines];
 const waiting = [];
@@ -264,7 +266,18 @@ await Promise.all([...positions.values()].map(async (p) => {
     const positional = mine && rare.reliable && realCost <= 15 && !!lead && s.themes.reduce((a, t) => a + t.weight, 0) >= 11;
     if (positional && !concrete) s.style = "positionnel";
     if ((!concrete && !positional) || (concrete && score < (mine ? 45 : 40))) continue;
+    // second avis : Leela doit juger le coup presque aussi bon que le coup principal de Stockfish (écart ≤ 0,6 pion)
+    let leelaView = null;
+    if (leela) {
+      const [lc, lm] = await Promise.all([leela.evaluate(play(p.fen, cand.uci), 400), leela.evaluate(play(p.fen, best.uci), 400)]);
+      if (lc && lm) {
+        const candCp = -lc.cp, mainCp = -lm.cp; // point de vue du camp qui joue le coup
+        if (mainCp - candCp > 60) continue;
+        leelaView = { cp: candCp, wdl: [lc.wdl[2], lc.wdl[1], lc.wdl[0]] };
+      }
+    }
     found.push({
+      leela: leelaView,
       kind: mine ? "arme" : "alerte",
       side: p.side, ply: p.ply, fen: p.fen,
       contexts: p.contexts.map((x) => ({ rep: x.rep, line: x.line, prefix: x.prefix.join(" ") })),
@@ -278,6 +291,7 @@ await Promise.all([...positions.values()].map(async (p) => {
 save();
 for (const e of engines) e.p.kill();
 maia?.stop();
+leela?.stop();
 
 // on garde les meilleures trouvailles : par répertoire, au plus 6 armes et 4 alertes, les plus pratiques d'abord
 found.sort((a, b) => b.score - a.score || b.traps.length - a.traps.length);

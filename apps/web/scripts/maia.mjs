@@ -44,3 +44,36 @@ export function startMaia(level = 1900) {
   };
   return { level, policy, stop: () => p.kill() };
 }
+
+/**
+ * Leela Chess Zero avec un réseau expert (leela.pb.gz dans LC0_DIR) : second avis à côté de Stockfish.
+ * eval(fen, nodes) → { cp, wdl: [gain, nulle, perte] en ‰, best, pv } du point de vue du camp au trait.
+ */
+export function startLeela() {
+  const dir = process.env.LC0_DIR ?? [`${homedir()}/lc0`, "/home/claude/lc0"].find((d) => existsSync(`${d}/lc0`)) ?? `${homedir()}/lc0`;
+  const bin = `${dir}/lc0`, net = `${dir}/leela.pb.gz`;
+  if (!existsSync(bin) || !existsSync(net)) return null;
+  const p = spawn(bin, [`--weights=${net}`, "--backend=eigen", "--threads=1"]);
+  let buf = "", waiter = null;
+  p.stdout.on("data", (d) => { buf += d; if (waiter && buf.includes("bestmove")) { const b = buf; buf = ""; const w = waiter; waiter = null; w(b); } });
+  p.stdin.write("uci\nsetoption name UCI_ShowWDL value true\n");
+  let chain = Promise.resolve();
+  const cache = new Map();
+  const evaluate = (fen, nodes = 400) => {
+    const key = `${fen}|${nodes}`;
+    if (cache.has(key)) return Promise.resolve(cache.get(key));
+    const run = chain.then(() => new Promise((res) => { waiter = res; p.stdin.write(`position fen ${fen}\ngo nodes ${nodes}\n`); })).then((out) => {
+      let r = null;
+      for (const l of out.split("\n")) {
+        const m = /score (cp|mate) (-?\d+) wdl (\d+) (\d+) (\d+).* pv (.+)$/.exec(l);
+        if (m) r = { cp: m[1] === "cp" ? Number(m[2]) : (Number(m[2]) > 0 ? 3000 : -3000), wdl: [Number(m[3]), Number(m[4]), Number(m[5])], pv: m[6].trim().split(" ").map((u) => normalize(fen, u)) };
+      }
+      if (r) r.best = r.pv[0];
+      cache.set(key, r);
+      return r;
+    });
+    chain = run.catch(() => {});
+    return run;
+  };
+  return { evaluate, stop: () => p.kill() };
+}

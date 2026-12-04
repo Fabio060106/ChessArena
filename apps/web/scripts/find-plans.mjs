@@ -9,6 +9,7 @@ import { Chess } from "chess.js";
 import { REPERTOIRES } from "../lib/repertoireBook.ts";
 import { epdOf } from "../lib/openingBook.ts";
 import { portrait, positionalGains } from "../lib/positional.ts";
+import { startLeela } from "./maia.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
@@ -43,6 +44,8 @@ class Engine {
   }
 }
 const engines = Array.from({ length: WORKERS }, () => new Engine());
+const leela = startLeela();
+console.log(leela ? "Leela (réseau expert) : chances pratiques de chaque ligne" : "Leela absente");
 const free = [...engines], waiting = [];
 async function analyse(fen) {
   const key = `${epdOf(fen)}|${DEPTH}`;
@@ -91,8 +94,12 @@ await Promise.all(jobs.map(async (j) => {
   const gains = positionalGains(j.fen, end.fen, j.side).slice(0, 4);
   const concessions = positionalGains(j.fen, end.fen, opp).slice(0, 2);
   const p = portrait(end.fen);
+  // Leela : gains / nulles / pertes (‰) vus du camp du répertoire
+  const lz = leela ? await leela.evaluate(j.fen, 500) : null;
+  const leelaWdl = lz ? (turn === j.side ? lz.wdl : [lz.wdl[2], lz.wdl[1], lz.wdl[0]]) : null;
   (out[j.rep] ??= {})[j.line] = {
     eval: evalForRep,
+    leela: leelaWdl,
     // la suite, à partir de la fin de ligne
     plan: end.sans,
     gains, concessions,
@@ -101,6 +108,7 @@ await Promise.all(jobs.map(async (j) => {
   };
 }));
 for (const e of engines) e.p.kill();
+leela?.stop();
 writeFileSync(OUT, JSON.stringify({ builtAt: new Date().toISOString(), depth: DEPTH, source: "Stockfish 19 + analyse positionnelle", reps: out }));
 const n = Object.values(out).reduce((s, x) => s + Object.keys(x).length, 0);
 const withGains = Object.values(out).flatMap((x) => Object.values(x)).filter((x) => x.gains.length).length;

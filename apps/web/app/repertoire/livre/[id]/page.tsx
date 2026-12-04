@@ -408,7 +408,7 @@ function WeaponCard({ w, onShow, active }: { w: Weapon; onShow: (moves: string, 
         {w.style === "positionnel" && <span className="shrink-0 rounded bg-gold/15 px-1.5 py-0.5 text-[11px] font-semibold text-gold">positionnel</span>}
         <span className="shrink-0 rounded bg-neon/10 px-1.5 py-0.5 text-[11px] font-semibold text-neon" title="Note pratique : problèmes posés à l'adversaire, pièges, prix théorique">{w.score}/100</span>
       </div>
-      <p className="mt-1 text-[13px]">{c.verdict}</p>
+      <p className="mt-1 text-[13px]">{c.verdict}{w.leela ? " Leela confirme." : ""}</p>
       {c.problem && <p className="mt-1 text-[13px]">{c.problem}</p>}
       {w.style !== "positionnel" && c.gains.length > 0 && (
         <p className="mt-1 text-[13px]"><span className="text-win">✓</span> Et en plus : {c.gains.join(" ; ")}.</p>
@@ -494,6 +494,7 @@ function PlanCard({ plan, startPly, onShow }: { plan: LinePlan; startPly: number
         <h3 className="text-xs font-semibold uppercase tracking-wide text-neon">Le plan</h3>
         <span className={`tabular text-xs font-semibold ${plan.eval >= 20 ? "text-win" : plan.eval <= -20 ? "text-danger" : "text-muted"}`}>{evalLabel(plan.eval)}</span>
       </div>
+      {plan.leela && <WdlBar wdl={plan.leela} />}
       <button type="button" onClick={onShow} className="mt-1 text-left text-muted hover:text-text" title="Rejouer sur l'échiquier">▶ {moves}</button>
       {plan.gains.length > 0 && (
         <ul className="mt-1.5 flex flex-col gap-0.5">
@@ -509,6 +510,21 @@ function PlanCard({ plan, startPly, onShow }: { plan: LinePlan; startPly: number
         const facing = [...plan.concessions, ...plan.counter].filter((g) => !seen.has(g.key) && seen.add(g.key)).slice(0, 2);
         return facing.length > 0 && <p className="mt-1 text-xs text-muted">En face : {facing.map((g) => g.text).join(" ; ")}.</p>;
       })()}
+    </div>
+  );
+}
+
+/** Chances pratiques selon Leela : gains, nulles, pertes pour le joueur du répertoire. */
+function WdlBar({ wdl }: { wdl: [number, number, number] }) {
+  const [w, d, l] = wdl.map((x) => Math.round(x / 10));
+  return (
+    <div className="mt-1.5" aria-label={`Selon Leela : ${w} % de gains, ${d} % de nulles, ${l} % de défaites`}>
+      <div className="flex h-1.5 overflow-hidden rounded-full bg-surface-2">
+        <span className="bg-win" style={{ width: `${w}%` }} />
+        <span className="bg-muted/50" style={{ width: `${d}%` }} />
+        <span className="bg-danger" style={{ width: `${l}%` }} />
+      </div>
+      <p className="tabular mt-0.5 text-[11px] text-muted">Leela : {w} % gains · {d} % nulles · {l} % défaites</p>
     </div>
   );
 }

@@ -4,6 +4,8 @@ import type { Theme } from "./positional";
 export interface LinePlan {
   /** centipions du point de vue du camp du répertoire */
   eval: number;
+  /** Leela : gains / nulles / pertes (‰) pour le camp du répertoire */
+  leela?: [number, number, number] | null;
   plan: string[];
   gains: Theme[];
   concessions: Theme[];

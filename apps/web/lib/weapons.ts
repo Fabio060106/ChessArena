@@ -35,6 +35,8 @@ export interface Weapon {
   score: number;
   repMove: string | null;
   themes?: WeaponTheme[];
+  /** second avis de Leela (réseau expert) : évaluation et gains / nulles / pertes (‰) pour le camp qui joue le coup */
+  leela?: { cp: number; wdl: [number, number, number] } | null;
   /** « positionnel » : une arme sans piège tactique, qui gagne quelque chose de durable */
   style?: "positionnel";
 }
