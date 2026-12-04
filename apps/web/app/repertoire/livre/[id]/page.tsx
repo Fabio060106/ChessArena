@@ -15,6 +15,8 @@ import { loadWeapons, numbered as numberedFrom, weaponCoach, weaponExercises, we
 import { loadMasterMeta, masterModels, masterMoves, type MasterMeta, type MasterModels, type MasterMove } from "../../../../lib/masterDb";
 import { auditElsewhere, auditPositions, auditRepertoire, type Audit } from "../../../../lib/masterAudit";
 import { AuditPanel } from "../../../../components/AuditPanel";
+import { WeaponCard } from "../../../../components/WeaponCard";
+import { weaponLabel } from "../../../../lib/weapons";
 import { BANDS, bandLabel, bandOf, playerLevel, weaponsForLevel, type Band, type PlayerLevel } from "../../../../lib/playerLevel";
 import { REPERTOIRES } from "../../../../lib/repertoireBook";
 import { evalLabel, loadPlans, type LinePlan, type PlansFile } from "../../../../lib/plans";
@@ -410,46 +412,8 @@ function RepertoireBook() {
 }
 
 /** Légende sous l'échiquier : « Ligne — 5.a4!? ». */
-const weaponLabel = (w: Weapon) => `${w.line} — ${numberedFrom([w.move], w.ply)}!?`;
 
 /** Une arme secrète (ou une surprise adverse) expliquée comme par un entraîneur. */
-function WeaponCard({ w, band, onShow, active }: { w: Weapon; band: Band; onShow: (moves: string, label: string, at?: number) => void; active: boolean }) {
-  const c = weaponCoach(w, band);
-  const [open, setOpen] = useState(false);
-  const line = [w.prefix, w.move, ...w.bestDefense].filter(Boolean).join(" ");
-  return (
-    <article className={`rounded-lg border p-2.5 ${active ? "border-neon/60" : "border-line"}`}>
-      <div className="flex items-start gap-2">
-        <h3 className="min-w-0 flex-1 text-sm font-semibold">{c.title}</h3>
-        {w.style === "positionnel" && <span className="shrink-0 rounded bg-gold/15 px-1.5 py-0.5 text-[11px] font-semibold text-gold">positionnel</span>}
-        <span className="shrink-0 rounded bg-neon/10 px-1.5 py-0.5 text-[11px] font-semibold text-neon" title="Note pratique : problèmes posés à l'adversaire, pièges, prix théorique">{w.score}/100</span>
-      </div>
-      <p className="mt-1 text-[13px]">{c.verdict}{w.leela ? " Leela confirme." : ""}</p>
-      {c.problem && <p className="mt-1 text-[13px]">{c.problem}</p>}
-      {w.style !== "positionnel" && c.gains.length > 0 && (
-        <p className="mt-1 text-[13px]"><span className="text-win">✓</span> Et en plus : {c.gains.join(" ; ")}.</p>
-      )}
-      {c.traps.length > 0 && (
-        <div className="mt-1.5">
-          <p className="text-xs font-semibold text-danger">{w.kind === "arme" ? "Les pièges" : "Ne tombe pas dans le piège"}</p>
-          <ul className="mt-0.5 list-disc pl-4 text-[13px]">{c.traps.map((t, i) => <li key={i}>{t}</li>)}</ul>
-        </div>
-      )}
-      {open && (
-        <div className="mt-1.5 text-[13px] text-muted">
-          {c.idea && <p>{c.idea}</p>}
-          <p className="mt-1">{c.follow}</p>
-          <p className="mt-1">Ligne complète : {numberedFrom(line.split(" "), 0)}</p>
-        </div>
-      )}
-      <div className="mt-1.5 flex flex-wrap gap-3">
-        <button type="button" onClick={() => onShow(line, weaponLabel(w), w.ply + 1)} className="text-xs font-semibold text-neon hover:underline">Voir sur l'échiquier</button>
-        {w.traps[0] && <button type="button" onClick={() => onShow([w.prefix, w.move, w.traps[0]!.reply, ...w.traps[0]!.punish].join(" "), weaponLabel(w), w.ply + 2)} className="text-xs font-semibold text-neon hover:underline">Voir le piège</button>}
-        <button type="button" onClick={() => setOpen((o) => !o)} className="text-xs text-muted hover:text-text">{open ? "Moins" : "La suite à connaître"}</button>
-      </div>
-    </article>
-  );
-}
 
 /** Le plan après une ligne : comment l'avantage s'obtient (avant-postes, colonnes, structure, fous, couleurs, roi). */
 function PlanCard({ plan, startPly, onShow }: { plan: LinePlan; startPly: number; onShow: () => void }) {

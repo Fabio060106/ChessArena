@@ -150,3 +150,6 @@ export function weaponExercises(ws: readonly Weapon[]): WeaponExercise[] {
   }
   return out;
 }
+
+/** Libellé d'une arme (sert aussi à savoir si elle est affichée sur l'échiquier). */
+export const weaponLabel = (w: Weapon) => `${w.line} — ${numbered([w.move], w.ply)}!?`;

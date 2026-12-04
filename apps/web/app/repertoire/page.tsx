@@ -23,6 +23,9 @@ import { loadMasterMeta, masterMoves, type MasterMeta, type MasterMove } from ".
 import { auditPositionsFromTree, auditRepertoire, type Audit } from "../../lib/masterAudit";
 import { AuditPanel } from "../../components/AuditPanel";
 import { analysisLink } from "../../lib/bot";
+import { WeaponCard } from "../../components/WeaponCard";
+import { candidatePositions, findWeapon, type Line } from "../../lib/personalWeapons";
+import { epdOf } from "../../lib/openingBook";
 
 const ANALYSIS_DEPTH = 14;
 const MARK_CLS: Record<string, string> = { "??": "text-danger", "?": "text-[#fb923c]", "?!": "text-gold" };
@@ -201,6 +204,7 @@ export default function RepertoirePage() {
         {resp && hub === "conseils" && (
           <div className="flex flex-col gap-3">
             <PersonalAudit trees={trees} paths={paths} doc={doc} />
+            <PersonalWeapons trees={trees} paths={paths} />
             <OpeningAdvice games={resp.games} />
           </div>
         )}
@@ -825,5 +829,77 @@ function PersonalAudit({ trees, paths, doc }: { trees: Record<Color, Tree>; path
           title={`Ton répertoire avec les ${c === "w" ? "Blancs" : "Noirs"} face aux maîtres`} />
       ))}
     </>
+  );
+}
+
+const PW_KEY = "arena.persoWeapons.v1";
+function openMoves(moves: string) {
+  const c = new Chess();
+  const ucis: string[] = [];
+  for (const san of moves.split(" ").filter(Boolean)) { const m = c.move(san); ucis.push(m.from + m.to + (m.promotion ?? "")); }
+  window.location.href = analysisLink(ucis);
+}
+
+/**
+ * Armes sur mesure, calculées ici même (Stockfish dans le navigateur) sur les lignes que le joueur joue vraiment,
+ * y compris hors des répertoires du site. Résultats gardés sur cet appareil pour ne pas tout recalculer.
+ */
+function PersonalWeapons({ trees, paths }: { trees: Record<Color, Tree>; paths: Record<Color, Map<string, string[]>> }) {
+  const [state, setState] = useState<{ running: boolean; done: number; total: number; found: Weapon[] } | null>(null);
+  const stop = useRef(false);
+  useEffect(() => () => { stop.current = true; }, []);
+  // résultats déjà calculés sur cet appareil
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PW_KEY) ?? "{}") as Record<string, Weapon | null>;
+      const found = Object.values(saved).filter((w): w is Weapon => !!w);
+      if (Object.keys(saved).length) setState({ running: false, done: 0, total: 0, found });
+    } catch { /* rien */ }
+  }, []);
+  const run = async () => {
+    // positions déjà couvertes par les armes préparées du site
+    const file = await loadWeapons();
+    const known = new Set(Object.values(file?.reps ?? {}).flat().map((w) => epdOf(w.fen)));
+    const cands = (["w", "b"] as const).flatMap((c) => candidatePositions(trees[c].nodes.values(), paths[c], c, known, 6).map((x) => ({ ...x, side: c })));
+    let saved: Record<string, Weapon | null> = {};
+    try { saved = JSON.parse(localStorage.getItem(PW_KEY) ?? "{}"); } catch { /* rien */ }
+    const todo = cands.filter((c) => !(epdOf(c.fen) in saved));
+    const engine = new Engine();
+    const analyse = (fen: string, depth: number, multiPv: number) => new Promise<Line[]>((res) => {
+      let last: Line[] = [];
+      const black = fen.split(" ")[1] === "b";
+      void engine.analyseLines(fen, depth, multiPv, (ls) => { last = ls.filter((l) => l.pv[0]).map((l) => ({ uci: l.pv[0]!, cp: (black ? -1 : 1) * scoreToCp(l.score), pv: l.pv })); }).then(() => res(last));
+    });
+    setState({ running: true, done: 0, total: todo.length, found: Object.values(saved).filter((w): w is Weapon => !!w) });
+    for (const [i, c] of todo.entries()) {
+      if (stop.current) break;
+      const w = await findWeapon(c, c.side, analyse, await masterMoves(c.fen)).catch(() => null);
+      saved[epdOf(c.fen)] = w;
+      try { localStorage.setItem(PW_KEY, JSON.stringify(saved)); } catch { /* rien */ }
+      setState((s) => ({ running: true, done: i + 1, total: todo.length, found: w ? [...(s?.found ?? []), w] : s?.found ?? [] }));
+    }
+    engine.terminate();
+    setState((s) => (s ? { ...s, running: false } : s));
+  };
+  const games = trees.w.games + trees.b.games;
+  return (
+    <section className="panel flex flex-col gap-2 p-3" aria-label="Mes armes sur mesure">
+      <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-neon">Tes armes sur mesure</h2>
+      <p className="text-[13px] text-muted">Dans les positions que tu atteins vraiment (tes ouvertures, même hors des répertoires du site), Stockfish cherche des coups rares chez les maîtres, aussi bons que le coup principal, qui tendent un piège ou gagnent un atout durable. Le calcul se fait sur ton appareil (une à deux minutes).</p>
+      {!state?.running && (
+        <button type="button" disabled={games < 5} onClick={() => void run()} className="neon-btn self-start rounded-lg px-3 py-1.5 text-sm font-semibold disabled:opacity-50">
+          {state?.found.length || state?.total ? "Chercher dans mes nouvelles lignes" : "Chercher mes armes"}
+        </button>
+      )}
+      {games < 5 && <p className="text-xs text-muted">Importe au moins 5 parties (onglet « Mes parties »).</p>}
+      {state?.running && (
+        <div aria-live="polite">
+          <p className="text-[13px]">Analyse de tes lignes : {state.done}/{state.total}…</p>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2"><span className="block h-full bg-neon transition-all" style={{ width: `${state.total ? (100 * state.done) / state.total : 0}%` }} /></div>
+        </div>
+      )}
+      {state && !state.running && !state.found.length && <p className="text-[13px] text-muted">Aucune arme ne passe nos critères dans tes lignes actuelles : on ne propose que du solide. Reviens après de nouvelles parties.</p>}
+      {state?.found.map((w) => <WeaponCard key={w.fen + w.uci} w={w} onShow={(m) => openMoves(m)} active={false} />)}
+    </section>
   );
 }
