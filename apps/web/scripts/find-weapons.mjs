@@ -15,7 +15,7 @@ import { startLeela, startMaia } from "./maia.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
-const DEPTH = Number(opt("--depth", "16"));
+const DEPTH = Number(opt("--depth", "20"));
 const WORKERS = Number(opt("--workers", "2"));
 const MIN_PLY = Number(opt("--min-ply", "3"));
 const MAX_PLY = Number(opt("--max-ply", "18"));
