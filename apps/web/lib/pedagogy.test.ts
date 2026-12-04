@@ -37,7 +37,7 @@ describe("analyse pédagogique", () => {
   const r = buildTeaching({ sans, ucis, fens, lines, names: { w: "Gukesh", b: "Sindarov" }, result: "1-0" });
 
   it("un commentaire pour chaque coup", () => {
-    expect(r.version).toBe(6);
+    expect(r.version).toBe(7);
     expect(r.moves).toHaveLength(7);
     expect(r.moves.map((m) => m.ply)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(r.moves[0]!.comment).toMatch(/Le pion occupe le centre en e4\. (Coup de théorie|C.est la position de référence)/);

@@ -1,4 +1,22 @@
 import type { MasterMove } from "./masterDb";
+import { Chess } from "chess.js";
+import { positionalGains, type Theme } from "./positional";
+
+/** Atouts durables (pas « plus actif » ou « plus d'espace » seuls) : ce qu'un entraîneur prend la peine de dire. */
+const DURABLE = new Set(["outpost", "outpost-free", "isolated", "backward", "doubled", "bad-bishop", "color", "passed", "bishops", "king", "file"]);
+const durable = (ts: readonly Theme[]) => (ts.some((t) => DURABLE.has(t.key) && t.weight >= 4) ? ts.filter((t) => t.key !== "material").slice(0, 2) : []);
+
+/** Joue une suite du moteur et s'arrête sur la dernière position calme (pas au milieu d'un échange). */
+function quietAfter(fen: string, pv: readonly string[], max = 10): string {
+  const c = new Chess(fen);
+  let quiet = fen;
+  for (const u of pv.slice(0, max)) {
+    let m;
+    try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch { break; }
+    if (!m.captured && !c.inCheck()) quiet = c.fen();
+  }
+  return quiet;
+}
 import { formatScore, pvToSan, scoreToCp, winPct, type EngineLine, type Score } from "./engine";
 import { buildReview, type GameReview } from "./gameReview";
 import { openingIdea, openingOf } from "./openings";
@@ -7,7 +25,7 @@ import { sublineIdea } from "./openingIdeas";
 import { cap, evalWords, ideaOf, isEndgame, moveFacts, NAME, OF_SIDE, opp, pieceList, shortIdea, SIDE, SIDE_CAP, TO_SIDE, VALUE, type MoveFacts } from "./commentary";
 
 /** Version du format (doit correspondre à REVIEW_VERSION côté serveur). */
-export const TEACHING_VERSION = 6;
+export const TEACHING_VERSION = 7;
 
 export type TeachMark = "!" | "?!" | "?" | "??" | "";
 
@@ -185,6 +203,11 @@ export function buildTeaching(p: {
       parts.push(`${label} ${OF_SIDE[mover]}.`);
       if (idea && kind !== "missedMate") parts.push(`L'idée : ${idea.charAt(0).toLowerCase()}${idea.slice(1)}`);
       if (why) parts.push(why);
+      if (kind === "positional" && after[0]?.pv.length && best.pv.length) {
+        // pas de tactique : ce que le coup concède durablement (case, structure, fou, couleurs, roi…)
+        const cede = durable(positionalGains(quietAfter(fenBefore, best.pv), quietAfter(fenAfter, after[0].pv), them));
+        if (cede.length) parts.push(`Ce que le coup concède : ${cede.map((t) => t.text).join(" ; ")}.`);
+      }
       if (bf && kind !== "missedMate") {
         const si = kind === "missedCapture" ? "" : shortIdea(bf);
         const line = best.pv.length > 1 ? ` : ${pvToSan(fenBefore, best.pv, 5).join(" ")}` : "";
@@ -199,6 +222,9 @@ export function buildTeaching(p: {
         mark = "!";
         const s2 = moveFacts(fenBefore, second.pv[0] ?? "", ply)?.san;
         parts.push(`Un très bon coup, le seul qui maintient la position. ${idea}`.trim());
+        // seulement pour un coup calme : sur une prise ou un échec, c'est la tactique qui parle
+        const gain = f?.captured || san.includes("+") ? [] : durable(positionalGains(fenBefore, quietAfter(fenBefore, best.pv), mover));
+        if (gain.length) parts.push(`Ce qu'il obtient : ${gain.map((t) => t.text).join(" ; ")}.`);
         if (s2) parts.push(`Le coup naturel ${s2} n'aurait donné que ${formatScore(second.score)} : il fallait voir plus loin.`);
       } else {
         parts.push(idea || (f?.endgame ? "Un coup de finale précis, qui améliore la position." : "Un coup qui renforce la position."));
