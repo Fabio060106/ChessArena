@@ -1,4 +1,6 @@
 "use client";
+import { portrait, positionalGains } from "../lib/positional";
+import { Chess } from "chess.js";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GameBoard } from "./GameBoard";
 import { FlipButton } from "./SiteNav";
@@ -444,9 +446,12 @@ function EnginePanel({ an, fen, onPlayLine }: { an: Analysis; fen: string; onPla
           <div className="h-1 overflow-hidden rounded bg-surface-2"><div className="h-full bg-neon transition-all" style={{ width: `${an.pass.total ? (an.pass.done / an.pass.total) * 100 : 0}%` }} /></div>
         </div>
       ) : (
-        <ol className="flex flex-col gap-1" aria-label="Meilleures suites">
-          {an.lines.map((l, i) => <PvLine key={i} fen={fen} line={l} onPlay={onPlayLine} />)}
-        </ol>
+        <>
+          <ol className="flex flex-col gap-1" aria-label="Meilleures suites">
+            {an.lines.map((l, i) => <PvLine key={i} fen={fen} line={l} onPlay={onPlayLine} />)}
+          </ol>
+          <PositionalReading fen={fen} best={an.lines[0] ?? null} />
+        </>
       )}
       {!an.pass && an.unevaluated > 0 && (
         <button type="button" onClick={an.analyseAll} className="self-start rounded-lg border border-neon/50 px-3 py-1.5 text-xs font-semibold text-neon hover:bg-neon/10">
@@ -645,6 +650,35 @@ function ExportPanel({ tree, fen }: { tree: Tree; fen: string }) {
       <button type="button" onClick={download} className="rounded-lg bg-surface-2 px-2.5 py-1.5 hover:text-text">Télécharger .pgn</button>
       <button type="button" onClick={() => void copy(fen, "FEN")} className="rounded-lg bg-surface-2 px-2.5 py-1.5 hover:text-text">Copier la FEN</button>
       {msg && <span role="status" className="w-full break-all text-muted">{msg}</span>}
+    </div>
+  );
+}
+
+/**
+ * Lecture positionnelle de la position affichée : les atouts durables de chaque camp (avant-postes, structure, fous,
+ * complexes de couleur, colonnes, espace), et ce que rapporte la meilleure suite du moteur.
+ */
+function PositionalReading({ fen, best }: { fen: string; best: EngineLine | null }) {
+  const view = useMemo(() => {
+    let p: ReturnType<typeof portrait>;
+    try { p = portrait(fen); } catch { return null; }
+    let plan: string[] = [];
+    if (best && best.depth >= 12 && best.pv.length >= 4) {
+      const c = new Chess(fen);
+      const turn = c.turn();
+      let quiet = fen;
+      for (const u of best.pv.slice(0, 10)) { let m; try { m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch { break; } if (!m.captured && !c.inCheck()) quiet = c.fen(); }
+      try { plan = positionalGains(fen, quiet, turn).filter((t) => t.key !== "material").slice(0, 3).map((t) => t.text); } catch { plan = []; }
+    }
+    return { w: p.w.slice(0, 3).map((t) => t.text), b: p.b.slice(0, 3).map((t) => t.text), plan, turn: fen.split(" ")[1] === "b" ? "Noirs" : "Blancs" };
+  }, [fen, best?.depth, best?.pv.join(" ")]);
+  if (!view || (!view.w.length && !view.b.length && !view.plan.length)) return null;
+  return (
+    <div className="rounded-lg border border-line bg-surface-2/40 p-2 text-[13px]" aria-label="Lecture positionnelle">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Lecture positionnelle</p>
+      {view.w.length > 0 && <p className="mt-0.5"><span className="font-semibold">Blancs :</span> {view.w.join(" ; ")}</p>}
+      {view.b.length > 0 && <p className="mt-0.5"><span className="font-semibold">Noirs :</span> {view.b.join(" ; ")}</p>}
+      {view.plan.length > 0 && <p className="mt-0.5"><span className="font-semibold text-neon">Le plan du moteur ({view.turn}) :</span> {view.plan.join(" ; ")}</p>}
     </div>
   );
 }
