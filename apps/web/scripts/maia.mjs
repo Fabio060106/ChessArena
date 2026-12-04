@@ -14,6 +14,9 @@ function normalize(fen, uci) {
   return castle[uci] ?? uci;
 }
 
+/** Partie finie (mat, pat) : lc0 ne répond pas toujours, on ne l'interroge pas. */
+const terminal = (fen) => { try { return new Chess(fen).moves().length === 0; } catch { return true; } };
+
 export function startMaia(level = 1900) {
   const dir = process.env.LC0_DIR ?? [`${homedir()}/lc0`, "/home/claude/lc0"].find((d) => existsSync(`${d}/lc0`)) ?? `${homedir()}/lc0`;
   const bin = `${dir}/lc0`, net = `${dir}/maia-${level}.pb.gz`;
@@ -29,7 +32,7 @@ export function startMaia(level = 1900) {
   /** [{ uci, p }] du plus probable au moins probable (p entre 0 et 1) */
   const policy = (fen) => {
     if (cache.has(fen)) return Promise.resolve(cache.get(fen));
-    const run = chain.then(() => new Promise((res) => { waiter = res; p.stdin.write(`position fen ${fen}\ngo nodes 1\n`); })).then((out) => {
+    const run = chain.then(() => new Promise((res) => { if (terminal(fen)) return res(""); waiter = res; p.stdin.write(`position fen ${fen}\ngo nodes 1\n`); setTimeout(() => { if (waiter === res) { waiter = null; buf = ""; p.stdin.write("stop\n"); res(""); } }, 30000); })).then((out) => {
       const moves = [];
       for (const l of out.split("\n")) {
         const m = /info string (\w{4,5})\s+\(\d+\s*\).*\(P:\s*([\d.]+)%\)/.exec(l);
@@ -62,7 +65,7 @@ export function startLeela() {
   const evaluate = (fen, nodes = 400) => {
     const key = `${fen}|${nodes}`;
     if (cache.has(key)) return Promise.resolve(cache.get(key));
-    const run = chain.then(() => new Promise((res) => { waiter = res; p.stdin.write(`position fen ${fen}\ngo nodes ${nodes}\n`); })).then((out) => {
+    const run = chain.then(() => new Promise((res) => { if (terminal(fen)) return res(""); waiter = res; p.stdin.write(`position fen ${fen}\ngo nodes ${nodes}\n`); setTimeout(() => { if (waiter === res) { waiter = null; buf = ""; p.stdin.write("stop\n"); res(""); } }, 60000); })).then((out) => {
       let r = null;
       for (const l of out.split("\n")) {
         const m = /score (cp|mate) (-?\d+) wdl (\d+) (\d+) (\d+).* pv (.+)$/.exec(l);

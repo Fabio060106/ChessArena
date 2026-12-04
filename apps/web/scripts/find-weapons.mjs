@@ -53,7 +53,9 @@ class Engine {
   async run(fen, depth, multipv) {
     this.send(`setoption name MultiPV value ${multipv}`);
     this.send("ucinewgame");
-    const out = await new Promise((r) => { this.w = r; this.send(`position fen ${fen}`); this.send(`go depth ${depth}`); });
+    let t;
+    const out = await new Promise((r) => { this.w = r; this.send(`position fen ${fen}`); this.send(`go depth ${depth}`); t = setTimeout(() => { if (this.w === r) this.send("stop"); }, 240000); });
+    clearTimeout(t);
     const best = new Map();
     for (const l of out.split("\n")) {
       const m = / depth (\d+) .*multipv (\d+) score (cp|mate) (-?\d+).* pv (.+)$/.exec(l);
