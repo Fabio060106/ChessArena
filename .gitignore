@@ -8,3 +8,4 @@ node_modules/
 *.log
 .DS_Store
 apps/web/scripts/.weapons-cache.json
+apps/web/scripts/.plans-cache.json
