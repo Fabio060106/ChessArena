@@ -105,7 +105,7 @@ export function weaponCoach(w: Weapon, band?: 1100 | 1500 | 1900): { title: stri
     ? `Après ${numbered(w.prefix.split(" "), 0)}, la surprise ${moveLabel(w)}`
     : `Après ${numbered(w.prefix.split(" "), 0)}, attention à ${moveLabel(w)}`;
   const cost = w.cost <= 10 ? "aussi bon que" : w.cost <= 30 ? "presque aussi bon que" : "un peu moins précis que";
-  const verdict = `${w.move} est ${rarityText(w)}. Pour Stockfish, il est ${cost} le coup principal ${w.mainMove} (${evalWhite(w.eval, mover)} contre ${evalWhite(w.mainEval, mover)}).`;
+  const verdict = `${w.move} ${w.rarity.kind === "inédit" && !w.rarity.name ? "n'est" : "est"} ${rarityText(w)}. Pour Stockfish, il est ${cost} le coup principal ${w.mainMove} (${evalWhite(w.eval, mover)} contre ${evalWhite(w.mainEval, mover)}).`;
   let problem: string | null = null;
   const def = w.bestDefense[0];
   if (w.kind === "arme") {
