@@ -10,6 +10,8 @@ import { Chess } from "chess.js";
 import { REPERTOIRES } from "../lib/repertoireBook.ts";
 import { OpeningBook, epdOf } from "../lib/openingBook.ts";
 import { shardOf } from "../lib/masterDb.ts";
+import { positionalGains } from "../lib/positional.ts";
+import { startMaia } from "./maia.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
@@ -73,6 +75,8 @@ class Engine {
   }
 }
 const engines = Array.from({ length: WORKERS }, () => new Engine());
+const maia = startMaia(1900);
+console.log(maia ? "Leela (réseau Maia 1900) : réponses humaines naturelles" : "Leela absente : réponses naturelles d'après Stockfish (profondeur 6)");
 const free = [...engines];
 const waiting = [];
 async function analyse(fen, depth, multipv) {
@@ -154,11 +158,18 @@ async function study(fen, uci, mover) {
   const holding = replies.filter((r) => bestDef.cp - r.cp <= 50);
   // réponses « naturelles » : celles qu'un joueur trouve bonnes en calculant peu (recherche courte) ;
   // un piège, c'est une réponse qui paraît bonne à faible profondeur et qui perd à grande profondeur
+  // réponses « naturelles » : d'après Maia (Leela entraînée sur des parties humaines de ~1900), ce qu'un vrai joueur de club
+  // jouerait ici — le coup le plus probable, et tout coup choisi au moins 12 % du temps. Sans Leela : recherche courte de Stockfish.
+  const natural = new Map(); // uci → { why, p }
   const shallow = await analyse(after, 6, 6);
-  const natural = new Map();
-  for (const r of shallow) if (r.cp >= shallow[0].cp - 40) natural.set(r.uci, r === shallow[0] ? "premier réflexe" : "coup tentant");
+  if (maia) {
+    const pol = await maia.policy(after);
+    pol.forEach((m, i) => { if (i === 0 || m.p >= 0.12) natural.set(m.uci, { why: i === 0 ? "premier réflexe" : "coup tentant", p: m.p }); });
+  } else {
+    for (const r of shallow) if (r.cp >= shallow[0].cp - 40) natural.set(r.uci, { why: r === shallow[0] ? "premier réflexe" : "coup tentant", p: null });
+  }
   const traps = [];
-  for (const [u, why] of natural) {
+  for (const [u, { why, p: prob }] of natural) {
     if (holding.some((h) => h.uci === u)) continue;
     let cpOpp = replies.find((r) => r.uci === u)?.cp;
     const fenT = play(after, u);
@@ -169,17 +180,24 @@ async function study(fen, uci, mover) {
     if (gain >= 120 && forMover(cpOpp) >= 100) {
       const c = new Chess(after);
       const m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
-      traps.push({ reply: m.san, why: m.captured ? (why === "premier réflexe" ? "prise naturelle" : "prise tentante") : why, eval: forMover(cpOpp), gain, punish: pvSan(fenT, refute[0].pv, 7) });
+      traps.push({ reply: m.san, why: m.captured ? (why === "premier réflexe" ? "prise naturelle" : "prise tentante") : why, eval: forMover(cpOpp), gain, punish: pvSan(fenT, refute[0].pv, 7), human: prob === null ? null : Math.round(prob * 100) });
     }
   }
   // l'adversaire doit-il trouver un coup que le premier réflexe ne donne pas ?
-  const hard = shallow[0] && !holding.some((h) => h.uci === shallow[0].uci);
+  const reflex = [...natural.entries()].find(([, v]) => v.why === "premier réflexe")?.[0] ?? shallow[0]?.uci;
+  const hard = !!reflex && !holding.some((h) => h.uci === reflex);
   traps.sort((a, b) => b.gain - a.gain);
   // après la meilleure défense : la suite à connaître, et combien de bons coups a mover (1 = coup précis à mémoriser)
   const fenD = play(after, bestDef.uci);
   const mine = await analyse(fenD, DEPTH - 2, 4);
   const precise = mine.length > 1 && mine[0].cp - mine[1].cp >= 60;
+  // ce que le coup rapporte positionnellement, au bout de la meilleure défense (position calme)
+  const cq = new Chess(after);
+  let quiet = after;
+  for (const u of bestDef.pv.slice(0, 10)) { let mv; try { mv = cq.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch { break; } if (!mv.captured && !cq.inCheck()) quiet = cq.fen(); }
+  const themes = positionalGains(fen, quiet, mover).filter((t) => t.key !== "material").slice(0, 3);
   return {
+    themes,
     eval: forMover(bestDef.cp),
     bestDefense: pvSan(after, bestDef.pv, 8),
     holding: holding.map((r) => sanOf(after, r.uci)).filter(Boolean),
@@ -239,7 +257,13 @@ await Promise.all([...positions.values()].map(async (p) => {
     // pas de banalité : une trouvaille doit poser un problème concret à celui qui la subit —
     // un piège naturel (réponse tentante qui perd plus d'un pion), ou une défense difficile avec au plus 2 coups qui tiennent
     const concrete = s.traps.length > 0 || (s.hard && !onlyRecapture && s.holding.length <= 2);
-    if (!concrete || score < (mine ? 45 : 40)) continue;
+    // ou un gain positionnel durable (avant-poste, structure, complexe de couleur…) pour un coût quasi nul : l'arme du joueur de position
+    // exigences : rareté mesurée sur les maîtres, coût quasi nul, et un gain STRUCTUREL en tête (pas « une tour sur une colonne »)
+    const DURABLE = new Set(["outpost", "isolated", "backward", "bad-bishop", "color", "passed", "bishops"]);
+    const lead = s.themes.find((t) => DURABLE.has(t.key) && t.weight >= 5);
+    const positional = mine && rare.reliable && realCost <= 15 && !!lead && s.themes.reduce((a, t) => a + t.weight, 0) >= 11;
+    if (positional && !concrete) s.style = "positionnel";
+    if ((!concrete && !positional) || (concrete && score < (mine ? 45 : 40))) continue;
     found.push({
       kind: mine ? "arme" : "alerte",
       side: p.side, ply: p.ply, fen: p.fen,
@@ -253,6 +277,7 @@ await Promise.all([...positions.values()].map(async (p) => {
 }));
 save();
 for (const e of engines) e.p.kill();
+maia?.stop();
 
 // on garde les meilleures trouvailles : par répertoire, au plus 6 armes et 4 alertes, les plus pratiques d'abord
 found.sort((a, b) => b.score - a.score || b.traps.length - a.traps.length);
@@ -261,6 +286,7 @@ for (const f of found) for (const c of f.contexts) {
   const list = (byRep[c.rep] ??= []);
   const n = list.filter((x) => x.kind === f.kind).length;
   if (n >= (f.kind === "arme" ? 6 : 4)) continue;
+  if (f.style === "positionnel" && list.filter((x) => x.style === "positionnel").length >= 2) continue;
   // pas deux trouvailles sur le même coup (transpositions)
   if (list.some((x) => x.uci === f.uci && x.fen === f.fen)) continue;
   list.push({ ...f, contexts: undefined, rep: c.rep, line: c.line, prefix: c.prefix });

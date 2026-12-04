@@ -15,6 +15,7 @@ import { loadWeapons, numbered as numberedFrom, weaponCoach, weaponExercises, we
 import { loadMasterMeta, masterModels, masterMoves, type MasterMeta, type MasterModels, type MasterMove } from "../../../../lib/masterDb";
 import { auditElsewhere, auditPositions, auditRepertoire, movesLabel, type Audit } from "../../../../lib/masterAudit";
 import { REPERTOIRES } from "../../../../lib/repertoireBook";
+import { evalLabel, loadPlans, type LinePlan, type PlansFile } from "../../../../lib/plans";
 
 type Tab = "cours" | "lignes" | "armes" | "maitres" | "exercices" | "parties" | "plan";
 const TABS: Array<[Tab, string]> = [["cours", "Cours"], ["lignes", "Lignes"], ["armes", "Armes secrètes"], ["maitres", "Maîtres"], ["exercices", "Exercices"], ["parties", "Mes parties"], ["plan", "Plan"]];
@@ -68,6 +69,8 @@ function RepertoireBook() {
   const [answer, setAnswer] = useState<{ good: boolean } | null>(null);
   const [score, setScore] = useState({ ok: 0, done: 0 });
   useEffect(() => { void loadOpeningBook().then(setBook); }, []);
+  const [plans, setPlans] = useState<PlansFile | null>(null);
+  useEffect(() => { void loadPlans().then(setPlans); }, []);
   // parties modèles (base de maîtres, si elle est installée)
   const [masters, setMasters] = useState<{ meta: MasterMeta | null; models: Record<string, MasterModels>; audit: Audit | null } | null>(null);
   useEffect(() => {
@@ -247,6 +250,10 @@ function RepertoireBook() {
                             ))}
                           </p>
                           <p className="mt-1.5 border-l-2 border-gold/50 pl-2 font-serif text-[14px] leading-relaxed">{l.note}</p>
+                          {plans?.reps[r.id]?.[l.name] && (
+                            <PlanCard plan={plans.reps[r.id]![l.name]!} startPly={sans.length}
+                              onShow={() => show(`${l.moves} ${plans.reps[r.id]![l.name]!.plan.join(" ")}`, `${l.name} : le plan`, sans.length)} />
+                          )}
                         </>
                       )}
                     </li>
@@ -259,10 +266,10 @@ function RepertoireBook() {
           {tab === "armes" && (
             <section className="panel flex flex-col gap-3 p-3" aria-label="Armes secrètes">
               {weapons === null ? <p className="text-sm text-muted">Chargement…</p> : !weapons.length ? (
-                <p className="text-sm text-muted">Aucune arme ne passe nos critères pour ce répertoire : on ne garde qu'un coup rare chez les maîtres, solide pour Stockfish, et qui tend un vrai piège ou ne laisse qu'une ou deux bonnes réponses. Pas de remplissage.</p>
+                <p className="text-sm text-muted">Aucune arme ne passe nos critères pour ce répertoire : on ne garde qu'un coup rare chez les maîtres, solide pour Stockfish, et qui tend un vrai piège ou gagne un avantage positionnel durable. Pas de remplissage. Le plan de chaque ligne est dans l'onglet Lignes.</p>
               ) : (
                 <>
-                  <p className="text-xs text-muted">Des coups rares que Stockfish juge solides, choisis pour les problèmes pratiques qu'ils posent : peu de bonnes réponses, des réponses naturelles qui perdent. Et les surprises que tes adversaires peuvent te faire, avec l'antidote.</p>
+                  <p className="text-xs text-muted">Des coups rares chez les maîtres que Stockfish juge solides. Soit ils tendent un piège dans lequel un joueur de club tombe vraiment (Leela, réseau Maia, sait ce qu'il joue), soit ils gagnent quelque chose de durable : une case, une structure, un fou. Et les surprises que tes adversaires peuvent te faire, avec l'antidote.</p>
                   {(["arme", "alerte"] as const).map((kind) => {
                     const list = weapons.filter((w) => w.kind === kind);
                     if (!list.length) return null;
@@ -398,10 +405,14 @@ function WeaponCard({ w, onShow, active }: { w: Weapon; onShow: (moves: string, 
     <article className={`rounded-lg border p-2.5 ${active ? "border-neon/60" : "border-line"}`}>
       <div className="flex items-start gap-2">
         <h3 className="min-w-0 flex-1 text-sm font-semibold">{c.title}</h3>
+        {w.style === "positionnel" && <span className="shrink-0 rounded bg-gold/15 px-1.5 py-0.5 text-[11px] font-semibold text-gold">positionnel</span>}
         <span className="shrink-0 rounded bg-neon/10 px-1.5 py-0.5 text-[11px] font-semibold text-neon" title="Note pratique : problèmes posés à l'adversaire, pièges, prix théorique">{w.score}/100</span>
       </div>
       <p className="mt-1 text-[13px]">{c.verdict}</p>
       {c.problem && <p className="mt-1 text-[13px]">{c.problem}</p>}
+      {w.style !== "positionnel" && c.gains.length > 0 && (
+        <p className="mt-1 text-[13px]"><span className="text-win">✓</span> Et en plus : {c.gains.join(" ; ")}.</p>
+      )}
       {c.traps.length > 0 && (
         <div className="mt-1.5">
           <p className="text-xs font-semibold text-danger">{w.kind === "arme" ? "Les pièges" : "Ne tombe pas dans le piège"}</p>
@@ -470,6 +481,34 @@ function AuditPanel({ audit, games, onShow }: { audit: Audit; games: number; onS
         </div>
       )}
       {!audit.gaps.length && !audit.doubts.length && <p className="text-sm text-muted">Aucun trou ni coup contesté : ton répertoire couvre ce que jouent les maîtres.</p>}
+    </div>
+  );
+}
+
+/** Le plan après une ligne : comment l'avantage s'obtient (avant-postes, colonnes, structure, fous, couleurs, roi). */
+function PlanCard({ plan, startPly, onShow }: { plan: LinePlan; startPly: number; onShow: () => void }) {
+  const moves = plan.plan.map((s, i) => { const p = startPly + i; return `${p % 2 === 0 ? `${p / 2 + 1}.` : i === 0 ? `${Math.floor(p / 2) + 1}…` : ""}${s}`; }).join(" ");
+  return (
+    <div className="mt-2 rounded-lg border border-neon/25 bg-neon/5 p-2.5 text-[13px]" aria-label="Le plan">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-neon">Le plan</h3>
+        <span className={`tabular text-xs font-semibold ${plan.eval >= 20 ? "text-win" : plan.eval <= -20 ? "text-danger" : "text-muted"}`}>{evalLabel(plan.eval)}</span>
+      </div>
+      <button type="button" onClick={onShow} className="mt-1 text-left text-muted hover:text-text" title="Rejouer sur l'échiquier">▶ {moves}</button>
+      {plan.gains.length > 0 && (
+        <ul className="mt-1.5 flex flex-col gap-0.5">
+          {plan.gains.map((g) => <li key={g.key + g.text}><span className="text-win">✓</span> {g.text}</li>)}
+        </ul>
+      )}
+      {!plan.gains.length && plan.assets.length > 0 && (
+        <ul className="mt-1.5 flex flex-col gap-0.5">{plan.assets.map((g) => <li key={g.text}><span className="text-win">✓</span> {g.text}</li>)}</ul>
+      )}
+      {(() => {
+        // ce que garde l'adversaire, sans répéter deux fois le même atout
+        const seen = new Set<string>();
+        const facing = [...plan.concessions, ...plan.counter].filter((g) => !seen.has(g.key) && seen.add(g.key)).slice(0, 2);
+        return facing.length > 0 && <p className="mt-1 text-xs text-muted">En face : {facing.map((g) => g.text).join(" ; ")}.</p>;
+      })()}
     </div>
   );
 }

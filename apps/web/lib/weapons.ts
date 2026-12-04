@@ -8,7 +8,10 @@ import { ideaOf, moveFacts } from "./commentary";
  * avec leur valeur pratique — réponses qui tiennent, réponses naturelles qui perdent (pièges), suite à connaître.
  */
 
-export interface WeaponTrap { reply: string; why: string; eval: number; gain: number; punish: string[] }
+/** `human` : % de joueurs de ~1900 qui jouent cette réponse (Leela, réseau Maia), si connu */
+export interface WeaponTrap { reply: string; why: string; eval: number; gain: number; punish: string[]; human?: number | null }
+/** gain positionnel (avant-poste, structure, fous, couleurs…) au bout de la meilleure défense */
+export interface WeaponTheme { key: string; text: string; weight: number }
 export interface Weapon {
   kind: "arme" | "alerte";
   /** camp du répertoire */
@@ -31,6 +34,9 @@ export interface Weapon {
   precise: string | null;
   score: number;
   repMove: string | null;
+  themes?: WeaponTheme[];
+  /** « positionnel » : une arme sans piège tactique, qui gagne quelque chose de durable */
+  style?: "positionnel";
 }
 export interface WeaponsFile { builtAt: string; depth: number; source: "maîtres" | "livre"; reps: Record<string, Weapon[]> }
 
@@ -87,7 +93,7 @@ export function rarityText(w: Weapon): string {
 }
 
 /** Ce qu'un entraîneur dirait de la trouvaille : l'idée, le prix, le problème posé, les pièges, la suite. */
-export function weaponCoach(w: Weapon): { title: string; idea: string; verdict: string; problem: string | null; traps: string[]; follow: string } {
+export function weaponCoach(w: Weapon): { title: string; idea: string; verdict: string; problem: string | null; traps: string[]; follow: string; gains: string[] } {
   const mover: Color = new Chess(w.fen).turn();
   const f = moveFacts(w.fen, w.uci, w.ply + 1);
   const idea = f ? ideaOf(f, true) : "";
@@ -109,11 +115,14 @@ export function weaponCoach(w: Weapon): { title: string; idea: string; verdict: 
   }
   const traps = w.traps.map((t) => {
     const punish = numbered(t.punish.slice(0, 5), nextPly + 1);
-    return `${numbered([t.reply], nextPly)}? (${t.why}) ${punish} et ${w.kind === "arme" ? "tu gagnes" : "l'adversaire gagne"} ${t.eval >= 2500 ? "la partie" : `environ ${(t.gain / 100).toFixed(1).replace(".", ",")} pion${t.gain >= 200 ? "s" : ""}`}.`;
+    const human = t.human ? `, ${t.human} % des joueurs de club la jouent` : "";
+    return `${numbered([t.reply], nextPly)}? (${t.why}${human}) ${punish} et ${w.kind === "arme" ? "tu gagnes" : "l'adversaire gagne"} ${t.eval >= 2500 ? "la partie" : `environ ${(t.gain / 100).toFixed(1).replace(".", ",")} pion${t.gain >= 200 ? "s" : ""}`}.`;
   });
   const follow = `Meilleure défense : ${numbered(w.bestDefense.slice(0, 6), nextPly)}${w.precise ? `. Coup précis à connaître ensuite : ${w.precise}` : ""}. Position finale : ${evalWhite(w.eval, mover)}.`;
   void after;
-  return { title, idea, verdict, problem, traps, follow };
+  const gains = (w.themes ?? []).map((t) => t.text);
+  if (w.style === "positionnel" && !problem) problem = `Pas de piège : un avantage durable. ${gains.length ? `Après la meilleure défense : ${gains.join(" ; ")}.` : ""}`;
+  return { title, idea, verdict, problem, traps, follow, gains };
 }
 
 /** Exercices tirés des trouvailles : trouver l'arme, punir le piège, parer la surprise. */
