@@ -364,7 +364,7 @@ function buildLesson(p: {
     });
     const firstOut = p.moves.find((m) => !m.theory);
     const t: string[] = [];
-    if (p.opening.name) t.push(`La partie commence par la ${p.opening.name.replace(/^Défense/, "défense").replace(/^Partie/, "partie").replace(/^Ouverture/, "ouverture")}.`.replace("la Gambit", "le gambit").replace("la Système", "le système").replace("la gambit", "le gambit"));
+    if (p.opening.name) t.push(`La partie commence par la ${p.opening.name.replace(/^Défense/, "défense").replace(/^Partie/, "partie").replace(/^Ouverture/, "ouverture")}.`.replace("la Gambit", "le gambit").replace("la Système", "le système").replace("la gambit", "le gambit").replace("la Attaque", "l'attaque").replace("la ouverture", "l'ouverture"));
     const idea = openingIdea(p.opening.name);
     if (idea) t.push(idea);
     if (firstOut && p.opening.plies > 0 && firstOut.ply <= openEnd + 2) t.push(`Les joueurs quittent les lignes les plus connues avec ${num(firstOut.ply)} ${firstOut.san}.`);

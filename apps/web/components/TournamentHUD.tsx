@@ -4,7 +4,7 @@ import { ShareButtons } from "./ShareButtons";
 import { memo, useEffect, useState } from "react";
 import { SITE_NAME } from "../lib/site";
 import { ChatPanel } from "./ChatPanel";
-import { ARENA_MINUTES, isOfficial, SNG_MAX_SIZE, SNG_MIN_SIZE, type ChatAck, type ChatMessage, type ClubSummary, type SngCreatePayload, type SngSnapshot, type TimeControlId } from "@chessarena/shared";
+import { isOfficial, SNG_MAX_SIZE, SNG_MIN_SIZE, type ChatAck, type ChatMessage, type ClubSummary, type SngCreatePayload, type SngSnapshot, type TimeControlId } from "@chessarena/shared";
 import { swissCrosstable, weeklyLabel, ARENA_RULES, arenaJoinable, arenaRows, isArena, remaining, defaultStart, startsIn, startsLabel, KNOCKOUT_RULES, SWISS_RULES, fmtPoints, isSwiss, swissBoardScore, swissRows, swissRoundsFor, matchDetail, bracketInfo, currentPairings, fieldSize, formatMoney, liveStandings, prizeBreakdown, roundLabel, waitingInfo, type StandingRow } from "../lib/tournament";
 
 const TC_LABEL: Record<TimeControlId, string> = {
@@ -332,8 +332,7 @@ function CreateForm({ busy, onCreate }: { busy: boolean; onCreate: (p: SngCreate
   const [tc, setTc] = useState<TimeControlId>("blitz_3_0");
   const [entry, setEntry] = useState(0);
   const [name, setName] = useState("");
-  const [system, setSystem] = useState<"swiss" | "arena" | "ko">("swiss");
-  const [minutes, setMinutes] = useState(45);
+  const [system, setSystem] = useState<"swiss" | "ko">("swiss");
   const [rounds, setRounds] = useState(0);
   const [when, setWhen] = useState<"full" | "time">("full");
   const [startAt, setStartAt] = useState(defaultStart);
@@ -342,12 +341,6 @@ function CreateForm({ busy, onCreate }: { busy: boolean; onCreate: (p: SngCreate
   const [myClubs, setMyClubs] = useState<ClubSummary[]>([]);
   const [club, setClub] = useState("");
   const [membersOnly, setMembersOnly] = useState(false);
-  // bataille de clubs (arena) : clubs engagés (les miens cochés + adresses d'autres clubs) et joueurs qui comptent
-  const [battle, setBattle] = useState(false);
-  const [teams, setTeams] = useState<string[]>([]);
-  const [other, setOther] = useState("");
-  const [leaders, setLeaders] = useState(5);
-  const toggleTeam = (slug: string) => setTeams((x) => (x.includes(slug) ? x.filter((y) => y !== slug) : [...x, slug].slice(0, 8)));
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("club") ?? "";
     fetch("/api/clubs", { cache: "no-store" })
@@ -368,7 +361,7 @@ function CreateForm({ busy, onCreate }: { busy: boolean; onCreate: (p: SngCreate
   const structure = system === "swiss" && size >= 8 ? [5000, 3000, 2000] : [6500, 3500];
   const plan = prizePlan(entry, size, structure);
   return (
-    <form className="panel flex flex-col gap-3 p-3" onSubmit={(e) => { e.preventDefault(); onCreate({ size, timeControl: tc, buyInCents: entry, name: name.trim() || undefined, system, ...(system === "swiss" && rounds ? { rounds } : {}), ...(system === "arena" ? { arenaMinutes: minutes } : {}), ...(when === "time" ? { startsAt: new Date(startAt).toISOString(), ...(weekly ? { repeatWeekly: true } : {}) } : {}), ...(club && !(system === "arena" && battle) ? { clubSlug: club, ...(membersOnly ? { membersOnly: true } : {}) } : {}), ...(system === "arena" && battle ? { teamClubs: teams, teamLeaders: leaders } : {}) }); }}>
+    <form className="panel flex flex-col gap-3 p-3" onSubmit={(e) => { e.preventDefault(); onCreate({ size, timeControl: tc, buyInCents: entry, name: name.trim() || undefined, system, ...(system === "swiss" && rounds ? { rounds } : {}), ...(when === "time" ? { startsAt: new Date(startAt).toISOString(), ...(weekly ? { repeatWeekly: true } : {}) } : {}), ...(club ? { clubSlug: club, ...(membersOnly ? { membersOnly: true } : {}) } : {}) }); }}>
       <div className="flex items-center justify-between">
         <h3 className="font-display text-base font-bold">Nouveau tournoi</h3>
         <button type="button" onClick={() => setOpen(false)} className="text-xs text-muted hover:text-text">Fermer</button>
@@ -396,9 +389,8 @@ function CreateForm({ busy, onCreate }: { busy: boolean; onCreate: (p: SngCreate
       )}
       <div className="flex flex-col gap-1 text-xs text-muted">
         Format
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1">
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
           <button type="button" aria-pressed={system === "swiss"} onClick={() => setSystem("swiss")} className={`${pick} ${system === "swiss" ? on : off}`}>Suisse</button>
-          <button type="button" aria-pressed={system === "arena"} onClick={() => setSystem("arena")} className={`${pick} ${system === "arena" ? on : off}`}>Arena</button>
           <button type="button" aria-pressed={system === "ko"} onClick={() => setSystem("ko")} className={`${pick} px-1 ${system === "ko" ? on : off}`}>Élimination</button>
         </div>
       </div>
@@ -415,46 +407,6 @@ function CreateForm({ busy, onCreate }: { busy: boolean; onCreate: (p: SngCreate
           </div>
         </div>
       </div>
-      {system === "arena" && (
-        <div className="flex flex-col gap-2 rounded-xl border border-gold/30 p-2 text-xs text-muted">
-          <label className="flex items-center gap-2 text-sm text-text">
-            <input type="checkbox" checked={battle} onChange={(e) => setBattle(e.target.checked)} className="size-4" aria-label="Bataille de clubs" />
-            ⚔️ Bataille de clubs <span className="text-xs text-muted">(club contre club)</span>
-          </label>
-          {battle && (
-            <>
-              <p>Chaque joueur défend son club, jamais contre un coéquipier ; le score d'un club = les points de ses {leaders} meilleurs joueurs.</p>
-              <div className="flex flex-wrap gap-1.5">
-                {myClubs.map((c) => (
-                  <button key={c.slug} type="button" aria-pressed={teams.includes(c.slug)} onClick={() => toggleTeam(c.slug)}
-                    className={`rounded-full border px-2.5 py-1 text-xs ${teams.includes(c.slug) ? "border-gold bg-gold/15 text-gold" : "border-line text-muted"}`}>{c.name}</button>
-                ))}
-                {teams.filter((t) => !myClubs.some((c) => c.slug === t)).map((t) => (
-                  <button key={t} type="button" onClick={() => toggleTeam(t)} className="rounded-full border border-gold bg-gold/15 px-2.5 py-1 text-xs text-gold">{t} ✕</button>
-                ))}
-              </div>
-              <div className="flex gap-1.5">
-                <input value={other} onChange={(e) => setOther(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="adresse d'un autre club (ex. echiquier-marseillais)" aria-label="Adresse d'un autre club"
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-xs text-text outline-none focus:border-neon/60" />
-                <button type="button" disabled={other.length < 2} onClick={() => { toggleTeam(other); setOther(""); }} className="rounded-lg border border-line px-2.5 text-xs text-text">Ajouter</button>
-              </div>
-              <div className="flex items-center gap-2">
-                Joueurs qui comptent par club
-                {[3, 5, 10].map((n) => <button key={n} type="button" aria-pressed={leaders === n} onClick={() => setLeaders(n)} className={`rounded-md px-2 py-0.5 font-semibold ${leaders === n ? "bg-gold/20 text-gold" : "text-muted"}`}>{n}</button>)}
-              </div>
-              {teams.length < 2 && <p className="text-gold">Choisis au moins 2 clubs (le tien et le club adverse).</p>}
-            </>
-          )}
-        </div>
-      )}
-      {system === "arena" && (
-        <div className="flex flex-col gap-1 text-xs text-muted">
-          Durée
-          <div className="grid grid-cols-6 gap-1 rounded-xl bg-surface-2 p-1">
-            {ARENA_MINUTES.map((x) => <button key={x} type="button" aria-pressed={minutes === x} onClick={() => setMinutes(x)} className={`tabular ${pick} px-1 ${minutes === x ? on : off}`}>{x < 60 ? `${x}′` : `${x / 60} h`}</button>)}
-          </div>
-        </div>
-      )}
       {system === "swiss" && (
         <div className="flex flex-col gap-1 text-xs text-muted">
           Rondes
@@ -492,7 +444,7 @@ function CreateForm({ busy, onCreate }: { busy: boolean; onCreate: (p: SngCreate
           {ENTRIES.map((x) => <button key={x} type="button" aria-pressed={entry === x} onClick={() => setEntry(x)} className={`tabular ${pick} ${entry === x ? on : off}`}>{x === 0 ? "Gratuit" : x / 100}</button>)}
         </div>
       </div>
-      {entry > 0 && system !== "arena" && (
+      {entry > 0 && (
         <div className="rounded-xl border border-gold/40 bg-gold/5 p-2.5 text-xs" aria-label="Dotation si complet">
           <p className="flex flex-wrap justify-between gap-x-2 text-muted">
             <span>{size} × {formatMoney(entry, "PLAY")} = {formatMoney(plan.grossCents, "PLAY")}</span>
@@ -503,17 +455,14 @@ function CreateForm({ busy, onCreate }: { busy: boolean; onCreate: (p: SngCreate
           <p className="mt-1 text-[11px] text-muted">Si le tournoi n'est pas complet, la dotation suit le nombre d'inscrits.</p>
         </div>
       )}
-      {entry > 0 && system === "arena" && <p className="text-xs text-gold">Cagnotte si complet : {formatMoney(plan.netCents, "PLAY")} après 10 % de commission.</p>}
       <p className="text-xs leading-relaxed text-muted">
-        {system === "arena"
-          ? `Jusqu'à ${size} joueurs pendant ${minutes} minutes : un nouvel adversaire dès que ta partie est finie, victoire 2 points, série 🔥 après deux victoires (victoires à 4). On peut arriver en cours de route.`
-          : system === "swiss"
+        {system === "swiss"
           ? `${size} joueurs : ${swissRoundsFor(size, rounds)} rondes, tout le monde joue chaque ronde (victoire 1, nulle ½). Les rondes s'adaptent au nombre d'inscrits.`
           : <>{(() => { const b = bracketInfo(size); return `${size} joueurs : ${b.rounds} tour${b.rounds > 1 ? "s" : ""}${b.byes > 0 ? `, ${b.byes} exempt${b.byes > 1 ? "s" : ""} au 1er tour (les mieux classés)` : ""}. `; })()}
         En cas de nulle : revanche, puis Armageddon.</>}
-        {" "}{system === "arena" && when !== "time" ? "Elle démarre quand tu la lances (au moins 3 inscrits)." : when === "time" && startAt ? `Départ automatique ${startsLabel(new Date(startAt).toISOString())} (au moins 3 inscrits) ; les inscrits restent libres de jouer d'autres parties jusqu'à 5 min avant.` : "Il démarre dès qu'il est complet, ou quand tu le lances."}
+        {" "}{when === "time" && startAt ? `Départ automatique ${startsLabel(new Date(startAt).toISOString())} (au moins 3 inscrits) ; les inscrits restent libres de jouer d'autres parties jusqu'à 5 min avant.` : "Il démarre dès qu'il est complet, ou quand tu le lances."}
       </p>
-      <button type="submit" disabled={busy || (system === "arena" && battle && teams.length < 2)} className="neon-btn rounded-lg px-3 py-2.5 font-semibold">{busy ? "Création…" : "Créer et m'inscrire"}</button>
+      <button type="submit" disabled={busy} className="neon-btn rounded-lg px-3 py-2.5 font-semibold">{busy ? "Création…" : "Créer et m'inscrire"}</button>
     </form>
   );
 }

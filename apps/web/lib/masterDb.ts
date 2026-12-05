@@ -187,6 +187,17 @@ export async function masterMoves(fen: string): Promise<MasterMove[]> {
   return masterMovesOf(fen, s?.[epd]);
 }
 
+/**
+ * Évaluation Stockfish précalculée (hors ligne, profondeur 18) d'une position de la base, si elle fait partie des plus jouées :
+ * [centipions du point de vue des Blancs, meilleur coup UCI, profondeur]. Null sinon.
+ */
+export async function masterEval(fen: string): Promise<[number, string, number] | null> {
+  if (!(await loadMasterMeta())) return null;
+  const epd = epdOf(fen);
+  const s = await getJson<Record<string, [number, string, number]>>(`e/${shardOf(epd)}.json`);
+  return s?.[epd] ?? null;
+}
+
 /** Les parties modèles d'un répertoire (par ligne). */
 export async function masterModels(repId: string): Promise<MasterModels | null> {
   if (!(await loadMasterMeta())) return null;

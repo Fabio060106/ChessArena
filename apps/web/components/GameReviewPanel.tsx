@@ -16,6 +16,17 @@ const LINES = 3;
 
 const MARK_CLS: Record<string, string> = { "??": "text-danger", "?": "text-[#fb923c]", "?!": "text-gold", "!": "text-win" };
 
+/** Analyses approfondies publiées avec le site (calculées hors ligne) : retrouvées par les coups de la partie. */
+let staticIndex: Promise<Array<{ dir: string; id: string; moves: string }>> | null = null;
+async function staticReview(sans: readonly string[]): Promise<(TeachingReview & { gm?: { depth: string; engine: string } }) | null> {
+  staticIndex ??= fetch("/reviews/index.json").then(async (r) => (r.ok ? ((await r.json()) as { games: Array<{ dir: string; id: string; moves: string }> }).games : [])).catch(() => []);
+  const key = sans.join(" ");
+  const hit = (await staticIndex).find((g) => g.moves === key);
+  if (!hit) return null;
+  const r = await fetch(`/reviews/${hit.dir}/${hit.id}.json`).catch(() => null);
+  return r?.ok ? ((await r.json()) as TeachingReview & { gm?: { depth: string; engine: string } }) : null;
+}
+
 function analyseMulti(engine: Engine, fen: string): Promise<EngineLine[]> {
   return new Promise((resolve) => {
     let last: EngineLine[] = [];
@@ -41,7 +52,7 @@ export function GameReviewPanel({ relayId, round = 0, index = 0, cacheId, sans, 
   ply?: number;
 }) {
   const steps = useMemo(() => replayFromSans(sans), [sans]);
-  const [review, setReview] = useState<TeachingReview | null>(null);
+  const [review, setReview] = useState<(TeachingReview & { gm?: { depth: string; engine: string } }) | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const [tab, setTab] = useState<"lesson" | "opening" | "summary" | "moves" | "quiz">("lesson");
@@ -54,7 +65,10 @@ export function GameReviewPanel({ relayId, round = 0, index = 0, cacheId, sans, 
     const shared = relayId && getAuth ? sharedReview(getAuth) : null;
     const ok = (r: unknown): r is TeachingReview => !!r && typeof r === "object" && (r as TeachingReview).version === TEACHING_VERSION && Array.isArray((r as TeachingReview).moves) && (r as TeachingReview).moves.length === sans.length;
     (async () => {
-      // 1. déjà sur cet appareil ; 2. déjà calculée par un autre spectateur ; 3. on la calcule (et on la partage)
+      // 0. analyse approfondie publiée ; 1. déjà sur cet appareil ; 2. déjà calculée par un autre spectateur ; 3. on la calcule (et on la partage)
+      const deep = await staticReview(sans);
+      if (!live) return;
+      if (deep && deep.moves.length === sans.length) { setReview(deep); return; }
       try { const c = JSON.parse(localStorage.getItem(localKey) ?? "null") as unknown; if (ok(c)) { setReview(c); return; } } catch { /* ignoré */ }
       const s = shared && relayId ? await shared.get({ relayId, round, index, plies: sans.length }) : null;
       if (!live) return;
@@ -108,7 +122,9 @@ export function GameReviewPanel({ relayId, round = 0, index = 0, cacheId, sans, 
       {tab === "summary" && <Summary review={review} names={names} ucis={ucis} onGo={onGo} />}
       {tab === "moves" && <MoveByMove review={review} onGo={onGo} />}
       {tab === "quiz" && <Quiz review={review} names={names} fens={steps.map((x) => x.fen)} onGo={onGo} />}
-      <p className="text-[11px] text-muted/80">{ENGINE_NAME}, profondeur {DEPTH}, {LINES} suites par position. Explications générées automatiquement à partir de l'analyse.</p>
+      <p className="text-[11px] text-muted/80">{review.gm
+        ? <>Analyse approfondie calculée hors ligne : {review.gm.engine}, profondeur {review.gm.depth}, 3 suites par position. Seuls les moments qui comptent sont commentés.</>
+        : <>{ENGINE_NAME}, profondeur {DEPTH}, {LINES} suites par position. Explications générées automatiquement à partir de l'analyse.</>}</p>
     </section>
   );
 }

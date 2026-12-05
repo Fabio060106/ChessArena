@@ -6,7 +6,7 @@ import { useMe } from "../../hooks/useMe";
 import { TournamentCardView as Card } from "../../components/TournamentCard";
 import { filterTournaments, NO_FILTER, type TournamentFilter } from "../../lib/tournament";
 
-const SYSTEMS: Array<[TournamentFilter["system"], string]> = [["all", "Tous"], ["swiss", "Suisse"], ["arena", "Arena"], ["ko", "Élimination"]];
+const SYSTEMS: Array<[TournamentFilter["system"], string]> = [["all", "Tous"], ["swiss", "Suisse"], ["ko", "Élimination"]];
 const PACES: Array<[TournamentFilter["pace"], string]> = [["all", "Toutes cadences"], ["bullet", "Bullet"], ["blitz", "Blitz"], ["rapid", "Rapide"]];
 
 /**
@@ -40,7 +40,7 @@ export default function TournamentsPage() {
           <div className="pointer-events-none absolute -right-12 -top-12 size-40 rounded-full bg-neon/15 blur-3xl" />
           <h1 className="font-display text-2xl font-bold">Tournois</h1>
           <p className="mt-1 max-w-[60ch] text-sm text-muted">
-            Suisse, Arena ou élimination directe : crée le tournoi de ton club en 30 secondes, programme-le à l'heure que tu veux et partage le lien.
+            Suisse ou élimination directe : crée le tournoi de ton club en 30 secondes, programme-le à l'heure que tu veux et partage le lien.
             Tout le monde suit le classement en direct.
           </p>
           <a href="/play?onglet=tournoi" className="neon-btn mt-3 inline-block rounded-xl px-4 py-2.5 font-semibold">＋ Créer un tournoi</a>

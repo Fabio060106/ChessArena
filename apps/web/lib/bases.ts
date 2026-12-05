@@ -1,4 +1,5 @@
 import { Chess } from "chess.js";
+import type { RepNode, Tree } from "./repertoire";
 import type { BasesDoc, Color, UserBase } from "@chessarena/shared";
 import type { RepertoireDef } from "./repertoireBook";
 
@@ -93,6 +94,33 @@ export function basePgn(b: UserBase): string {
     const moves = l.split(" ").map((s, j) => (j % 2 === 0 ? `${j / 2 + 1}. ${s}` : s)).join(" ");
     return `[Event "${b.name.replace(/"/g, "'")}"]\n[Round "${i + 1}"]\n[White "${b.side === "w" ? "Moi" : "?"}"]\n[Black "${b.side === "b" ? "Moi" : "?"}"]\n[Result "*"]\n\n${moves} *\n`;
   }).join("\n");
+}
+
+/** Une base vue comme un arbre de répertoire (mêmes outils que l'arbre tiré des parties : explorateur, faiblesses, armes). */
+export function baseToTree(b: UserBase, maxPly = BASE_LIMITS.plies): Tree {
+  const nodes = new Map<string, RepNode>();
+  const get = (fen: string, ply: number) => {
+    const key = fen.split(" ").slice(0, 4).join(" ");
+    let n = nodes.get(key);
+    if (!n) { n = { key, fen, ply, moves: [], total: 0 }; nodes.set(key, n); }
+    return n;
+  };
+  for (const l of b.lines) {
+    const c = new Chess();
+    const sans = l.split(" ");
+    for (let i = 0; i < sans.length && i < maxPly; i++) {
+      const n = get(c.fen(), i);
+      let m;
+      try { m = c.move(sans[i]!); } catch { break; }
+      const uci = m.from + m.to + (m.promotion ?? "");
+      n.total++;
+      const s = n.moves.find((x) => x.uci === uci);
+      if (s) s.count++; else n.moves.push({ uci, san: m.san, count: 1, points: 0.5, lastAt: b.createdAt });
+    }
+    get(c.fen(), Math.min(sans.length, maxPly));
+  }
+  for (const n of nodes.values()) n.moves.sort((a, b) => b.count - a.count);
+  return { color: b.side, nodes, games: b.lines.length };
 }
 
 export const emptyBases = (): BasesDoc => ({ v: 1, bases: [] });

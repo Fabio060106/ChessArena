@@ -11,7 +11,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const { id } = await params;
   const t = await fetchTournamentPreview(id);
   const title = t ? previewTitle(t) : "Tournoi d'échecs";
-  const format = t ? previewFormat(t) : "Suisse · Arena · Élimination directe";
+  const format = t ? previewFormat(t) : "Suisse · Élimination directe";
   const when = t ? previewWhen(t) : "Inscris-toi et joue en ligne";
   return new ImageResponse(
     (

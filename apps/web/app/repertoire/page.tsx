@@ -13,20 +13,19 @@ import { useSettings } from "../../lib/settings";
 import { Engine, ENGINE_NAME, pvToSan, scoreToCp, terminalScore, winPct } from "../../lib/engine";
 import {
   ACCEPT_LOSS, asDoc, buildTree, emptyDoc, exportPgn, fenKey, isDue, judge, lineLabel, pathsTo, playUci, positionsToAnalyse,
-  repertoireMove, review, START, syncCards, turnOf, type Card, type RepertoireDoc, type Tree,
+  repertoireMove, review, START, syncCards, turnOf, type Card, type RepertoireDoc, type RepNode, type Tree,
   drillKey, drillOrder, reviewLine,
 } from "../../lib/repertoire";
 import { coachAt, rankRepertoires, refRepertoire, type RefRepertoire } from "../../lib/coach";
 import { loadOpeningBook, type OpeningBook } from "../../lib/openingBook";
-import { loadWeapons, weaponCoach, weaponsFor, type Weapon } from "../../lib/weapons";
+import { loadWeapons, type Weapon } from "../../lib/weapons";
 import { loadMasterMeta, masterMoves, type MasterMeta, type MasterMove } from "../../lib/masterDb";
-import { auditPositionsFromTree, auditRepertoire, type Audit } from "../../lib/masterAudit";
-import { AuditPanel } from "../../components/AuditPanel";
+import { MasterTable } from "../../components/MasterTable";
+import { WeaknessPanel } from "../../components/WeaknessPanel";
 import { analysisLink } from "../../lib/bot";
 import { WeaponCard } from "../../components/WeaponCard";
 import { candidatePositions, findWeapon, type Line } from "../../lib/personalWeapons";
-import { asBases, baseAsRepertoire, basePaths, basePgn, basePositions, linesFromPgn, sideLabel, BASE_LIMITS } from "../../lib/bases";
-import { auditPositions } from "../../lib/masterAudit";
+import { asBases, basePgn, baseToTree, linesFromPgn, sideLabel, BASE_LIMITS } from "../../lib/bases";
 import type { BasesDoc, UserBase } from "@chessarena/shared";
 import { epdOf } from "../../lib/openingBook";
 
@@ -35,9 +34,19 @@ const MARK_CLS: Record<string, string> = { "??": "text-danger", "?": "text-[#fb9
 const COLOR_NAME = { w: "Blancs", b: "Noirs" } as const;
 
 /**
- * Répertoire d'ouvertures construit à partir des parties du joueur, erreurs récurrentes repérées par
- * Stockfish 19, exercices « trouve le meilleur coup » qui corrigent le répertoire, export PGN (ChessBase).
+ * Mon répertoire : une seule source à la fois (tes parties avec les Blancs ou les Noirs, ou une base importée de
+ * ChessBase), et cinq rubriques claires : l'explorer (avec la base de maîtres à chaque position), les faiblesses
+ * du 1er au 15e coup, les armes, l'entraînement, l'import.
  */
+type Tab = "explorer" | "faiblesses" | "armes" | "entrainement" | "importer";
+const TABS: Array<[Tab, string, string]> = [
+  ["explorer", "Explorer", "L'arbre de ton répertoire, coup par coup, avec la base de maîtres"],
+  ["faiblesses", "Faiblesses", "Trous, coups douteux, lignes trop courtes : du 1er au 15e coup"],
+  ["armes", "Armes", "Coups rares et solides qui posent des problèmes"],
+  ["entrainement", "S'entraîner", "Tes erreurs d'ouverture et la théorie, en répétition espacée"],
+  ["importer", "Importer", "Tes parties (Lichess, PGN) et tes bases ChessBase"],
+];
+
 export default function RepertoirePage() {
   const router = useRouter();
   const [me, setMe] = useState<string | null>(null);
@@ -47,7 +56,10 @@ export default function RepertoirePage() {
   const [doc, setDoc] = useState<RepertoireDoc>(emptyDoc);
   const [color, setColor] = useState<Color>("w");
   const [mode, setMode] = useState<"tree" | "train" | "drill">("tree");
-  const [hub, setHub] = useState<"arbre" | "conseils" | "parties" | "bases">("arbre");
+  const [tab, setTab] = useState<Tab>("explorer");
+  const [source, setSource] = useState<string>("games");
+  const [bases, setBases] = useState<BasesDoc | null>(null);
+  const [goto, setGoto] = useState<{ sans: string[]; n: number }>({ sans: [], n: 0 });
   const [book, setBook] = useState<OpeningBook | null>(null);
   useEffect(() => { void loadOpeningBook().then(setBook); }, []);
   const [trainKey, setTrainKey] = useState<string | null>(null);
@@ -65,12 +77,17 @@ export default function RepertoirePage() {
 
   useEffect(() => {
     if (!me) return;
+    void fetch("/api/bases", { cache: "no-store" }).then(async (r) => setBases(r.ok ? asBases(((await r.json()) as { data: unknown }).data) : asBases(null))).catch(() => setBases(asBases(null)));
+  }, [me]);
+
+  useEffect(() => {
+    if (!me) return;
     fetch("/api/repertoire", { cache: "no-store" })
       .then(async (r) => {
         if (!r.ok) throw new Error(r.status === 503 ? "db" : "net");
         const d = (await r.json()) as RepertoireResponse;
         setResp(d);
-        if (reload === 0) { setDoc(asDoc(d.data)); if (d.games.length < 10) setHub("parties"); }
+        if (reload === 0) setDoc(asDoc(d.data));
         started.current = false;
         // couleur par défaut : celle avec le plus de parties
         const w = d.games.filter((g) => g.color === "w").length;
@@ -81,6 +98,10 @@ export default function RepertoirePage() {
         : "Impossible de charger tes parties (le serveur se réveille peut-être : réessaie dans une minute)."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me, reload]);
+  // première visite sans parties ni base : on commence par l'import
+  useEffect(() => { if (resp && bases && resp.games.length < 5 && !bases.bases.length) setTab("importer"); }, [resp, bases]);
+  // une base existe et peu de parties : on l'ouvre par défaut
+  useEffect(() => { if (resp && bases?.bases.length && resp.games.length < 10 && source === "games") setSource(`base:${bases.bases[0]!.id}`); }, [resp, bases]); // eslint-disable-line react-hooks/exhaustive-deps
   const onImported = useCallback(() => setReload((n) => n + 1), []);
 
   useEffect(() => () => engineRef.current?.terminate(), []);
@@ -90,13 +111,16 @@ export default function RepertoirePage() {
     w: buildTree(resp?.games ?? [], "w"),
     b: buildTree(resp?.games ?? [], "b"),
   }), [resp]);
-  const tree = trees[color];
   const paths = useMemo(() => ({ w: pathsTo(trees.w), b: pathsTo(trees.b) }), [trees]);
-  // répertoire de référence (théorie) : choisi par le joueur, sinon le plus proche de ses parties
+  const base = source.startsWith("base:") ? bases?.bases.find((b) => `base:${b.id}` === source) ?? null : null;
+  const activeTree = useMemo(() => (base ? baseToTree(base) : trees[color]), [base, trees, color]);
+  const activePaths = useMemo(() => (base ? pathsTo(activeTree) : paths[color]), [base, activeTree, paths, color]);
+  const side: Color = base ? base.side : color;
+  // répertoire de référence (théorie) : choisi par le joueur, sinon le plus proche de ses lignes
   const ranked = useMemo(() => ({
-    w: rankRepertoires("w", new Set(trees.w.nodes.keys())),
-    b: rankRepertoires("b", new Set(trees.b.nodes.keys())),
-  }), [trees]);
+    w: rankRepertoires("w", new Set((side === "w" ? activeTree : trees.w).nodes.keys())),
+    b: rankRepertoires("b", new Set((side === "b" ? activeTree : trees.b).nodes.keys())),
+  }), [trees, activeTree, side]);
 
   // ─── Enregistrement (différé) ───────────────────────────────────────────────
   const update = useCallback((f: (d: RepertoireDoc) => RepertoireDoc) => { dirty.current = true; setDoc(f); }, []);
@@ -112,7 +136,7 @@ export default function RepertoirePage() {
     return () => clearTimeout(t);
   }, [doc]);
 
-  // ─── Analyse Stockfish des positions du répertoire (automatique, en cache) ──
+  // ─── Analyse Stockfish des positions de tes parties (automatique, en cache) ──
   const pending = useMemo(() => [...positionsToAnalyse(trees.w, doc), ...positionsToAnalyse(trees.b, doc)], [trees, doc]);
   const running = useRef(false);
   const analyse = useCallback(async () => {
@@ -143,7 +167,6 @@ export default function RepertoirePage() {
       setProgress(null);
     }
   }, [resp, trees, doc, engine, update]);
-  // une fois les parties chargées : on analyse ce qui ne l'est pas encore, puis on crée les exercices
   const started = useRef(false);
   useEffect(() => {
     if (!resp || started.current) return;
@@ -152,125 +175,141 @@ export default function RepertoirePage() {
     else update((d) => syncCards(trees.b, syncCards(trees.w, d)));
   }, [resp, pending.length, analyse, trees, update]);
 
-  const refId = doc.refs?.[color] ?? ranked[color][0]?.id ?? null;
+  const refId = doc.refs?.[side] ?? ranked[side][0]?.id ?? null;
   const ref = useMemo(() => (refId ? refRepertoire(refId) : null), [refId]);
   const drillLines = useMemo(() => (ref ? ref.sections.flatMap((r) => r.lines.map((l) => ({ key: drillKey(r.id, l.name), rep: r.id, name: l.name, moves: l.moves, note: l.note }))) : []), [ref]);
-  // à réviser aujourd'hui : les lignes à revoir, et au plus 3 nouvelles lignes par jour
   const drillsDue = useMemo(() => {
     const o = drillOrder(drillLines, doc);
     return o.filter((l) => l.status === "due").length + Math.min(3, o.filter((l) => l.status === "new").length);
   }, [drillLines, doc]);
   const cards = useMemo(() => Object.values(doc.cards), [doc.cards]);
   const due = useMemo(() => cards.filter((c) => isDue(c)).sort((a, b) => b.times - a.times), [cards]);
+  // à ton trait : les coups de ton répertoire (une base : tous ses coups ; tes parties : ton coup habituel ou corrigé)
+  const myMoves = useCallback((n: RepNode) => {
+    if (base) return n.moves;
+    const r = repertoireMove(n, n.key, doc);
+    return r ? [r] : [];
+  }, [base, doc]);
 
   const download = () => {
-    const pgn = exportPgn(tree, doc, me ?? "Joueur");
-    // BOM UTF-8 : les accents s'affichent correctement dans ChessBase sous Windows
-    const url = URL.createObjectURL(new Blob(["\uFEFF" + pgn], { type: "application/x-chess-pgn;charset=utf-8" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: `repertoire-${color === "w" ? "blancs" : "noirs"}-${me}.pgn` });
+    const pgn = base ? basePgn(base) : exportPgn(activeTree, doc, me ?? "Joueur");
+    const url = URL.createObjectURL(new Blob(["﻿" + pgn], { type: "application/x-chess-pgn;charset=utf-8" }));
+    const name = base ? base.name.replace(/[^\p{L}\p{N}\- ]+/gu, "_") : `repertoire-${color === "w" ? "blancs" : "noirs"}-${me}`;
+    const a = Object.assign(document.createElement("a"), { href: url, download: `${name}.pgn` });
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
-
-  const startTraining = (key?: string) => { setTrainKey(key ?? due[0]?.key ?? null); setMode("train"); window.scrollTo({ top: 0, behavior: "instant" }); };
+  const startTraining = (key?: string) => { setTrainKey(key ?? due[0]?.key ?? null); setMode("train"); setTab("entrainement"); window.scrollTo({ top: 0, behavior: "instant" }); };
+  const show = (sans: string[]) => { setGoto((g) => ({ sans, n: g.n + 1 })); setTab("explorer"); setMode("tree"); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const sourceLabel = base ? `${base.name} (${sideLabel(base.side)})` : `tes parties avec les ${COLOR_NAME[color]}`;
 
   return (
     <main className="arena-app">
-      <PageHeader title="Répertoire" active="/repertoire">
+      <PageHeader title="Mon répertoire" active="/repertoire">
         <a href="/play" className="neon-btn rounded-lg px-3 py-1.5 text-sm font-semibold">Jouer</a>
       </PageHeader>
 
       <div className="mx-auto max-w-[1400px] px-2 pb-8 sm:px-3 lg:px-6">
         {loadError && <p role="alert" className="mb-3 rounded-lg border border-danger/30 bg-danger/10 p-2.5 text-sm text-danger">{loadError}</p>}
-        {!resp && !loadError && <p className="px-1 text-sm text-muted">Chargement de tes parties…</p>}
+        {!resp && !loadError && <p className="px-1 text-sm text-muted">Chargement…</p>}
         {resp && (
-          <Dashboard games={resp.games.length} imported={resp.games.filter((g) => g.source === "lichess" || g.source === "pgn").length} doc={doc} due={due.length} drillsDue={drillsDue}
-            lines={drillLines.length} mastered={drillLines.filter((l) => (doc.drills?.[l.key]?.streak ?? 0) >= 2).length}
-            onSession={() => { setHub("arbre"); if (due.length) startTraining(); else setMode("drill"); }}
-            onGo={(h) => { setHub(h); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
-        )}
-        {resp && (
-          <div className="mb-3 flex gap-1 rounded-xl bg-surface-2 p-1" role="tablist" aria-label="Rubriques du répertoire">
-            {([["arbre", "Mon répertoire"], ["conseils", "Conseils"], ["bases", "Mes bases"], ["parties", "Mes parties"]] as const).map(([k, label]) => (
-              <button key={k} type="button" role="tab" aria-selected={hub === k} onClick={() => setHub(k)}
-                className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold sm:text-sm ${hub === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"}`}>{label}</button>
-            ))}
-          </div>
-        )}
-        {resp && hub === "parties" && (
-          <div className="flex flex-col gap-3">
-            <ImportLichess onImported={onImported} defaultOpen={resp.games.length < 10} />
-            <ImportPgn onImported={onImported} count={resp.games.filter((g) => g.source === "pgn").length} />
-            <OwnGamesList games={resp.games} />
-          </div>
-        )}
-        {resp && hub === "bases" && <MyBases />}
-        {resp && hub === "conseils" && (
-          <div className="flex flex-col gap-3">
-            <PersonalAudit trees={trees} paths={paths} doc={doc} />
-            <PersonalWeapons trees={trees} paths={paths} />
-            <OpeningAdvice games={resp.games} />
-          </div>
-        )}
-        {resp && hub === "arbre" && (
           <>
-            {/* ─── Bandeau : couleur, analyse, entraînement, export ─── */}
-            <div className="panel mb-3 flex flex-wrap items-center gap-2 p-3">
-              <div className="flex rounded-lg bg-surface-2 p-0.5" role="tablist" aria-label="Couleur">
-                {(["w", "b"] as const).map((c) => (
-                  <button key={c} type="button" role="tab" aria-selected={color === c} onClick={() => { setColor(c); setMode("tree"); }}
-                    className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold ${color === c ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"}`}>
-                    <span className={`inline-block size-2.5 rounded-sm border border-line ${c === "w" ? "bg-[#E7ECF3]" : "bg-[#1C2233]"}`} />
-                    Avec les {COLOR_NAME[c]} <span className="tabular text-xs font-normal text-muted">{trees[c].games}</span>
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-muted">
-                {progress ? `${ENGINE_NAME} analyse ton répertoire… ${progress.done}/${progress.total}`
-                  : pending.length ? `${pending.length} position${pending.length > 1 ? "s" : ""} à analyser`
-                  : `Répertoire analysé par ${ENGINE_NAME}`}
-                {saveState === "saving" ? " · enregistrement…" : saveState === "saved" ? " · enregistré" : saveState === "error" ? " · échec de l'enregistrement" : ""}
-              </p>
-              <label className="flex w-full items-center gap-2 text-xs text-muted sm:w-auto">
-                Théorie de référence
-                <select value={refId ?? ""} onChange={(e) => update((d) => ({ ...d, refs: { ...(d.refs ?? {}), [color]: e.target.value } }))}
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm text-text sm:flex-none">
-                  {ranked[color].map((r) => <option key={r.id} value={r.id}>{r.title}{r.overlap ? ` · ${r.overlap} positions de tes parties` : ""}</option>)}
-                </select>
-              </label>
-              <div className="ml-auto flex flex-wrap gap-2">
-                {ref && (
-                  <button type="button" onClick={() => setMode(mode === "drill" ? "tree" : "drill")} className="rounded-lg border border-neon/50 px-3 py-2 text-sm font-semibold text-neon">
-                    {mode === "drill" ? "Retour au répertoire" : `Réviser la théorie${drillsDue ? ` · ${drillsDue}` : ""}`}
-                  </button>
-                )}
-                {!progress && pending.length > 0 && (
-                  <button type="button" onClick={() => void analyse()} className="rounded-lg border border-line px-3 py-2 text-sm text-muted hover:text-text">Analyser</button>
-                )}
-                <button type="button" disabled={mode === "tree" && (due.length === 0 || !!progress)} onClick={() => (mode === "train" ? setMode("tree") : startTraining())}
-                  className="neon-btn rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-40">
-                  {mode === "train" ? "Retour au répertoire" : `S'entraîner${due.length ? ` · ${due.length} à faire` : ""}`}
+            {/* ─── Quel répertoire ? ─── */}
+            <div className="mb-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="Répertoire affiché">
+              <span className="mr-1 text-xs text-muted">Répertoire :</span>
+              {(["w", "b"] as const).map((c) => (
+                <button key={c} type="button" aria-pressed={!base && color === c} onClick={() => { setSource("games"); setColor(c); setMode("tree"); }}
+                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${!base && color === c ? "border-neon/60 bg-neon/10 text-neon" : "border-line text-muted hover:text-text"}`}>
+                  <span className={`inline-block size-2.5 rounded-sm border border-line ${c === "w" ? "bg-[#E7ECF3]" : "bg-[#1C2233]"}`} />
+                  Mes parties · {COLOR_NAME[c]} <span className="tabular font-normal">{trees[c].games}</span>
                 </button>
-                <button type="button" disabled={tree.games === 0} onClick={download}
-                  className="rounded-lg border border-line px-3 py-2 text-sm text-muted hover:text-text disabled:opacity-40" title="Fichier PGN avec variantes : ChessBase, Lichess, Chessable…">
-                  ⬇ PGN pour ChessBase
+              ))}
+              {bases?.bases.map((b) => (
+                <button key={b.id} type="button" aria-pressed={source === `base:${b.id}`} onClick={() => { setSource(`base:${b.id}`); setMode("tree"); }}
+                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${source === `base:${b.id}` ? "border-gold/70 bg-gold/10 text-gold" : "border-line text-muted hover:text-text"}`}>
+                  <span className={`inline-block size-2.5 rounded-sm border border-line ${b.side === "w" ? "bg-[#E7ECF3]" : "bg-[#1C2233]"}`} />
+                  {b.name} <span className="tabular font-normal">{b.lines.length} lignes</span>
                 </button>
-              </div>
-              {progress && (
-                <div className="h-1 w-full overflow-hidden rounded bg-surface-2">
-                  <div className="h-full bg-neon transition-all" style={{ width: `${(100 * progress.done) / Math.max(1, progress.total)}%` }} />
-                </div>
-              )}
+              ))}
+              <button type="button" onClick={() => setTab("importer")} className="rounded-full border border-dashed border-line px-3 py-1 text-xs text-muted hover:text-text">＋ Importer une base</button>
             </div>
 
-            {mode === "drill" && ref
-              ? <LineDrill key={ref.id + color} lines={drillLines} color={color} doc={doc} update={update} onDone={() => setMode("tree")} />
-              : mode === "train"
-              ? <Training key={trainKey ?? "none"} cardKey={trainKey} doc={doc} due={due} paths={paths} engine={engine} update={update}
-                  onNext={(k) => setTrainKey(k)} onDone={() => setMode("tree")} />
-              : tree.games === 0 && !ref
-                ? <div className="panel p-4 text-sm text-muted">Pas encore de partie avec les {COLOR_NAME[color]}. <a href="/play" className="text-neon underline">Joue une partie</a> : ton répertoire se construit tout seul.</div>
-                : <TreeView key={color} tree={tree} doc={doc} cards={cards.filter((c) => c.color === color)} paths={paths[color]} onTrain={startTraining} busy={!!progress} book={book} refRep={ref} />}
+            {/* ─── Rubriques ─── */}
+            <div className="mb-1 flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1" role="tablist" aria-label="Rubriques du répertoire">
+              {TABS.map(([k, label]) => (
+                <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); if (k !== "entrainement") setMode("tree"); }}
+                  className={`flex-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs font-semibold sm:text-sm ${tab === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"}`}>
+                  {label}{k === "entrainement" && due.length + drillsDue > 0 ? <span className="ml-1 rounded-full bg-danger/20 px-1.5 text-[10px] text-danger">{due.length + drillsDue}</span> : null}
+                </button>
+              ))}
+            </div>
+            <p className="mb-3 px-1 text-xs text-muted">{TABS.find((t) => t[0] === tab)![2]}{tab !== "importer" ? ` · ${sourceLabel}` : ""}</p>
+
+            {tab === "importer" && (
+              <div className="flex flex-col gap-3">
+                <BasesManager doc={bases} onChange={setBases} onOpen={(id) => { setSource(`base:${id}`); setTab("explorer"); }} />
+                <ImportLichess onImported={onImported} defaultOpen={resp.games.length < 10} />
+                <ImportPgn onImported={onImported} count={resp.games.filter((g) => g.source === "pgn").length} />
+                <OwnGamesList games={resp.games} />
+              </div>
+            )}
+
+            {tab === "faiblesses" && (
+              activeTree.games === 0
+                ? <div className="panel p-4 text-sm text-muted">Rien à examiner : importe tes parties ou une base.</div>
+                : <WeaknessPanel key={source + side} tree={activeTree} paths={activePaths} checkShort={!!base} myMoves={myMoves} seedEvals={doc.evals}
+                    title={`Faiblesses : ${sourceLabel}`} onShow={show} />
+            )}
+            {tab === "faiblesses" && !base && resp.games.length > 0 && <div className="mt-3"><OpeningAdvice games={resp.games} /></div>}
+
+            {tab === "armes" && (
+              <div className="flex flex-col gap-3">
+                <PersonalWeapons key={source + side} tree={activeTree} paths={activePaths} side={side} label={sourceLabel} />
+                {ref && <a href={`/repertoire/livre/${ref.id}?onglet=armes`} className="panel p-3 text-sm font-semibold text-neon hover:underline">Les armes préparées du répertoire « {ref.sections[0]?.title ?? ref.id} » (calculées hors ligne, pièges vérifiés) →</a>}
+              </div>
+            )}
+
+            {tab === "entrainement" && (
+              mode === "drill" && ref
+                ? <LineDrill key={ref.id + side} lines={drillLines} color={side} doc={doc} update={update} onDone={() => setMode("tree")} />
+                : mode === "train"
+                ? <Training key={trainKey ?? "none"} cardKey={trainKey} doc={doc} due={due} paths={paths} engine={engine} update={update}
+                    onNext={(k) => setTrainKey(k)} onDone={() => setMode("tree")} />
+                : (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div className="panel flex flex-col gap-2 p-4">
+                      <h2 className="font-display text-base font-bold">Tes erreurs d'ouverture</h2>
+                      <p className="text-sm text-muted">Les positions de tes parties où tu as joué un coup inférieur, à retrouver de toi-même. {due.length ? `${due.length} à faire aujourd'hui.` : "Rien à faire aujourd'hui."}</p>
+                      <button type="button" disabled={!due.length || !!progress} onClick={() => startTraining()} className="neon-btn self-start rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40">S'entraîner{due.length ? ` · ${due.length}` : ""}</button>
+                      {progress && <p className="text-xs text-muted">{ENGINE_NAME} analyse tes parties… {progress.done}/{progress.total}</p>}
+                    </div>
+                    <div className="panel flex flex-col gap-2 p-4">
+                      <h2 className="font-display text-base font-bold">Réviser la théorie</h2>
+                      <label className="flex flex-col gap-1 text-xs text-muted">
+                        Théorie de référence ({COLOR_NAME[side]})
+                        <select value={refId ?? ""} onChange={(e) => update((d) => ({ ...d, refs: { ...(d.refs ?? {}), [side]: e.target.value } }))}
+                          className="rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm text-text">
+                          {ranked[side].map((r) => <option key={r.id} value={r.id}>{r.title}{r.overlap ? ` · ${r.overlap} positions en commun` : ""}</option>)}
+                        </select>
+                      </label>
+                      <button type="button" disabled={!ref} onClick={() => setMode("drill")} className="self-start rounded-lg border border-neon/50 px-4 py-2 text-sm font-semibold text-neon disabled:opacity-40">Réviser{drillsDue ? ` · ${drillsDue}` : ""}</button>
+                    </div>
+                  </div>
+                )
+            )}
+
+            {tab === "explorer" && (
+              <>
+                <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+                  <span>{base ? `${base.lines.length} lignes` : `${activeTree.games} parties`}{!base && progress ? ` · ${ENGINE_NAME} analyse tes parties… ${progress.done}/${progress.total}` : ""}{saveState === "saving" ? " · enregistrement…" : saveState === "error" ? " · échec de l'enregistrement" : ""}</span>
+                  <button type="button" disabled={activeTree.games === 0} onClick={download} className="ml-auto rounded-lg border border-line px-3 py-1.5 text-muted hover:text-text disabled:opacity-40" title="Fichier PGN avec variantes : ChessBase, Lichess, Chessable…">⬇ PGN pour ChessBase</button>
+                </div>
+                {activeTree.games === 0 && !ref
+                  ? <div className="panel p-4 text-sm text-muted">Pas encore de partie avec les {COLOR_NAME[color]}. <a href="/play" className="text-neon underline">Joue une partie</a> ou importe tes parties.</div>
+                  : <TreeView key={source + side} tree={activeTree} doc={doc} cards={base ? [] : cards.filter((c) => c.color === side)} paths={activePaths}
+                      onTrain={startTraining} busy={!!progress} book={book} refRep={ref} isBase={!!base} goto={goto} />}
+              </>
+            )}
           </>
         )}
       </div>
@@ -278,13 +317,25 @@ export default function RepertoirePage() {
   );
 }
 
+
 // ═══ Navigation dans l'arbre ═════════════════════════════════════════════════
-function TreeView({ tree, doc, cards, paths, onTrain, busy, book, refRep }: {
+function TreeView({ tree, doc, cards, paths, onTrain, busy, book, refRep, isBase = false, goto }: {
   tree: Tree; doc: RepertoireDoc; cards: Card[]; paths: Map<string, string[]>; onTrain: (key: string) => void; busy: boolean;
   book: OpeningBook | null; refRep: RefRepertoire | null;
+  /** une base importée (et non l'arbre tiré des parties) */
+  isBase?: boolean;
+  /** ouvrir une position précise (depuis les faiblesses) */
+  goto?: { sans: string[]; n: number };
 }) {
   const [settings] = useSettings();
   const [line, setLine] = useState<Array<{ uci: string; san: string; fen: string }>>([]);
+  useEffect(() => {
+    if (!goto?.n) return;
+    const c = new Chess();
+    const out: Array<{ uci: string; san: string; fen: string }> = [];
+    for (const san of goto.sans) { try { const m = c.move(san); out.push({ uci: m.from + m.to + (m.promotion ?? ""), san: m.san, fen: c.fen() }); } catch { break; } }
+    setLine(out);
+  }, [goto?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const fen = line.at(-1)?.fen ?? START;
   const key = fenKey(fen);
   const node = tree.nodes.get(key);
@@ -350,6 +401,7 @@ function TreeView({ tree, doc, cards, paths, onTrain, busy, book, refRep }: {
       </div>
 
       <aside className="flex flex-col gap-3">
+        <div><MasterTable meta={masterMeta} moves={master?.fen === fen ? master.moves : []} side={tree.color} highlight={new Set(node?.moves.map((m) => m.uci) ?? [])} onPlay={go} /></div>
         {card && (
           <div className={`panel p-3 ${isDue(card) ? "border-danger/50" : "border-win/40"}`}>
             <p className="text-sm font-semibold">
@@ -400,9 +452,11 @@ function TreeView({ tree, doc, cards, paths, onTrain, busy, book, refRep }: {
                       <span className="w-14 shrink-0 font-semibold">{m.san}{j?.mark && <span className={`ml-0.5 ${MARK_CLS[j.mark]}`}>{j.mark}</span>}</span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap gap-1">
-                          {m.rep.length > 0 && <span className="rounded bg-win/15 px-1.5 text-[11px] font-semibold text-win">★ répertoire</span>}
+                          {m.rep.length > 0 && <span className="rounded bg-win/15 px-1.5 text-[11px] font-semibold text-win">★ théorie de réf.</span>}
                           {m.theory && <span className="rounded bg-gold/10 px-1.5 text-[11px] text-gold">théorie</span>}
-                          {m.games && <span className="rounded bg-surface-2 px-1.5 text-[11px] text-muted">tes parties : {m.games.count}× · {m.games.score} %</span>}
+                          {m.games && (isBase
+                            ? <span className="rounded bg-gold/10 px-1.5 text-[11px] text-gold">ta base</span>
+                            : <span className="rounded bg-surface-2 px-1.5 text-[11px] text-muted">tes parties : {m.games.count}× · {m.games.score} %</span>)}
                           {m.weapon && <span className={`rounded px-1.5 text-[11px] font-semibold ${m.weapon.kind === "arme" ? "bg-win/15 text-win" : "bg-danger/15 text-danger"}`}>{m.weapon.kind === "arme" ? "arme secrète !?" : "surprise adverse !?"}</span>}
                           {m.master && <span className="rounded bg-neon/10 px-1.5 text-[11px] text-neon" title={`${m.master.games} parties de maîtres, Elo moyen ${m.master.elo || "?"}${m.master.year ? `, encore joué en ${m.master.year}` : ""}`}>maîtres : {m.master.share} % · {m.master.score} %</span>}
                           {isErr && <span className="rounded bg-danger/15 px-1.5 text-[11px] text-danger">ton erreur</span>}
@@ -429,7 +483,7 @@ function TreeView({ tree, doc, cards, paths, onTrain, busy, book, refRep }: {
           {refRep && <a href={`/repertoire/livre/${refRep.id}`} className="text-xs font-semibold text-neon hover:underline">Le cours complet de ce répertoire (structures, plans, pièges) →</a>}
         </div>
 
-        <div className="panel p-3">
+        {!isBase && <div className="panel p-3">
           <p className="mb-2 text-[11px] uppercase tracking-wider text-muted">Erreurs repérées avec les {COLOR_NAME[tree.color]} · {errors.length}</p>
           {errors.length === 0 && <p className="text-sm text-muted">{busy ? "Analyse en cours…" : "Aucune erreur répétée dans tes ouvertures. Bravo !"}</p>}
           <ul className="flex flex-col gap-1">
@@ -452,7 +506,7 @@ function TreeView({ tree, doc, cards, paths, onTrain, busy, book, refRep }: {
               );
             })}
           </ul>
-        </div>
+        </div>}
       </aside>
     </div>
   );
@@ -709,203 +763,12 @@ function playSan(fen: string, san: string): { fen: string; uci: string } | null 
   } catch { return null; }
 }
 
-// ═══ Tableau de bord : progression, séance du jour, premiers pas ═══════════════
-function Dashboard({ games, imported, doc, due, drillsDue, lines, mastered, onSession, onGo }: {
-  games: number; imported: number; doc: RepertoireDoc; due: number; drillsDue: number; lines: number; mastered: number;
-  onSession: () => void; onGo: (h: "arbre" | "conseils" | "parties") => void;
-}) {
-  const cards = Object.values(doc.cards);
-  const fixed = cards.filter((c) => c.streak >= 1).length;
-  const [styleDone, setStyleDone] = useState(false);
-  const [hidden, setHidden] = useState(false);
-  useEffect(() => {
-    try {
-      setStyleDone(Object.keys(localStorage).some((k) => k.startsWith("arena.style1.")));
-      setHidden(localStorage.getItem("arena.onboarding.hidden") === "1");
-    } catch { /* stockage indisponible */ }
-  }, []);
-  const steps: Array<{ done: boolean; label: string; go: () => void }> = [
-    { done: games >= 10, label: "Importer tes parties : Lichess ou fichier PGN (au moins 10)", go: () => onGo("parties") },
-    { done: styleDone, label: "Lancer l'analyse de ton style (onglet Conseils)", go: () => onGo("conseils") },
-    { done: !!(doc.refs && Object.keys(doc.refs).length), label: "Choisir ta théorie de référence (menu au-dessus de l'arbre)", go: () => onGo("arbre") },
-    { done: !!(doc.drills && Object.keys(doc.drills).length), label: "Réviser une première ligne de théorie", go: () => onGo("arbre") },
-    { done: cards.some((c) => c.solved > 0), label: "Corriger une première erreur d'ouverture", go: () => onGo("arbre") },
-  ];
-  const left = steps.filter((x) => !x.done).length;
-  const todo = due + drillsDue;
-  // l'arme secrète du jour : dans la théorie de référence choisie (sinon dans tous les répertoires), une par jour
-  const [weapon, setWeapon] = useState<Weapon | null>(null);
-  const refIds = Object.values(doc.refs ?? {}).join(",");
-  useEffect(() => {
-    void loadWeapons().then((f) => {
-      if (!f) return;
-      const ids = refIds ? refIds.split(",") : Object.keys(f.reps);
-      let list = weaponsFor(f, ids).filter((w) => w.kind === "arme");
-      if (!list.length) list = weaponsFor(f, Object.keys(f.reps)).filter((w) => w.kind === "arme");
-      if (list.length) setWeapon(list[Math.floor(Date.now() / 86_400_000) % list.length]!);
-    });
-  }, [refIds]);
-  const tile = "rounded-lg bg-surface-2 p-2 sm:p-2.5";
-  return (
-    <section className="panel mb-3 flex flex-col gap-3 p-3" aria-label="Ma progression">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-display text-base font-bold">Ma progression</h2>
-        <button type="button" disabled={todo === 0} onClick={onSession}
-          className="neon-btn ml-auto rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40">
-          {todo ? `Ma séance du jour · ${todo}` : "Séance du jour terminée ✓"}
-        </button>
-      </div>
-      <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-        <div className={tile}><p className="text-[11px] leading-tight text-muted sm:text-xs">Parties</p><p className="tabular text-lg font-bold sm:text-xl">{games}</p><p className="hidden text-[11px] text-muted sm:block">{imported} importées</p></div>
-        <div className={tile}><p className="text-[11px] leading-tight text-muted sm:text-xs">Erreurs corrigées</p><p className="tabular text-lg font-bold sm:text-xl">{fixed}<span className="text-xs font-normal text-muted">/{cards.length}</span></p>
-          <div className="mt-1 h-1 rounded bg-ink"><div className="h-full rounded bg-win" style={{ width: `${cards.length ? (100 * fixed) / cards.length : 0}%` }} /></div></div>
-        <div className={tile}><p className="text-[11px] leading-tight text-muted sm:text-xs">Lignes maîtrisées</p><p className="tabular text-lg font-bold sm:text-xl">{mastered}<span className="text-xs font-normal text-muted">/{lines}</span></p>
-          <div className="mt-1 h-1 rounded bg-ink"><div className="h-full rounded bg-neon" style={{ width: `${lines ? (100 * mastered) / lines : 0}%` }} /></div></div>
-        <div className={tile}><p className="text-[11px] leading-tight text-muted sm:text-xs">À réviser</p><p className="tabular text-lg font-bold sm:text-xl">{todo}</p><p className="hidden text-[11px] text-muted sm:block">{due} erreur{due > 1 ? "s" : ""} · {drillsDue} ligne{drillsDue > 1 ? "s" : ""}</p></div>
-      </div>
-      {weapon && (
-        <a href={`/repertoire/livre/${weapon.rep}?onglet=armes`} className="flex items-center gap-2 rounded-lg border border-win/40 bg-win/5 p-2.5 hover:bg-win/10">
-          <span className="text-lg" aria-hidden>🗡</span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[11px] font-semibold uppercase tracking-wide text-win">Arme secrète du jour</span>
-            <span className="block truncate text-sm">{weaponCoach(weapon).title}</span>
-          </span>
-          <span className="shrink-0 text-xs font-semibold text-neon">Découvrir →</span>
-        </a>
-      )}
-      {left > 0 && !hidden && (
-        <div className="rounded-lg border border-neon/30 p-2.5">
-          <div className="flex items-center gap-2">
-            <p className="text-sm font-semibold">Bien démarrer · {steps.length - left}/{steps.length}</p>
-            <button type="button" onClick={() => { setHidden(true); try { localStorage.setItem("arena.onboarding.hidden", "1"); } catch { /* */ } }} className="ml-auto text-xs text-muted hover:text-text">Masquer</button>
-          </div>
-          <ol className="mt-1.5 flex flex-col gap-1">
-            {steps.map((x, i) => (
-              <li key={x.label}>
-                <button type="button" onClick={x.go} disabled={x.done} className="flex w-full items-center gap-2 rounded px-1 py-0.5 text-left text-[13px] hover:bg-surface-2 disabled:hover:bg-transparent">
-                  <span className={`grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${x.done ? "bg-win/20 text-win" : "bg-surface-2 text-muted"}`}>{x.done ? "✓" : i + 1}</span>
-                  <span className={x.done ? "text-muted line-through" : ""}>{x.label}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
-    </section>
-  );
-}
-
-/**
- * Bilan de TON répertoire (tiré de tes parties) face aux parties de maîtres : les réponses fréquentes que tu n'as
- * jamais rencontrées (à préparer avant qu'un adversaire te les joue), et tes coups que la pratique conteste.
- */
-function PersonalAudit({ trees, paths, doc }: { trees: Record<Color, Tree>; paths: Record<Color, Map<string, string[]>>; doc: RepertoireDoc }) {
-  const [res, setRes] = useState<{ meta: MasterMeta | null; audits: Partial<Record<Color, Audit>> } | null>(null);
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      const meta = await loadMasterMeta();
-      const audits: Partial<Record<Color, Audit>> = {};
-      if (meta) for (const c of ["w", "b"] as const) {
-        const pos = auditPositionsFromTree(trees[c].nodes.values(), paths[c], c, (key) => repertoireMove(trees[c].nodes.get(key), key, doc));
-        if (!pos.length) continue;
-        const ms = new Map<string, MasterMove[]>(await Promise.all(pos.map(async (p) => [p.epd, await masterMoves(p.fen)] as [string, MasterMove[]])));
-        audits[c] = auditRepertoire(pos, ms, c);
-      }
-      if (live) setRes({ meta, audits });
-    })();
-    return () => { live = false; };
-  }, [trees, paths, doc]);
-  const open = (moves: string) => {
-    const c = new Chess();
-    const ucis: string[] = [];
-    for (const san of moves.split(" ")) { const m = c.move(san); ucis.push(m.from + m.to + (m.promotion ?? "")); }
-    window.location.href = analysisLink(ucis);
-  };
-  if (!res) return <section className="panel p-3 text-sm text-muted">Confrontation de ton répertoire aux parties de maîtres…</section>;
-  if (!res.meta) return null;
-  const entries = (["w", "b"] as const).filter((c) => res.audits[c]);
-  if (!entries.length) return <section className="panel p-3 text-sm text-muted">Importe quelques parties : ton répertoire sera confronté à {res.meta.games.toLocaleString("fr-FR")} parties de maîtres.</section>;
-  return (
-    <>
-      {entries.map((c) => (
-        <AuditPanel key={c} audit={res.audits[c]!} games={res.meta!.games} onShow={(m) => open(m)}
-          title={`Ton répertoire avec les ${c === "w" ? "Blancs" : "Noirs"} face aux maîtres`} />
-      ))}
-    </>
-  );
-}
-
 const PW_KEY = "arena.persoWeapons.v1";
 function openMoves(moves: string) {
   const c = new Chess();
   const ucis: string[] = [];
   for (const san of moves.split(" ").filter(Boolean)) { const m = c.move(san); ucis.push(m.from + m.to + (m.promotion ?? "")); }
   window.location.href = analysisLink(ucis);
-}
-
-/**
- * Armes sur mesure, calculées ici même (Stockfish dans le navigateur) sur les lignes que le joueur joue vraiment,
- * y compris hors des répertoires du site. Résultats gardés sur cet appareil pour ne pas tout recalculer.
- */
-function PersonalWeapons({ trees, paths }: { trees: Record<Color, Tree>; paths: Record<Color, Map<string, string[]>> }) {
-  const [state, setState] = useState<{ running: boolean; done: number; total: number; found: Weapon[] } | null>(null);
-  const stop = useRef(false);
-  useEffect(() => () => { stop.current = true; }, []);
-  // résultats déjà calculés sur cet appareil
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(PW_KEY) ?? "{}") as Record<string, Weapon | null>;
-      const found = Object.values(saved).filter((w): w is Weapon => !!w);
-      if (Object.keys(saved).length) setState({ running: false, done: 0, total: 0, found });
-    } catch { /* rien */ }
-  }, []);
-  const run = async () => {
-    // positions déjà couvertes par les armes préparées du site
-    const file = await loadWeapons();
-    const known = new Set(Object.values(file?.reps ?? {}).flat().map((w) => epdOf(w.fen)));
-    const cands = (["w", "b"] as const).flatMap((c) => candidatePositions(trees[c].nodes.values(), paths[c], c, known, 6).map((x) => ({ ...x, side: c })));
-    let saved: Record<string, Weapon | null> = {};
-    try { saved = JSON.parse(localStorage.getItem(PW_KEY) ?? "{}"); } catch { /* rien */ }
-    const todo = cands.filter((c) => !(epdOf(c.fen) in saved));
-    const engine = new Engine();
-    const analyse = (fen: string, depth: number, multiPv: number) => new Promise<Line[]>((res) => {
-      let last: Line[] = [];
-      const black = fen.split(" ")[1] === "b";
-      void engine.analyseLines(fen, depth, multiPv, (ls) => { last = ls.filter((l) => l.pv[0]).map((l) => ({ uci: l.pv[0]!, cp: (black ? -1 : 1) * scoreToCp(l.score), pv: l.pv })); }).then(() => res(last));
-    });
-    setState({ running: true, done: 0, total: todo.length, found: Object.values(saved).filter((w): w is Weapon => !!w) });
-    for (const [i, c] of todo.entries()) {
-      if (stop.current) break;
-      const w = await findWeapon(c, c.side, analyse, await masterMoves(c.fen)).catch(() => null);
-      saved[epdOf(c.fen)] = w;
-      try { localStorage.setItem(PW_KEY, JSON.stringify(saved)); } catch { /* rien */ }
-      setState((s) => ({ running: true, done: i + 1, total: todo.length, found: w ? [...(s?.found ?? []), w] : s?.found ?? [] }));
-    }
-    engine.terminate();
-    setState((s) => (s ? { ...s, running: false } : s));
-  };
-  const games = trees.w.games + trees.b.games;
-  return (
-    <section className="panel flex flex-col gap-2 p-3" aria-label="Mes armes sur mesure">
-      <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-neon">Tes armes sur mesure</h2>
-      <p className="text-[13px] text-muted">Dans les positions que tu atteins vraiment (tes ouvertures, même hors des répertoires du site), Stockfish cherche des coups rares chez les maîtres, aussi bons que le coup principal, qui tendent un piège ou gagnent un atout durable. Le calcul se fait sur ton appareil (une à deux minutes).</p>
-      {!state?.running && (
-        <button type="button" disabled={games < 5} onClick={() => void run()} className="neon-btn self-start rounded-lg px-3 py-1.5 text-sm font-semibold disabled:opacity-50">
-          {state?.found.length || state?.total ? "Chercher dans mes nouvelles lignes" : "Chercher mes armes"}
-        </button>
-      )}
-      {games < 5 && <p className="text-xs text-muted">Importe au moins 5 parties (onglet « Mes parties »).</p>}
-      {state?.running && (
-        <div aria-live="polite">
-          <p className="text-[13px]">Analyse de tes lignes : {state.done}/{state.total}…</p>
-          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2"><span className="block h-full bg-neon transition-all" style={{ width: `${state.total ? (100 * state.done) / state.total : 0}%` }} /></div>
-        </div>
-      )}
-      {state && !state.running && !state.found.length && <p className="text-[13px] text-muted">Aucune arme ne passe nos critères dans tes lignes actuelles : on ne propose que du solide. Reviens après de nouvelles parties.</p>}
-      {state?.found.map((w) => <WeaponCard key={w.fen + w.uci} w={w} onShow={(m) => openMoves(m)} active={false} />)}
-    </section>
-  );
 }
 
 /** Moteur Stockfish du navigateur, présenté comme une fonction d'analyse MultiPV (point de vue du camp au trait). */
@@ -918,29 +781,88 @@ function browserAnalyse(engine: Engine) {
 }
 
 /**
- * Mes bases : le joueur importe ses répertoires (PGN avec variantes : ChessBase, Lichess, Chessable…) s'il le souhaite.
- * L'outil les lit telles quelles et travaille dessus : bilan face aux maîtres, armes sur ses lignes, export.
+ * Armes sur mesure, calculées ici même (Stockfish dans le navigateur) sur les lignes du répertoire affiché
+ * (tes parties ou ta base). Résultats gardés sur cet appareil pour ne pas tout recalculer.
  */
-function MyBases() {
-  const [doc, setDoc] = useState<BasesDoc | null>(null);
+function PersonalWeapons({ tree, paths, side, label }: { tree: Tree; paths: Map<string, string[]>; side: Color; label: string }) {
+  const [state, setState] = useState<{ running: boolean; done: number; total: number; found: Weapon[] } | null>(null);
+  const stop = useRef(false);
+  useEffect(() => () => { stop.current = true; }, []);
+  const mineKeys = useMemo(() => new Set([...tree.nodes.values()].map((n) => epdOf(n.fen))), [tree]);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PW_KEY) ?? "{}") as Record<string, Weapon | null>;
+      const found = Object.entries(saved).filter(([k, w]) => !!w && mineKeys.has(k) && w.side === side).map(([, w]) => w!);
+      setState(Object.keys(saved).length ? { running: false, done: 0, total: 0, found } : null);
+    } catch { /* rien */ }
+  }, [mineKeys, side]);
+  const run = async () => {
+    stop.current = false;
+    const file = await loadWeapons();
+    const known = new Set(Object.values(file?.reps ?? {}).flat().map((w) => epdOf(w.fen)));
+    const cands = candidatePositions(tree.nodes.values(), paths, side, known, 12, 1);
+    let saved: Record<string, Weapon | null> = {};
+    try { saved = JSON.parse(localStorage.getItem(PW_KEY) ?? "{}"); } catch { /* rien */ }
+    const todo = cands.filter((c) => !(epdOf(c.fen) in saved));
+    const engine = new Engine();
+    const analyse = browserAnalyse(engine);
+    const already = cands.map((c) => saved[epdOf(c.fen)]).filter((w): w is Weapon => !!w);
+    setState({ running: true, done: 0, total: todo.length, found: already });
+    for (const [i, c] of todo.entries()) {
+      if (stop.current) break;
+      const w = await findWeapon(c, side, analyse, await masterMoves(c.fen), 16).catch(() => null);
+      saved[epdOf(c.fen)] = w;
+      try { localStorage.setItem(PW_KEY, JSON.stringify(saved)); } catch { /* rien */ }
+      setState((s) => ({ running: true, done: i + 1, total: todo.length, found: w ? [...(s?.found ?? []), w] : s?.found ?? [] }));
+    }
+    engine.terminate();
+    setState((s) => (s ? { ...s, running: false } : s));
+  };
+  return (
+    <section className="panel flex flex-col gap-2 p-3" aria-label="Mes armes sur mesure">
+      <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-neon">Armes dans {label}</h2>
+      <p className="text-[13px] text-muted">Dans les positions de ce répertoire, Stockfish cherche des coups rares chez les maîtres, aussi bons que le coup principal, qui tendent un piège ou gagnent un atout durable. Le calcul se fait sur ton appareil (quelques minutes).</p>
+      {!state?.running && (
+        <button type="button" disabled={tree.games === 0} onClick={() => void run()} className="neon-btn self-start rounded-lg px-3 py-1.5 text-sm font-semibold disabled:opacity-50">
+          {state?.found.length ? "Chercher dans les lignes pas encore examinées" : "Chercher des armes"}
+        </button>
+      )}
+      {state?.running && (
+        <div aria-live="polite">
+          <p className="text-[13px]">Analyse des lignes : {state.done}/{state.total}… <button type="button" onClick={() => { stop.current = true; }} className="ml-2 text-xs text-muted underline">arrêter</button></p>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2"><span className="block h-full bg-neon transition-all" style={{ width: `${state.total ? (100 * state.done) / state.total : 0}%` }} /></div>
+        </div>
+      )}
+      {state && !state.running && !state.found.length && <p className="text-[13px] text-muted">Aucune arme ne passe nos critères dans ces lignes : on ne propose que du solide.</p>}
+      {state?.found.map((w) => <WeaponCard key={w.fen + w.uci} w={w} onShow={(m) => openMoves(m)} active={false} />)}
+    </section>
+  );
+}
+
+/**
+ * Tes bases : tu importes tes répertoires (PGN avec variantes : ChessBase, Lichess, Chessable…) si tu le souhaites.
+ * L'outil les lit telles quelles ; on les ouvre ensuite comme n'importe quel répertoire (explorer, faiblesses, armes).
+ */
+function BasesManager({ doc, onChange, onOpen }: { doc: BasesDoc | null; onChange: (d: BasesDoc) => void; onOpen: (id: string) => void }) {
   const [err, setErr] = useState<string | null>(null);
   const [form, setForm] = useState<{ name: string; side: Color; pgn: string }>({ name: "", side: "w", pgn: "" });
   const [busy, setBusy] = useState(false);
-  useEffect(() => { void fetch("/api/bases", { cache: "no-store" }).then(async (r) => setDoc(r.ok ? asBases(((await r.json()) as { data: unknown }).data) : asBases(null))).catch(() => setDoc(asBases(null))); }, []);
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const save = async (next: BasesDoc) => {
     setBusy(true); setErr(null);
     const r = await fetch("/api/bases", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: next }) }).catch(() => null);
     setBusy(false);
     if (!r?.ok) { setErr(r?.status === 413 ? "Bases trop volumineuses : supprime une base ou importe moins de lignes." : "Enregistrement impossible pour l'instant. Garde ton fichier PGN et réessaie."); return false; }
-    setDoc(next); return true;
+    onChange(next); return true;
   };
   const create = async () => {
     const { lines, errors, games } = linesFromPgn(form.pgn);
     if (!lines.length) { setErr("Aucune ligne lisible dans ce PGN (position de départ standard requise)."); return; }
-    const base: UserBase = { id: Math.random().toString(36).slice(2, 10), name: form.name.trim() || `Base ${sideLabel(form.side)}`, side: form.side, lines: lines.map((l) => l.join(" ")), createdAt: new Date().toISOString() };
-    if (await save({ v: 1, bases: [...(doc?.bases ?? []), base] })) {
+    const b: UserBase = { id: Math.random().toString(36).slice(2, 10), name: form.name.trim() || `Base ${sideLabel(form.side)}`, side: form.side, lines: lines.map((l) => l.join(" ")), createdAt: new Date().toISOString() };
+    if (await save({ v: 1, bases: [...(doc?.bases ?? []), b] })) {
       setForm({ name: "", side: form.side, pgn: "" });
       setErr(`Base créée : ${lines.length} ligne${lines.length > 1 ? "s" : ""} tirée${lines.length > 1 ? "s" : ""} de ${games} partie${games > 1 ? "s" : ""}${errors ? ` (${errors} variante${errors > 1 ? "s" : ""} illisible${errors > 1 ? "s" : ""} ignorée${errors > 1 ? "s" : ""})` : ""}.`);
+      onOpen(b.id);
     }
   };
   const onFile = async (f: File | undefined) => {
@@ -950,73 +872,30 @@ function MyBases() {
   };
   if (!doc) return <section className="panel p-3 text-sm text-muted">Chargement de tes bases…</section>;
   return (
-    <div className="flex flex-col gap-3">
-      <section className="panel flex flex-col gap-2 p-3" aria-label="Créer une base">
-        <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-neon">Créer une base</h2>
-        <p className="text-[13px] text-muted">Importe ton répertoire tel que tu l'as construit (export PGN de ChessBase, Lichess, Chessable…), variantes comprises. Chaque fin de variante devient une ligne (jusqu'à {BASE_LIMITS.lines} lignes, {BASE_LIMITS.plies} demi-coups).</p>
-        <div className="flex flex-wrap gap-2">
-          <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nom (ex. Répertoire blancs)" maxLength={60} className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm" aria-label="Nom de la base" />
-          <div className="flex gap-1" role="group" aria-label="Je joue">
-            {(["w", "b"] as const).map((c) => <button key={c} type="button" aria-pressed={form.side === c} onClick={() => setForm({ ...form, side: c })} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${form.side === c ? "border-neon/60 bg-neon/10 text-neon" : "border-line text-muted"}`}>Je joue les {sideLabel(c)}</button>)}
-          </div>
-        </div>
-        <label className="text-xs text-muted">Fichier PGN <input type="file" accept=".pgn,text/plain" onChange={(e) => void onFile(e.target.files?.[0])} className="mt-1 block text-xs" /></label>
-        <textarea value={form.pgn} onChange={(e) => setForm({ ...form, pgn: e.target.value })} rows={4} placeholder="…ou colle le PGN ici" className="rounded-lg border border-line bg-surface-2 p-2 font-mono text-xs" aria-label="PGN" />
-        <button type="button" disabled={busy || !form.pgn.trim()} onClick={() => void create()} className="neon-btn self-start rounded-lg px-3 py-1.5 text-sm font-semibold disabled:opacity-50">Créer la base</button>
-        {err && <p role="status" className="text-[13px]">{err}</p>}
-      </section>
-      {doc.bases.map((b) => <BaseCard key={b.id} base={b} onDelete={() => void save({ v: 1, bases: doc.bases.filter((x) => x.id !== b.id) })} />)}
-    </div>
-  );
-}
-
-function BaseCard({ base, onDelete }: { base: UserBase; onDelete: () => void }) {
-  const [audit, setAudit] = useState<Audit | "loading" | null>(null);
-  const [games, setGames] = useState(0);
-  const [arms, setArms] = useState<{ running: boolean; done: number; total: number; found: Weapon[] } | null>(null);
-  const [confirmDel, setConfirmDel] = useState(false);
-  const runAudit = async () => {
-    setAudit("loading");
-    setGames((await loadMasterMeta())?.games ?? 0);
-    const pos = auditPositions([baseAsRepertoire(base)], base.side);
-    const ms = new Map<string, MasterMove[]>(await Promise.all(pos.map(async (p) => [p.epd, await masterMoves(p.fen)] as [string, MasterMove[]])));
-    setAudit(auditRepertoire(pos, ms, base.side));
-  };
-  const runArms = async () => {
-    const cands = candidatePositions(basePositions(base), basePaths(base), base.side, new Set(), 10, 1);
-    const engine = new Engine();
-    const analyse = browserAnalyse(engine);
-    setArms({ running: true, done: 0, total: cands.length, found: [] });
-    for (const [i, c] of cands.entries()) {
-      const w = await findWeapon(c, base.side, analyse, await masterMoves(c.fen)).catch(() => null);
-      setArms((s) => ({ running: true, done: i + 1, total: cands.length, found: w ? [...(s?.found ?? []), { ...w, line: base.name }] : s?.found ?? [] }));
-    }
-    engine.terminate();
-    setArms((s) => (s ? { ...s, running: false } : s));
-  };
-  const download = () => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([basePgn(base)], { type: "application/x-chess-pgn" }));
-    a.download = `${base.name.replace(/[^\p{L}\p{N}\- ]+/gu, "_")}.pgn`;
-    a.click();
-  };
-  return (
-    <section className="panel flex flex-col gap-2 p-3" aria-label={`Base ${base.name}`}>
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-semibold">{base.name}</h3>
-        <span className="tabular shrink-0 text-xs text-muted">{sideLabel(base.side)} · {base.lines.length} lignes</span>
-      </div>
+    <section className="panel flex flex-col gap-2 p-3" aria-label="Mes bases">
+      <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-neon">Mes bases (ChessBase, Lichess, Chessable…)</h2>
+      {doc.bases.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {doc.bases.map((b) => (
+            <li key={b.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line/60 px-2.5 py-2 text-sm">
+              <span className="min-w-0 flex-1 font-semibold">{b.name} <span className="text-xs font-normal text-muted">· {sideLabel(b.side)} · {b.lines.length} lignes</span></span>
+              <button type="button" onClick={() => onOpen(b.id)} className="rounded-lg border border-neon/50 px-2.5 py-1 text-xs font-semibold text-neon">Ouvrir</button>
+              <button type="button" onClick={() => (confirmDel === b.id ? void save({ v: 1, bases: doc.bases.filter((x) => x.id !== b.id) }) : setConfirmDel(b.id))} className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:text-danger">{confirmDel === b.id ? "Confirmer la suppression" : "Supprimer"}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-[13px] text-muted">Importe ton répertoire tel que tu l'as construit (export PGN, variantes comprises). Chaque fin de variante devient une ligne (jusqu'à {BASE_LIMITS.lines} lignes, {BASE_LIMITS.plies} demi-coups).</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => void runAudit()} className="rounded-lg border border-neon/50 px-3 py-1.5 text-xs font-semibold text-neon">Bilan face aux maîtres</button>
-        <button type="button" disabled={arms?.running} onClick={() => void runArms()} className="rounded-lg border border-gold/50 px-3 py-1.5 text-xs font-semibold text-gold disabled:opacity-50">Chercher des armes</button>
-        <button type="button" onClick={download} className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted hover:text-text">Exporter (PGN)</button>
-        <button type="button" onClick={() => (confirmDel ? onDelete() : setConfirmDel(true))} className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted hover:text-danger">{confirmDel ? "Confirmer la suppression" : "Supprimer"}</button>
+        <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nom (ex. Répertoire blancs)" maxLength={60} className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm" aria-label="Nom de la base" />
+        <div className="flex gap-1" role="group" aria-label="Je joue">
+          {(["w", "b"] as const).map((c) => <button key={c} type="button" aria-pressed={form.side === c} onClick={() => setForm({ ...form, side: c })} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${form.side === c ? "border-neon/60 bg-neon/10 text-neon" : "border-line text-muted"}`}>Je joue les {sideLabel(c)}</button>)}
+        </div>
       </div>
-      {audit === "loading" && <p className="text-[13px] text-muted">Confrontation aux parties de maîtres…</p>}
-      {audit && audit !== "loading" && <AuditPanel audit={audit} games={games} title={`${base.name} face aux maîtres`} onShow={(m) => openMoves(m)} />}
-      {arms?.running && <p className="text-[13px]" aria-live="polite">Recherche d'armes : {arms.done}/{arms.total}…</p>}
-      {arms && !arms.running && !arms.found.length && <p className="text-[13px] text-muted">Aucune arme ne passe nos critères dans cette base pour l'instant.</p>}
-      {arms?.found.map((w) => <WeaponCard key={w.fen + w.uci} w={w} active={false} onShow={(m) => openMoves(m)} />)}
+      <label className="text-xs text-muted">Fichier PGN <input type="file" accept=".pgn,text/plain" onChange={(e) => void onFile(e.target.files?.[0])} className="mt-1 block text-xs" /></label>
+      <textarea value={form.pgn} onChange={(e) => setForm({ ...form, pgn: e.target.value })} rows={3} placeholder="…ou colle le PGN ici" className="rounded-lg border border-line bg-surface-2 p-2 font-mono text-xs" aria-label="PGN" />
+      <button type="button" disabled={busy || !form.pgn.trim()} onClick={() => void create()} className="neon-btn self-start rounded-lg px-3 py-1.5 text-sm font-semibold disabled:opacity-50">Créer la base</button>
+      {err && <p role="status" className="text-[13px]">{err}</p>}
     </section>
   );
 }
