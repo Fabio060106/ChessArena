@@ -292,7 +292,7 @@ export function buildTeaching(p: {
       novelty = true;
       const top = mm.slice(0, 2).map((m) => `${m.san} (${m.share} %)`).join(" ou ");
       const verdict = mark ? "Une nouveauté qui ne réussit pas." : isBest ? "Et Stockfish l'approuve : préparation maison ?" : loss < 4 ? "Un coup sain, qui sort l'adversaire de sa préparation." : "";
-      note = `Nouveauté ! ${num(ply)}${san} n'apparaît dans aucune des ${mTotal} parties de maîtres de la base à cette position, où l'on jouait ${top}. ${verdict} ${note ?? ""}`.replace(/ +/g, " ").trim();
+      note = `Nouveauté ! ${num(ply)}${san} est quasi inédit : moins de 5 des ${mTotal} parties de maîtres de la base l'ont vu à cette position, où l'on jouait ${top}. ${verdict} ${note ?? ""}`.replace(/ +/g, " ").trim();
     } else if (mm && mPlayed && note && theory && mTotal >= 10) {
       const sc = mover === "w" ? mPlayed.white + mPlayed.draw / 2 : mPlayed.black + mPlayed.draw / 2;
       note += ` Chez les maîtres : ${mPlayed.games} partie${mPlayed.games > 1 ? "s" : ""} (${mPlayed.share} % des cas), ${Math.round(sc)} % de score pour ${SIDE[mover].replace(/^les /, "les ")}.`;
@@ -309,7 +309,7 @@ export function buildTeaching(p: {
         pistes++; lastPiste = ply;
         const si = shortIdea(af);
         const known = mm && mTotal >= 5;
-        const t = `${known ? "Piste inexplorée" : "Mérite l'attention"} : ${num(ply)}${af.san}!?${si ? `, ${si},` : ""} valait autant selon Stockfish (${formatScore(alt.score)})${known ? (altMaster ? `, et n'a presque jamais été joué par les maîtres (${altMaster.games} partie${altMaster.games > 1 ? "s" : ""})` : `, et n'a jamais été joué dans la base de maîtres`) : ""}.`;
+        const t = `${known ? "Piste inexplorée" : "Mérite l'attention"} : ${num(ply)}${af.san}!?${si ? `, ${si},` : ""} valait autant selon Stockfish (${formatScore(alt.score)})${known ? (altMaster ? `, et n'a presque jamais été joué par les maîtres (${altMaster.games} partie${altMaster.games > 1 ? "s" : ""})` : `, et n'a quasiment jamais été joué par les maîtres (moins de 5 parties)`) : ""}.`;
         note = note ? `${note} ${t}` : t;
         variation ??= `${numberedLine(fenBefore, alt.pv, ply, 6)}, ${formatScore(alt.score)}`;
       }

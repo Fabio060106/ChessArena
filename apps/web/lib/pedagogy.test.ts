@@ -122,7 +122,7 @@ describe("base de maîtres dans les commentaires", () => {
     const r = buildTeaching({ sans, ucis, fens, lines, names: { w: "A", b: "B" }, result: null, master });
     const n = r.moves.find((m) => m.note?.startsWith("Nouveauté"));
     expect(n?.ply).toBe(5);
-    expect(n!.note).toMatch(/aucune des 200 parties de maîtres.*Bb5 \(60 %\) ou Bc4 \(40 %\)/);
+    expect(n!.note).toMatch(/moins de 5 des 200 parties de maîtres.*Bb5 \(60 %\) ou Bc4 \(40 %\)/);
     expect(r.moves.filter((m) => m.note?.includes("Nouveauté"))).toHaveLength(1);
   });
   it("sans base de maîtres, pas de nouveauté annoncée", () => {

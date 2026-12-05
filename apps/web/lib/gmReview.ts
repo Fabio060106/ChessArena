@@ -84,6 +84,14 @@ const leelaWin = (p: DeepPos | null | undefined, c: "w" | "b", fen: string) => {
   const [w, , l] = p.lz.wdl;
   return (stm === c ? w : l) / 10;
 };
+/** Score attendu (gain + nulle/2) selon Leela, comparable au pourcentage de Stockfish. */
+const leelaScore = (p: DeepPos | null | undefined, c: "w" | "b", fen: string) => {
+  if (!p?.lz) return null;
+  const stm = fen.split(" ")[1] === "b" ? "b" : "w";
+  const [w, d, l] = p.lz.wdl;
+  return ((stm === c ? w : l) + d / 2) / 10;
+};
+const humanTxt = (h: number) => (h < 0.01 ? "ne joue pratiquement jamais" : `ne trouve que dans ${pct(100 * h)} des cas`);
 const maiaP = (p: DeepPos | null | undefined, uci: string) => p?.maia?.find((m) => m.uci === uci)?.p ?? (p?.maia ? 0 : null);
 
 export function buildGmReview(p: {
@@ -175,10 +183,10 @@ export function buildGmReview(p: {
       else if (mark !== "?!") parts.push(`La réfutation : ${numberedLine(fenA, refut.pv, ply + 1, 8)} (${formatScore(sAfter)}).`);
       if (!tactic && !gain && !intoEnding) {
         const cede = durableThemes(positionalGains(playPv(fenB, best.pv, 10).quiet, r.quiet, them));
-        if (cede.length) parts.push(`Il n'y a pas de tactique immédiate : le coup concède ${cede.map((t) => t.text.replace(/^./, (x) => x.toLowerCase())).join(" et ")}.`);
+        if (cede.length) parts.push(`Pas de tactique immédiate, mais sur le plan positionnel le coup concède ${cede.map((t) => t.text.replace(/^./, (x) => x.toLowerCase())).join(" et ")}.`);
       }
       const hard = human !== null && human < 0.15;
-      parts.push(`Il fallait ${bestSan}${gap >= 10 ? "!" : ""}${hard ? `, un coup que Maia 1900 (un réseau qui joue comme un très bon joueur humain) ne trouve que dans ${pct(100 * human!)} des cas` : ""} (${formatScore(sBest)}).`);
+      parts.push(`Il fallait ${bestSan}${gap >= 10 ? "!" : ""}${hard ? `, un coup que Maia 1900 (un réseau qui joue comme un très bon joueur humain) ${humanTxt(human!)}` : ""} (${formatScore(sBest)}).`);
       variation = `${numberedLine(fenB, best.pv, ply, 10)}, ${formatScore(sBest)}`;
       why.set(ply, parts.slice(1).join(" "));
       if (lzB !== null && lzA !== null && lzB - lzA >= 12) parts.push(`Selon Leela, les chances de gain de ${who(mover)} tombent de ${pct(lzB)} à ${pct(lzA)}.`);
@@ -193,17 +201,17 @@ export function buildGmReview(p: {
       const r2 = playPv(fenB, second.pv, 10);
       const g2 = materialGain(fenB, r2.end, them);
       parts.push(`Le deuxième choix, ${s2}, ne donnait que ${formatScore(whiteScore(fenB, second))}${g2 ? ` : après ${numberedLine(fenB, second.pv, ply, Math.min(8, r2.sans.length))}, ${SIDE[them]} ${g2.replace("gagne", "gagnent")}` : ""}.`);
-      if (hard) parts.push(`Maia 1900 ne le joue que dans ${pct(100 * human!)} des cas : il fallait calculer, pas se fier à l'intuition.`);
+      if (hard) parts.push(`Maia 1900 ${humanTxt(human!).replace("ne trouve que", "ne le joue que").replace("ne joue pratiquement jamais", "ne le joue pratiquement jamais")} : il fallait calculer, pas se fier à l'intuition.`);
       const gains = played.length && !m.san.includes("x") && !m.san.includes("+") ? durableThemes(positionalGains(fenB, playPv(fenB, best.pv, 10).quiet, mover)) : [];
       if (gains.length) parts.push(`Ce qu'il obtient : ${gains.map((t) => t.text.replace(/^./, (x) => x.toLowerCase())).join(" ; ")}.`);
       variation = `${numberedLine(fenB, best.pv, ply, 10)}, ${formatScore(sBest)}`;
     } else if (divergences < 2 && dB.lz && dB.lz.best && best.pv[0] && dB.lz.best !== best.pv[0] && ply > (leftAt ?? 12)) {
       // les deux moteurs ne sont pas d'accord : nuance que seule une analyse croisée montre
-      const lw = leelaWin(dB, mover, fenB), sw = winFor(sBest, mover);
-      if (lw !== null && Math.abs(lw - sw) >= 15 && Math.abs(scoreToCp(sBest)) < 250) {
+      const lw = leelaScore(dB, mover, fenB), sw = winFor(sBest, mover);
+      if (lw !== null && Math.abs(lw - sw) >= 10 && Math.abs(scoreToCp(sBest)) < 250) {
         divergences++;
         const lzSan = sanOf(fenB, dB.lz.best);
-        parts.push(`Les moteurs divergent ici. Stockfish préfère ${bestSan} (${formatScore(sBest)}), Leela ${lzSan} et donne ${pct(lw)} de chances de gain à ${who(mover)} contre ${pct(sw)} d'après Stockfish : la position est plus ${lw > sw ? "favorable en pratique" : "délicate en pratique"} que le chiffre ne le dit.`);
+        parts.push(`Les moteurs divergent ici. Stockfish préfère ${bestSan} (${formatScore(sBest)}), Leela ${lzSan}, et Leela attend ${pct(lw)} de score pour ${who(mover)} contre ${pct(sw)} pour Stockfish : la position est plus ${lw > sw ? "facile" : "délicate"} à jouer que le chiffre ne le dit.`);
         variation = `Leela : ${numberedLine(fenB, dB.lz.pv, ply, 8)}`;
       }
     }
@@ -214,15 +222,17 @@ export function buildGmReview(p: {
       const plan = playPv(fenA, dA.lines[0]!.pv, 12);
       const gains = durableThemes(positionalGains(fenA, plan.quiet, them === "w" ? "w" : "b"));
       const sideTxt = (c: "w" | "b") => pt[c].slice(0, 2).map((x) => x.text.replace(/^./, (y) => y.toLowerCase())).join(", ");
-      const assets = (["w", "b"] as const).filter((c) => sideTxt(c)).map((c) => `${c === "w" ? SIDE_CAP.w : SIDE.b} : ${sideTxt(c)}`);
-      const t = [`${theoryEnd === ply ? "La partie quitte ici la pratique des maîtres." : "Fin de la théorie connue."}${assets.length ? ` Les atouts — ${assets.join(" ; ")}.` : ""}`];
+      const assets = (["w", "b"] as const).filter((c) => sideTxt(c)).map((c) => `${c === "w" ? SIDE_CAP.w : SIDE.b} : ${sideTxt(c).replace(c === "w" ? / pour les Blancs/g : / pour les Noirs/g, "")}`);
+      const already = !!m.note && /Nouveauté/.test(m.note);
+      const t = [`${already ? "" : theoryEnd === ply ? "La partie quitte ici la pratique des maîtres." : "Fin de la théorie connue."}${assets.length ? ` Les atouts — ${assets.join(" ; ")}.` : ""}`.trim()].filter(Boolean);
       t.push(`Le plan de Stockfish pour ${SIDE[them]} : ${numberedLine(fenA, dA.lines[0]!.pv, ply + 1, 8)}${gains.length ? `, pour obtenir ${gains.map((g) => g.text.replace(/^./, (y) => y.toLowerCase())).join(" et ")}` : ""} (${formatScore(sAfter)}).`);
       parts.push(...t);
     }
 
     // la note : la nôtre, sinon celle du livre / de la base de maîtres (nouveauté, piste inexplorée), jamais du remplissage
     const keepBase = m.note && /Nouveauté|entre en finale/.test(m.note);
-    const note = [keepBase ? clean(m.note) : null, parts.length ? parts.join(" ") : null].filter(Boolean).join(" ") || null;
+    const baseKept = keepBase ? (/Nouveauté/.test(m.note!) ? clean(m.note) : m.note!.slice(m.note!.indexOf("La partie entre en finale"))) : null;
+    const note = [baseKept, parts.length ? parts.join(" ") : null].filter(Boolean).join(" ") || null;
     return {
       ...m, mark: (m.theory && !mark ? "" : mark) as TeachMove["mark"],
       comment: parts.length ? parts.join(" ") : isBest ? `Le choix de Stockfish (profondeur ${best.d}).` : loss < 2 ? `Équivalent au choix de Stockfish, ${bestSan} (${formatScore(sBest)}).` : `Stockfish préférait ${bestSan} (${formatScore(sBest)}) : une nuance.`,
@@ -234,6 +244,7 @@ export function buildGmReview(p: {
 
   // résumé et récit : les moments critiques, dans l'ordre
   const keyMoves = moves.filter((m) => critical.includes(m.ply));
+  const sev = (m: TeachMove) => (m.mark === "??" ? 4 : m.mark === "?" ? 3 : m.mark === "!" ? 2 : 1);
   const errs = keyMoves.filter((m) => m.mark === "??" || m.mark === "?");
   const loser: "w" | "b" | null = p.result === "1-0" ? "b" : p.result === "0-1" ? "w" : null;
   const decisive = loser ? errs.filter((m) => m.mover === loser).at(-1) : errs.sort((a, b) => (b.mark === "??" ? 1 : 0) - (a.mark === "??" ? 1 : 0))[0];
@@ -246,7 +257,7 @@ export function buildGmReview(p: {
       const ms = p.master?.[theoryEnd - 1] ?? null;
       const total = ms ? ms.reduce((a, x) => a + x.games, 0) : 0;
       t.push(total >= 5
-        ? `Nouveauté au coup ${Math.ceil(theoryEnd / 2)} : ${num(theoryEnd)} ${p.sans[theoryEnd - 1]} n'apparaît dans aucune des ${total} parties de maîtres de la base (on y jouait ${ms!.slice(0, 2).map((x) => `${x.san} ${x.share} %`).join(", ")}).`
+        ? `Nouveauté au coup ${Math.ceil(theoryEnd / 2)} : ${num(theoryEnd)} ${p.sans[theoryEnd - 1]} est quasi inédit : moins de 5 des ${total} parties de maîtres de la base (on y jouait ${ms!.slice(0, 2).map((x) => `${x.san} ${x.share} %`).join(", ")}).`
         : `La partie quitte la base de maîtres au coup ${Math.ceil(theoryEnd / 2)}.`);
       const d = p.deep[theoryEnd];
       if (d?.lines[0]) t.push(`Stockfish évalue la position à ${formatScore(whiteScore(p.fens[theoryEnd]!, d.lines[0]))}${d.lz ? `, Leela donne ${Math.round(d.lz.wdl[0] / 10)} / ${Math.round(d.lz.wdl[1] / 10)} / ${Math.round(d.lz.wdl[2] / 10)} % (gain / nulle / perte pour le camp au trait)` : ""}.`);
@@ -256,7 +267,7 @@ export function buildGmReview(p: {
   if (keyMoves.length) {
     chapters.push({
       title: "Les moments critiques",
-      text: keyMoves.slice(0, 6).map((m) => `${num(m.ply)} ${m.san}${m.mark} — ${m.mark === "!" ? `seul coup trouvé par ${who(m.mover)}` : m.mark === "?!" ? `imprécision de ${who(m.mover)}` : `${m.mark === "??" ? "faute" : "erreur"} de ${who(m.mover)}`}${m.best && m.mark !== "!" ? ` (il fallait ${m.best})` : ""}.`).join(" "),
+      text: [...keyMoves].sort((a, b) => sev(b) - sev(a)).slice(0, 6).sort((a, b) => a.ply - b.ply).map((m) => `${num(m.ply)} ${m.san}${m.mark} — ${m.mark === "!" ? `seul coup trouvé par ${who(m.mover)}` : m.mark === "?!" ? `imprécision de ${who(m.mover)}` : `${m.mark === "??" ? "faute" : "erreur"} de ${who(m.mover)}`}${m.best && m.mark !== "!" ? ` (il fallait ${m.best})` : ""}.`).join(" "),
       ply: keyMoves[0]!.ply,
     });
   }
