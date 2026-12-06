@@ -1,10 +1,11 @@
 // Index des parties de maîtres par position : pour chaque position de la base (public/master/s), les meilleures parties
 // qui y sont passées (joueurs, Elo, année, tournoi, résultat), et le texte de ces parties pour pouvoir les rejouer.
 // Usage : npx tsx scripts/build-master-games.mjs <fichier.pgn> [--per 8] [--max-ply 30]
-// Produit public/master/g/<shard>.json ({ epd: [id, …] }) et public/master/games/<n>.json ({ id: [blancs, noirs,
+// Produit public/master/g/<shard>.json.gz ({ epd: [id, …] }) et public/master/games/<n>.json.gz ({ id: [blancs, noirs,
 // eloB, eloN, année, résultat, tournoi, coups SAN] }), 1000 parties par fichier.
 import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
+import { gzipSync } from "node:zlib";
 import { Chess } from "chess.js";
 import { shardOf } from "../lib/masterDb.ts";
 
@@ -69,8 +70,8 @@ for (const arr of best.values()) for (const x of arr) if (!used.has(x.id)) used.
 mkdirSync(`${OUT}/g`, { recursive: true }); mkdirSync(`${OUT}/games`, { recursive: true });
 const byShard = new Map();
 for (const [e, arr] of best) { const sh = shardOf(e); if (!byShard.has(sh)) byShard.set(sh, {}); byShard.get(sh)[e] = arr.map((x) => used.get(x.id)); }
-for (const [sh, obj] of byShard) writeFileSync(`${OUT}/g/${sh}.json`, JSON.stringify(obj));
+for (const [sh, obj] of byShard) writeFileSync(`${OUT}/g/${sh}.json.gz`, gzipSync(JSON.stringify(obj), { level: 9 }));
 const chunks = new Map();
 for (const [old, id] of used) { const k = Math.floor(id / 1000); if (!chunks.has(k)) chunks.set(k, {}); chunks.get(k)[id] = games[old]; }
-for (const [k, obj] of chunks) writeFileSync(`${OUT}/games/${k}.json`, JSON.stringify(obj));
+for (const [k, obj] of chunks) writeFileSync(`${OUT}/games/${k}.json.gz`, gzipSync(JSON.stringify(obj), { level: 9 }));
 console.log(`terminé : ${n} parties lues, ${used.size} parties citées, ${best.size} positions`);

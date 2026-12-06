@@ -162,6 +162,25 @@ function getJson<T>(path: string): Promise<T | null> {
   return p as Promise<T | null>;
 }
 
+/** Fichier JSON compressé (gzip), décompressé dans le navigateur. */
+function getGz<T>(path: string): Promise<T | null> {
+  let p = cache.get(path);
+  if (!p) {
+    p = fetch(`/master/${path}`).then(async (r) => {
+      if (!r.ok || !r.body) return null;
+      // le serveur peut déjà avoir décompressé (Content-Encoding) : on regarde les premiers octets
+      const buf = new Uint8Array(await r.arrayBuffer());
+      if (buf[0] === 0x1f && buf[1] === 0x8b) {
+        const txt = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+        return JSON.parse(txt);
+      }
+      return JSON.parse(new TextDecoder().decode(buf));
+    }).catch(() => null);
+    cache.set(path, p);
+  }
+  return p as Promise<T | null>;
+}
+
 /** La base est-elle installée ? (null : pas encore) */
 export const loadMasterMeta = () => getJson<MasterMeta>("meta.json");
 
@@ -213,10 +232,10 @@ export interface BaseGame { id: number; white: string; black: string; whiteElo: 
 export async function baseGames(fen: string): Promise<BaseGame[]> {
   if (!(await loadMasterMeta())) return [];
   const epd = epdOf(fen);
-  const ids = (await getJson<Record<string, number[]>>(`g/${shardOf(epd)}.json`))?.[epd] ?? [];
+  const ids = (await getGz<Record<string, number[]>>(`g/${shardOf(epd)}.json.gz`))?.[epd] ?? [];
   const out: BaseGame[] = [];
   for (const id of ids) {
-    const chunk = await getJson<Record<string, [string, string, number | null, number | null, number | null, string, string, string]>>(`games/${Math.floor(id / 1000)}.json`);
+    const chunk = await getGz<Record<string, [string, string, number | null, number | null, number | null, string, string, string]>>(`games/${Math.floor(id / 1000)}.json.gz`);
     const g = chunk?.[id];
     if (g) out.push({ id, white: g[0], black: g[1], whiteElo: g[2], blackElo: g[3], year: g[4], result: g[5], event: g[6], moves: g[7].split(" ") });
   }

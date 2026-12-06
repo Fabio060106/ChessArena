@@ -35,7 +35,6 @@ export function MasterExplorer({ fen, side, playLine }: { fen: string; side: "w"
     for (const s of g.moves.slice(at)) { try { const m = c.move(s); out.push(m.from + m.to + (m.promotion ?? "")); } catch { break; } }
     return out;
   };
-  const res = (r: string) => (r === "1-0" ? "1-0" : r === "0-1" ? "0-1" : "½-½");
   return (
     <section className="panel flex flex-col gap-3 p-3" aria-label="Base de parties">
       <div>
@@ -44,22 +43,28 @@ export function MasterExplorer({ fen, side, playLine }: { fen: string; side: "w"
           <div className="mt-2"><MasterTable meta={meta} moves={moves} side={side} highlight={new Set()} onPlay={(uci) => playLine?.([uci])} /></div>
         ) : <p className="mt-1 text-sm text-muted">Position absente de la base (moins de 5 parties de maîtres).</p>}
       </div>
-      {games && games.length > 0 && (
+      {games && games.length > 0 && <RefGames games={games} onPick={(g) => { const u = continuation(g); if (u.length) playLine?.(u); }} />}
+    </section>
+  );
+}
+
+/** Parties de référence : joueurs, Elo, tournoi, année, résultat. */
+export function RefGames({ games, onPick, hint = "Clique sur une partie : sa suite s'ajoute à l'analyse comme variante." }: { games: BaseGame[]; onPick: (g: BaseGame) => void; hint?: string }) {
+  const res = (r: string) => (r === "1-0" ? "1-0" : r === "0-1" ? "0-1" : "½-½");
+  return (
         <div>
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Parties de référence</h3>
           <ul className="mt-1 divide-y divide-line/60 text-sm">
             {games.map((g) => (
               <li key={g.id}>
-                <button type="button" onClick={() => { const u = continuation(g); if (u.length) playLine?.(u); }} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2 py-1.5 text-left hover:bg-surface-2/60" title="Ajouter la suite de cette partie à l'analyse">
+                <button type="button" onClick={() => onPick(g)} className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-2 py-1.5 text-left hover:bg-surface-2/60" title="Ajouter la suite de cette partie à l'analyse">
                   <span className="min-w-0 truncate"><b>{g.white}</b>{g.whiteElo ? <span className="text-muted"> {g.whiteElo}</span> : null} – <b>{g.black}</b>{g.blackElo ? <span className="text-muted"> {g.blackElo}</span> : null}<span className="block truncate text-xs text-muted">{g.event}{g.year ? ` · ${g.year}` : ""}</span></span>
                   <span className="tabular text-xs font-semibold">{res(g.result)}</span>
                 </button>
               </li>
             ))}
           </ul>
-          <p className="mt-1 text-[11px] text-muted">Clique sur une partie : sa suite s'ajoute à l'analyse comme variante.</p>
+          <p className="mt-1 text-[11px] text-muted">{hint}</p>
         </div>
-      )}
-    </section>
   );
 }

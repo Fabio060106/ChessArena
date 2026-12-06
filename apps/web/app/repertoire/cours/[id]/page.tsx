@@ -6,9 +6,11 @@ import { PageHeader } from "../../../../components/PageHeader";
 import { GameBoard } from "../../../../components/GameBoard";
 import { LineDrill } from "../../../../components/LineDrill";
 import { MasterTable } from "../../../../components/MasterTable";
+import { RefGames } from "../../../../components/MasterExplorer";
+import { Chess } from "chess.js";
 import { useSettings } from "../../../../lib/settings";
 import { asDoc, emptyDoc, type RepertoireDoc } from "../../../../lib/repertoire";
-import { loadMasterMeta, masterMoves, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
+import { baseGames, loadMasterMeta, masterMoves, type BaseGame, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
 import { arrowsAt, chapters, courseLines, uncovered, type Uncovered, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
 
 /**
@@ -31,6 +33,7 @@ function CourseView() {
   const [settings] = useSettings();
   const [meta, setMeta] = useState<MasterMeta | null>(null);
   const [masters, setMasters] = useState<MasterMove[]>([]);
+  const [refs, setRefs] = useState<BaseGame[]>([]);
   const [doc, setDoc] = useState<RepertoireDoc>(emptyDoc);
   const [drillOn, setDrillOn] = useState(false);
   const [drillChapter, setDrillChapter] = useState<string>("all");
@@ -56,7 +59,7 @@ function CourseView() {
   const sans = useMemo(() => (course ? sansAt(course.tree, path) : []), [course, path]);
   const { fen, lastUci } = useMemo(() => fenAfter(sans), [sans]);
   const node = course ? nodeAt(course.tree, path) : null;
-  useEffect(() => { let off = false; void masterMoves(fen).then((m) => { if (!off) setMasters(m); }); return () => { off = true; }; }, [fen]);
+  useEffect(() => { let off = false; void masterMoves(fen).then((m) => { if (!off) setMasters(m); }); void baseGames(fen).then((g) => { if (!off) setRefs(g); }); return () => { off = true; }; }, [fen]);
 
   // clavier : ← → dans la ligne, ↑ ↓ d'une variante à l'autre (au dernier embranchement)
   useEffect(() => {
@@ -159,6 +162,16 @@ function CourseView() {
                 {rootPath.length > 0 && <p className="mb-2 text-sm text-muted">{sansAt(course.tree, rootPath).map((s, i) => `${moveNumber(i, i === 0)}${frSan(s)}`).join(" ")}</p>}
                 <Block n={shown} path={rootPath} current={path} onPick={setPath} depth={0} level={lv} root={course.tree} />
               </section>
+              {refs.length > 0 && (
+                <section className="panel p-3">
+                  <h2 className="text-sm font-semibold">Parties de référence dans cette position</h2>
+                  <RefGames games={refs} hint="Clique sur une partie pour la rejouer dans l’analyse." onPick={(g) => {
+                    const c = new Chess(); const ucis: string[] = [];
+                    for (const s of g.moves) { try { const m = c.move(s); ucis.push(m.from + m.to + (m.promotion ?? "")); } catch { break; } }
+                    window.location.href = `/analyse?m=${ucis.join(",")}`;
+                  }} />
+                </section>
+              )}
               {meta && masters.length > 0 && (
                 <details className="panel p-3 text-sm">
                   <summary className="cursor-pointer font-semibold">Ce que jouent les maîtres dans cette position</summary>
