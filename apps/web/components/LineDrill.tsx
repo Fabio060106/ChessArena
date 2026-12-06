@@ -1,0 +1,139 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { Chess } from "chess.js";
+import type { Color } from "@chessarena/shared";
+import { GameBoard } from "./GameBoard";
+import { useSettings } from "../lib/settings";
+import { drillOrder, reviewLine, START, turnOf, type RepertoireDoc } from "../lib/repertoire";
+
+function playSan(fen: string, san: string): { fen: string; uci: string } | null {
+  try {
+    const c = new Chess(fen);
+    const m = c.move(san);
+    return { fen: c.fen(), uci: m.from + m.to + (m.promotion ?? "") };
+  } catch { return null; }
+}
+
+/** Révision d'une liste de lignes : lecture la première fois, puis on rejoue nos coups de mémoire (répétition espacée). */
+export type DrillLine = { key: string; rep: string; name: string; moves: string; note: string };
+export function LineDrill({ lines, color, doc, update, onDone }: {
+  lines: DrillLine[]; color: Color; doc: RepertoireDoc; update: (f: (d: RepertoireDoc) => RepertoireDoc) => void; onDone: () => void;
+}) {
+  const [settings] = useSettings();
+  const order = useMemo(() => drillOrder(lines, doc), [lines]); // l'ordre est figé pour la séance
+  const [idx, setIdx] = useState(0);
+  const cur = order[idx];
+  const sans = useMemo(() => (cur ? cur.moves.split(" ") : []), [cur]);
+  const steps = useMemo(() => {
+    const out: Array<{ fen: string; uci: string | null; san: string | null }> = [{ fen: START, uci: null, san: null }];
+    let fen = START;
+    for (const s of sans) { const r = playSan(fen, s); if (!r) break; out.push({ fen: r.fen, uci: r.uci, san: s }); fen = r.fen; }
+    return out;
+  }, [sans]);
+  const [phase, setPhase] = useState<"read" | "play" | "end">("read");
+  const [ply, setPly] = useState(0);
+  const [errors, setErrors] = useState(0);
+  const [wrong, setWrong] = useState<string | null>(null);
+  const status = cur ? (doc.drills?.[cur.key] ? "révision" : "nouvelle ligne") : "";
+  // première fois : on lit la ligne ; ensuite on la joue de mémoire
+  useEffect(() => { setPhase(cur && !doc.drills?.[cur.key] ? "read" : "play"); setPly(0); setErrors(0); setWrong(null); }, [idx]); // eslint-disable-line react-hooks/exhaustive-deps
+  // les coups de l'adversaire se jouent tout seuls
+  useEffect(() => {
+    if (phase !== "play" || wrong) return;
+    if (ply >= sans.length) {
+      setPhase("end");
+      update((d) => reviewLine(d, cur!.key, errors === 0));
+      return;
+    }
+    if (ply >= steps.length) return;
+    if (turnOf(steps[ply]!.fen) !== color) { const t = setTimeout(() => setPly((p) => p + 1), 450); return () => clearTimeout(t); }
+  }, [phase, ply, sans.length, steps, color, wrong, errors, update, cur]);
+
+  if (!cur) return <div className="panel p-5 text-center text-sm text-muted">Pas de ligne à réviser. <button type="button" onClick={onDone} className="text-neon underline">Retour</button></div>;
+  // (au changement de ligne, l'ancien numéro de coup peut dépasser la nouvelle ligne pendant un rendu)
+  const at = Math.min(ply, steps.length - 1);
+  const fen = steps[at]!.fen;
+  const expected = at === ply ? steps[ply + 1] : undefined;
+  const onMove = (from: string, to: string) => {
+    if (phase !== "play" || wrong || !expected) return false;
+    if (expected.uci!.slice(0, 4) === from + to) { setPly((p) => p + 1); return false; }
+    setErrors((e) => e + 1);
+    setWrong(expected.san);
+    return false;
+  };
+  const numbered = sans.map((s, i) => (i % 2 === 0 ? `${i / 2 + 1}.${s}` : s));
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start">
+      <div className="min-w-0 max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:-mx-2 max-lg:border-b max-lg:border-line max-lg:bg-ink max-lg:px-2 max-lg:pb-1.5 max-lg:pt-1">
+        <section data-board className="mx-auto flex w-full flex-col gap-1.5 max-w-[min(100%,42dvh)] sm:max-w-[min(100%,50dvh)] lg:max-w-[min(100%,max(320px,calc(100dvh_-_230px)))]">
+          <GameBoard fen={fen} serverFen={fen} orientation={color} myColor={color} interactive={phase === "play" && !wrong && !!expected && turnOf(fen) === color} myTurn
+            lastMove={steps[at]!.uci} premoves={[]} theme={settings.boardTheme} pieceSet={settings.pieceSet} palette={settings.palette} coordinates={settings.coordinates}
+            autoQueen onMove={onMove} onCancelPremoves={() => {}}
+            arrows={wrong && expected ? [{ from: expected.uci!.slice(0, 2), to: expected.uci!.slice(2, 4), color: "#22c55e" }] : []} />
+          {phase === "read" && (
+            <div className="flex gap-1.5">
+              <button type="button" className="flex-1 rounded-lg bg-surface-2 py-1.5 text-muted disabled:opacity-30" disabled={ply === 0} onClick={() => setPly((p) => p - 1)} aria-label="Coup précédent">◀</button>
+              <button type="button" className="flex-1 rounded-lg bg-surface-2 py-1.5 text-muted disabled:opacity-30" disabled={ply >= sans.length} onClick={() => setPly((p) => p + 1)} aria-label="Coup suivant">▶</button>
+            </div>
+          )}
+        </section>
+      </div>
+      <aside className="flex min-w-0 flex-col gap-3" aria-label="Révision de la théorie">
+        <div className="panel p-3">
+          <p className="text-xs text-muted">Ligne {idx + 1} / {order.length} · {status}{cur.status === "due" ? " · à revoir aujourd'hui" : ""}</p>
+          <h2 className="font-display text-base font-bold">{cur.name}</h2>
+          {phase === "read" && (
+            <>
+              <p className="mt-1 text-sm">Lis la ligne et rejoue-la sur l'échiquier (◀ ▶) ; ensuite, tu la joueras de mémoire.</p>
+              <p className="mt-2 flex flex-wrap gap-x-1 text-[13px]">{numbered.map((m, i) => (
+                <button key={i} type="button" onClick={() => setPly(i + 1)} className={`rounded px-0.5 ${ply === i + 1 ? "bg-neon/20 text-neon" : "hover:bg-surface-2"}`}>{m}</button>
+              ))}</p>
+              <p className="mt-2 border-l-2 border-gold/50 pl-2 font-serif text-[14px] leading-relaxed">{cur.note}</p>
+              <button type="button" onClick={() => { setPly(0); setPhase("play"); }} className="neon-btn mt-3 w-full rounded-lg px-3 py-2 text-sm font-semibold">Je l'ai lue : à moi de la jouer</button>
+            </>
+          )}
+          {phase === "play" && (
+            <>
+              <p className="mt-1 text-sm">Joue les coups {color === "w" ? "blancs" : "noirs"} de la ligne ; l'adversaire répond tout seul.</p>
+              <p className="mt-1 text-xs text-muted">Coup {Math.ceil((ply + 1) / 2)} · {errors} erreur{errors > 1 ? "s" : ""}</p>
+              <p className="mt-1 flex flex-wrap gap-x-1 text-[13px]">{numbered.slice(0, ply).map((m, i) => <span key={i}>{m}</span>)}<span className="text-neon">…</span></p>
+              {!wrong && expected && turnOf(fen) === color && (
+                <button type="button" onClick={() => { setErrors((e) => e + 1); setWrong(expected.san); }} className="mt-2 rounded-lg bg-surface-2 px-3 py-1 text-xs">Je ne sais plus</button>
+              )}
+              {wrong && (
+                <div role="status" className="mt-2 rounded-lg border border-danger/40 bg-danger/10 p-2 text-sm">
+                  Le répertoire joue <b className="text-win">{wrong}</b> ici (flèche verte).
+                  <button type="button" onClick={() => { setWrong(null); setPly((p) => p + 1); }} className="mt-1.5 block rounded-lg bg-surface-2 px-3 py-1 text-xs font-semibold">Continuer la ligne</button>
+                </div>
+              )}
+            </>
+          )}
+          {phase === "end" && (
+            <>
+              <p className={`mt-2 text-sm font-semibold ${errors === 0 ? "text-win" : "text-gold"}`}>{errors === 0 ? "Ligne jouée sans faute ✓ : prochaine révision plus tard." : `${errors} erreur${errors > 1 ? "s" : ""} : la ligne reviendra demain.`}</p>
+              <p className="mt-2 border-l-2 border-gold/50 pl-2 font-serif text-[14px] leading-relaxed">{cur.note}</p>
+              <div className="mt-3 flex gap-2">
+                {idx + 1 < order.length && <button type="button" onClick={() => setIdx(idx + 1)} className="neon-btn flex-1 rounded-lg px-3 py-2 text-sm font-semibold">Ligne suivante</button>}
+                <button type="button" onClick={onDone} className="rounded-lg border border-line px-3 py-2 text-sm text-muted">Terminer</button>
+              </div>
+            </>
+          )}
+        </div>
+        <div className="panel p-3">
+          <p className="mb-1.5 text-[11px] uppercase tracking-wider text-muted">Les lignes de la séance</p>
+          <ul className="flex flex-col gap-0.5 text-[13px]">
+            {order.map((l, i) => (
+              <li key={l.key}>
+                <button type="button" onClick={() => setIdx(i)} className={`flex w-full justify-between gap-2 rounded px-1.5 py-1 text-left ${i === idx ? "bg-neon/10 text-neon" : "hover:bg-surface-2"}`}>
+                  <span className="truncate">{l.name}</span>
+                  <span className="shrink-0 text-xs text-muted">{l.status === "new" ? "nouvelle" : l.status === "due" ? "à revoir" : `dans ${l.dueIn} j`}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
