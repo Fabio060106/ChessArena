@@ -12,7 +12,8 @@ interface Master { san: string; games: number; share: number; white: number; dra
 interface PrepError { side: Color; line: string; fen: string; move: string; best: string; moveLabel: string; bestLabel: string; uci: string | null; bestUci: string | null; times: number; score: number; sfBest: number; sfMine: number; lzLoss: number | null; why: string; bestPv: string; masters: Master[] }
 interface PrepReply { san: string; p: number; cp: number; gain: number; verdict: string }
 interface PrepWeapon { side: Color; line: string; fen: string; move: string; mainMove: string; moveLabel: string; uci: string | null; games: number; total: number; sf: number; sfBest: number; lzGap: number | null; why: string; pvTxt: string; replies: PrepReply[]; masters: Master[]; plays: string[] }
-interface PrepFile { lede: string; figs: Array<{ v: string; l: string }>; errors: PrepError[]; weapons: PrepWeapon[]; foot: string }
+interface PrepConcept { id: string; side: Color; title: string; line: string; fen: string; move: string; moveLabel: string; idea: string; stat: string; traps: Array<{ move: string; line: string; eval: string }>; defences: Array<{ move: string; eval: string; text: string }>; order: string; plan: string; source: string }
+interface PrepFile { concepts?: PrepConcept[]; lede: string; figs: Array<{ v: string; l: string }>; errors: PrepError[]; weapons: PrepWeapon[]; foot: string }
 
 const P = (cp: number) => (cp >= 0 ? "+" : "−") + (Math.abs(cp) / 100).toFixed(2);
 const sideTxt = (c: Color) => (c === "w" ? "Blancs" : "Noirs");
@@ -21,7 +22,7 @@ const RED = "#e0442b", GREEN = "#2fae4a";
 
 export function PrepPanel({ onShow, account }: { onShow: (sans: string[], side: Color) => void; account?: string }) {
   const [state, setState] = useState<{ account: string | null; prep: PrepFile | null; accounts: string[] } | null>(null);
-  const [kind, setKind] = useState<"err" | "wep">("err");
+  const [kind, setKind] = useState<"concept" | "err" | "wep">("concept");
   const [side, setSide] = useState<Color | "all">("all");
   const [limit, setLimit] = useState(12);
 
@@ -40,6 +41,7 @@ export function PrepPanel({ onShow, account }: { onShow: (sans: string[], side: 
 
   const list = useMemo(() => {
     if (!state?.prep) return [];
+    if (kind === "concept") return [];
     const src = kind === "err" ? state.prep.errors : state.prep.weapons;
     return (src as Array<PrepError | PrepWeapon>).filter((x) => side === "all" || x.side === side);
   }, [state, kind, side]);
@@ -67,7 +69,7 @@ export function PrepPanel({ onShow, account }: { onShow: (sans: string[], side: 
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex gap-1 rounded-lg bg-surface-2 p-1" role="group" aria-label="Rubrique">
-            {([["err", `À corriger (${p.errors.length})`], ["wep", `Armes (${p.weapons.length})`]] as const).map(([k, l]) => (
+            {([["concept", `Concepts (${p.concepts?.length ?? 0})`], ["err", `À corriger (${p.errors.length})`], ["wep", `Armes (${p.weapons.length})`]] as const).map(([k, l]) => (
               <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setLimit(12); }} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${kind === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"}`}>{l}</button>
             ))}
           </div>
@@ -77,10 +79,11 @@ export function PrepPanel({ onShow, account }: { onShow: (sans: string[], side: 
             ))}
           </div>
         </div>
-        <p className="text-xs text-muted">{kind === "err" ? "Classés par fréquence × gravité. Flèche rouge : ton coup ; flèche verte : le coup à jouer." : "Coups rares chez les maîtres, aussi bons que le principal pour Stockfish et Leela, après lesquels les réponses naturelles d'un joueur 2000-2400 (Maia) sont souvent fautives."}</p>
+        <p className="text-xs text-muted">{kind === "concept" ? "Les idées de jeu qui valent une vraie étude : analysées en profondeur (arbre complet, Stockfish et Leela), avec les pièges, les défenses correctes et le plan." : kind === "err" ? "Classés par fréquence × gravité. Flèche rouge : ton coup ; flèche verte : le coup à jouer." : "Coups rares chez les maîtres, aussi bons que le principal pour Stockfish et Leela, après lesquels les réponses naturelles d'un joueur 2000-2400 (Maia) sont souvent fautives."}</p>
       </section>
 
-      {list.length === 0 && <div className="panel p-4 text-sm text-muted">Rien de ce côté.</div>}
+      {kind === "concept" && (p.concepts ?? []).filter((c) => side === "all" || c.side === side).map((c) => <ConceptCard key={c.id} c={c} onShow={onShow} />)}
+      {kind !== "concept" && list.length === 0 && <div className="panel p-4 text-sm text-muted">Rien de ce côté.</div>}
       {list.slice(0, limit).map((x, i) => (kind === "err" ? <ErrCard key={i} e={x as PrepError} onShow={onShow} /> : <WepCard key={i} w={x as PrepWeapon} onShow={onShow} />))}
       {list.length > limit && <button type="button" onClick={() => setLimit((l) => l + 12)} className="panel p-3 text-sm font-semibold text-neon hover:underline">Voir les suivants ({list.length - limit})</button>}
       <p className="px-1 text-xs text-muted">{p.foot}</p>
@@ -158,5 +161,41 @@ function WepCard({ w, onShow }: { w: PrepWeapon; onShow: (s: string[], side: Col
       <p className="mt-2 rounded-r border-l-2 border-win bg-win/10 px-2 py-1 text-xs [overflow-wrap:anywhere]">{w.pvTxt}</p>
       <Masters ms={w.masters} mark={w.move} />
     </Shell>
+  );
+}
+
+function ConceptCard({ c, onShow }: { c: PrepConcept; onShow: (s: string[], side: Color) => void }) {
+  return (
+    <article className="panel flex flex-col gap-3 p-4">
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
+        <div className="w-full max-w-[300px]"><StaticBoard fen={c.fen} orientation={c.side} arrows={[{ uci: c.move, color: GREEN }]} /></div>
+        <div className="min-w-0">
+          <p className="text-xs text-muted [overflow-wrap:anywhere]">{sideTxt(c.side)} · {c.line}</p>
+          <h3 className="mt-1 font-display text-xl font-semibold">{c.title} <span style={{ color: GREEN }}>{c.moveLabel}</span></h3>
+          <p className="mt-2 text-sm">{c.idea}</p>
+          <p className="mt-2 rounded-lg bg-gold/10 px-3 py-2 text-sm">{c.stat}</p>
+        </div>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <section>
+          <h4 className="text-sm font-semibold">Les réponses naturelles qui perdent</h4>
+          <ul className="mt-1 text-sm">
+            {c.traps.map((t) => <li key={t.move} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-line/50 py-1.5"><span><b>{t.move}</b> {t.line}</span><span className="whitespace-nowrap font-semibold tabular text-danger">{t.eval}</span></li>)}
+          </ul>
+        </section>
+        <section>
+          <h4 className="text-sm font-semibold">Les défenses correctes, et quoi jouer</h4>
+          <ul className="mt-1 text-sm">
+            {c.defences.map((d) => <li key={d.move} className="border-b border-line/50 py-1.5"><b>{d.move}</b> <span className="tabular text-muted">({d.eval})</span> {d.text}</li>)}
+          </ul>
+        </section>
+      </div>
+      <p className="text-sm"><b>Avec ton ordre de coups : </b>{c.order}</p>
+      <p className="rounded-r border-l-2 border-win bg-win/10 px-3 py-2 text-sm"><b>Le plan à retenir : </b>{c.plan}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onClick={() => onShow(sansOf(c.line), c.side)} className="text-xs font-semibold text-neon hover:underline">Voir la position dans l&apos;explorer →</button>
+        <span className="text-xs text-muted">{c.source}</span>
+      </div>
+    </article>
   );
 }

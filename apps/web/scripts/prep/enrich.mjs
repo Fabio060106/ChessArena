@@ -1,10 +1,11 @@
 // Met le rapport brut (analyze.mjs) en forme pour la page de prépa : libellés, flèches, explications, classement.
-// Usage : npx tsx scripts/prep/enrich.mjs <report.json> <prep.json>
+// Usage : npx tsx scripts/prep/enrich.mjs <report.json> <prep.json> [concepts.json]
+// concepts.json : fiches concept rédigées à partir des arbres de scripts/prep/concept.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import { Chess } from "chess.js";
 import { positionalGains } from "../../lib/positional.ts";
 
-const [IN, OUT] = process.argv.slice(2);
+const [IN, OUT, CONCEPTS] = process.argv.slice(2);
 const R = JSON.parse(readFileSync(IN, "utf8"));
 const P = (cp) => (cp >= 0 ? "+" : "−") + (Math.abs(cp) / 100).toFixed(2);
 const winPct = (cp) => 100 / (1 + Math.exp(-0.00368208 * cp));
@@ -81,6 +82,7 @@ const out = {
     ...errors.slice(0, 3).map((e) => ({ kind: "err", id: `e${errors.indexOf(e)}`, text: `${side(e.side)} : ${e.moveLabel} → ${e.best} (${e.times}× en partie)` })),
     ...W.slice(0, 3).map((w) => ({ kind: "wep", id: `w${W.indexOf(w)}`, text: `${side(w.side)} : ${w.moveLabel}!? au lieu de ${w.mainMove}` })),
   ],
+  concepts: CONCEPTS ? JSON.parse(readFileSync(CONCEPTS, "utf8")) : [],
   errors, weapons: W,
   foot: `Analyse du ${new Date(R.builtAt).toLocaleDateString("fr-FR")}. Positions retenues : au moins ${R.minGames} parties dans la base de maîtres (228 015 parties classiques, 2022-2026), jusqu'au 12e coup. Stockfish 19 à profondeur 18 (5 meilleurs coups) ; Leela Chess Zero (réseau léger, 400 nœuds) en second avis ; Maia 1900 pour prédire les réponses de joueurs 2000-2400. Les pourcentages de score sont du point de vue du camp qui joue.`,
 };
