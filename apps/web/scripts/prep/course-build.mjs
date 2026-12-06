@@ -94,7 +94,7 @@ async function work(e) {
       if (q.path.length < MAX_PLY) { node.kids.push(mine); queue.push({ path: [...q.path, mine] }); }
     } else {
       // réponses adverses : les coups importants chez les maîtres, + le meilleur coup du moteur
-      const min = q.path.length <= 2 ? Math.max(300, total * 0.015) : Math.max(10, total * 0.05);
+      const min = q.path.length === 1 ? Math.max(250, total * 0.004) : q.path.length === 2 ? Math.max(300, total * 0.015) : Math.max(10, total * 0.05);
       const reps = rows.filter((r) => r[1] >= min).slice(0, q.path.length <= 2 ? 7 : 5).map((r) => sanOf(fen, r[0]));
       const sfBest = node.sf[0]?.san;
       if (sfBest && !reps.includes(sfBest) && (total >= 10 || q.path.length < 4)) reps.push(sfBest);
