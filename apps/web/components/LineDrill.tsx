@@ -16,8 +16,10 @@ function playSan(fen: string, san: string): { fen: string; uci: string } | null 
 
 /** Révision d'une liste de lignes : lecture la première fois, puis on rejoue nos coups de mémoire (répétition espacée). */
 export type DrillLine = { key: string; rep: string; name: string; moves: string; note: string };
-export function LineDrill({ lines, color, doc, update, onDone }: {
+export function LineDrill({ lines, color, doc, update, onDone, fmt = (s: string) => s }: {
   lines: DrillLine[]; color: Color; doc: RepertoireDoc; update: (f: (d: RepertoireDoc) => RepertoireDoc) => void; onDone: () => void;
+  /** affichage des coups (ex. notation française) */
+  fmt?: (san: string) => string;
 }) {
   const [settings] = useSettings();
   const order = useMemo(() => drillOrder(lines, doc), [lines]); // l'ordre est figé pour la séance
@@ -61,7 +63,7 @@ export function LineDrill({ lines, color, doc, update, onDone }: {
     setWrong(expected.san);
     return false;
   };
-  const numbered = sans.map((s, i) => (i % 2 === 0 ? `${i / 2 + 1}.${s}` : s));
+  const numbered = sans.map((s, i) => (i % 2 === 0 ? `${i / 2 + 1}.${fmt(s)}` : fmt(s)));
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start">
       <div className="min-w-0 max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:-mx-2 max-lg:border-b max-lg:border-line max-lg:bg-ink max-lg:px-2 max-lg:pb-1.5 max-lg:pt-1">
@@ -102,7 +104,7 @@ export function LineDrill({ lines, color, doc, update, onDone }: {
               )}
               {wrong && (
                 <div role="status" className="mt-2 rounded-lg border border-danger/40 bg-danger/10 p-2 text-sm">
-                  Le répertoire joue <b className="text-win">{wrong}</b> ici (flèche verte).
+                  Le répertoire joue <b className="text-win">{fmt(wrong)}</b> ici (flèche verte).
                   <button type="button" onClick={() => { setWrong(null); setPly((p) => p + 1); }} className="mt-1.5 block rounded-lg bg-surface-2 px-3 py-1 text-xs font-semibold">Continuer la ligne</button>
                 </div>
               )}

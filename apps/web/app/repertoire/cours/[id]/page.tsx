@@ -177,7 +177,7 @@ function CourseView() {
             <button type="button" onClick={() => setDrillOn(true)} className="neon-btn self-start rounded-lg px-4 py-2 text-sm font-semibold">Commencer ({drillLines.length} variantes)</button>
           </section>
         )}
-        {tab === "rejouer" && drillOn && <LineDrill key={drillChapter} lines={drillLines} color={side} doc={doc} update={update} onDone={() => setDrillOn(false)} />}
+        {tab === "rejouer" && drillOn && <LineDrill key={drillChapter} lines={drillLines} color={side} doc={doc} update={update} onDone={() => setDrillOn(false)} fmt={frSan} />}
 
         <p className="mt-6 text-xs text-muted">{course.source}</p>
       </div>

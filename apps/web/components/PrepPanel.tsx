@@ -64,6 +64,10 @@ export function PrepPanel({ onShow, account }: { onShow: (sans: string[], side: 
           <h2 className="font-display text-lg font-semibold">Ta prépa · {state.account}</h2>
           <p className="mt-1 text-sm text-muted">{p.lede}</p>
         </div>
+        <a href="/repertoire/cours/london" className="flex items-center justify-between gap-3 rounded-lg border border-gold/50 bg-gold/10 px-3 py-2.5 hover:bg-gold/15">
+          <span><b className="font-display">Ton arme : le système de Londres</b><span className="block text-xs text-muted">Le cours complet avec les Blancs : toutes les défenses, plans, et toutes les variantes à rejouer.</span></span>
+          <span className="shrink-0 text-sm font-semibold text-gold">Ouvrir le cours →</span>
+        </a>
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-line/60 sm:grid-cols-4">
           {p.figs.map((f) => <div key={f.l} className="bg-surface p-3"><div className="font-display text-2xl font-bold tabular">{f.v}</div><div className="text-xs text-muted">{f.l}</div></div>)}
         </div>

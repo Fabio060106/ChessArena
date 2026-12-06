@@ -1,0 +1,225 @@
+{
+ "d4": {
+  "c": "Toutes les lignes du cours commencent ici. Le fou c1 sortira en f4 au coup suivant, avant e3."
+ },
+ "d4 Nf6": {
+  "t": "1…Cf6 2.Ff4"
+ },
+ "d4 Nf6 Bf4": {
+  "c": "Le Londres « accéléré » : le fou sort tout de suite, avant que …e6 ou …Fd6 ne rende la sortie plus difficile."
+ },
+ "d4 Nf6 Bf4 d5": {
+  "t": "2…d5"
+ },
+ "d4 Nf6 Bf4 d5 e3": {
+  "c": "La pyramide commence. Les Noirs choisissent maintenant entre …c5 (le plus actif), …e6 avec …Fd6, et …Ff5 en miroir."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5": {
+  "t": "3…c5 : le système principal",
+  "c": "Les Noirs attaquent d4 et préparent …Cc6 et …Db6 contre b2."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6": {
+  "c": "La position la plus jouée du Londres. Cbd2 avant c3 : le cavalier défend b3 et soutient e4 ou Ce5, et c3 viendra au bon moment."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 cxd4": {
+  "t": "5…cxd4"
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 cxd4 exd4": {
+  "c": "Toujours reprendre avec le pion e : la colonne e s'ouvre et la case e5 devient un avant-poste pour le cavalier. C'est la structure Caro-Kann échange inversée (voir les plans)."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 cxd4 exd4 Bf5 c3 e6 Qb3": {
+  "c": "Le fou noir a quitté c8 : b7 n'est plus défendu. Db3 l'attaque tout de suite et oblige les Noirs à une concession (…Dc8 passive ou …Fd6 avec le sacrifice de b7)."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 cxd4 exd4 Bf5 c3 e6 Qb3 Bd6 Qxb7": {
+  "c": "On prend le pion. Après …Fxf4 Dxc6+ Rf8, le roi noir ne peut plus roquer ; Stockfish juge la position équilibrée, mais c'est aux Noirs de prouver leur compensation pour le pion, ce qui est difficile en partie."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 cxd4 exd4 Bg4 c3 e6 Qb3": {
+  "c": "Même idée contre …Fg4 : la pression sur b7 force …Dc8 ou …Fd6."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 cxd4 exd4 Bg4 c3 e6 Qb3 Qc8 Bd3": {
+  "c": "Développement et roque ; le plan est Tfe1, Ce5 et, si le fou g4 recule, h3 et le gain de la paire de fous."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 cxd4 exd4 Qb6 Nb3": {
+  "c": "Le cavalier défend b2… en couvrant la colonne b. Il ira ensuite en c5 ou e5 selon le placement des Noirs."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 Bg4": {
+  "t": "5…Fg4"
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 Bg4 c3 e6 Qb3": {
+  "c": "Toujours la même cible : b7, et le fou g4 a quitté la défense de l'aile dame."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 Bg4 c3 e6 Qb3 Qc8 h3": {
+  "c": "On pose la question au fou : …Fxf3 donne la paire de fous aux Blancs, …Fh5 l'éloigne de la défense."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 Nh5": {
+  "t": "5…Ch5",
+  "c": "Les Noirs viennent prendre le fou. On ne le sauve pas : on gagne un temps ailleurs."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 Nh5 dxc5": {
+  "c": "Le coup clé : on prend en c5 pendant que le cavalier noir est décentré. Après …Cxf4 exf4, le pion f4 contrôle e5 et les Noirs doivent encore récupérer c5."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 Nh5 dxc5 Nxf4 exf4": {
+  "c": "Structure à retenir : pion doublé en f mais case e5 imprenable, colonne e semi-ouverte, pion c5 en plus pour le moment. Plan : c3, g3, Fg2 (ou Fb5), O-O et Cb3 pour garder c5."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 Nh5 dxc5 Nxf4 exf4 g6 c3 Bh6 g3": {
+  "c": "g3 protège f4 contre …Fh6 et permet Fg2 ; le pion c5 tombera peut-être, mais les Blancs gardent une structure plus saine et l'avance de développement."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 e6": {
+  "t": "5…e6 (le schéma classique)"
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 e6 c3": {
+  "c": "La pyramide est complète. Les Noirs ont quatre plans : …cxd4, …Ch5, …Fd6 ou …Fe7."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 e6 c3 Nh5 Bg5": {
+  "c": "Contre …Ch5 dans cette position, Fg5 ! est plus fort que fuir en g3 : le fou attaque la dame d8. …f6 affaiblit e6 et la diagonale du roi noir ; …Db6 laisse le cavalier h5 décentré."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 e6 c3 Nh5 Bg5 f6 Bh4": {
+  "c": "Le fou reste sur la diagonale h4-e7 ; le cavalier h5 est mal placé et devra souvent passer par g7. Plan : Fe2 ou Fd3, Tc1, puis e4 au bon moment pour ouvrir le centre contre le pion e6 affaibli."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 e6 c3 Bd6 Bg3": {
+  "c": "Le fou se retire en g3 plutôt que d'échanger : si …Fxg3 hxg3, la colonne h est ouverte pour la tour, avec Fd3, De2 puis Ce5 contre le roque."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 e6 c3 Bd6 Bg3 O-O Bd3": {
+  "c": "Le fou vise h7. Le plan type : Ce5, f4, Df3 et Tf3-h3 si les Noirs ne réagissent pas au centre ; ou e4 si les Noirs jouent …b6."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 e6 c3 Bd6 Bg3 Bxg3 hxg3": {
+  "c": "La colonne h est ouverte : la tour h1 est déjà en jeu. Ne pas roquer à l'aile roi trop vite ; O-O-O est parfois possible."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 Qb6": {
+  "t": "5…Db6 : le gambit b2"
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 Qb6 dxc5": {
+  "c": "On donne b2 ! Après …Dxb2 Tb1, la dame noire est en danger et les Blancs gagnent beaucoup de temps (Fb5, O-O, e4). C'est la ligne la plus ambitieuse contre …Db6."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 Qb6 dxc5 Qxb2 Rb1 Qc3 Bb5": {
+  "c": "Le clouage sur c6 et la menace Tb3 (qui chasse la dame) donnent aux Blancs une initiative très forte : la dame noire n'a presque pas de cases."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 e6": {
+  "c": "Ordre de coups sans …Cc6 : les Noirs gardent l'option …Db6 et …Fd6."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 e6 Nbd2 Qb6 Rb1": {
+  "c": "Ici b2 se défend tranquillement : sans cavalier en c6, le gambit est moins fort et Tb1 garde tout sous contrôle."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 e6 Nbd2 Bd6 dxc5": {
+  "c": "Contre …Fd6 sans …Cc6, dxc5 force les Noirs à reprendre avec le fou (perte de temps) ou à échanger en f4 en laissant c5 aux Blancs pour un moment."
+ },
+ "d4 Nf6 Bf4 d5 e3 e6": {
+  "t": "3…e6 et …Fd6"
+ },
+ "d4 Nf6 Bf4 d5 e3 e6 Nf3 Bd6 Nbd2": {
+  "c": "On laisse les Noirs échanger en f4 si ils le veulent : exf4 renforce e5 pour le cavalier."
+ },
+ "d4 Nf6 Bf4 d5 e3 e6 Nf3 Bd6 Nbd2 Bxf4 exf4": {
+  "c": "Structure à connaître : le pion f4 tient e5, le cavalier s'y installe (Ce5), Fd3 vise h7 et h4!? lance le pion h contre le roque noir."
+ },
+ "d4 Nf6 Bf4 d5 e3 e6 Nf3 Bd6 Nbd2 Bxf4 exf4 b6 c3 O-O h4": {
+  "c": "h4 ! : le roque noir n'a plus de fou de cases noires pour le défendre ; h5 et Ce5 suivent, avec Th3 dans certaines lignes."
+ },
+ "d4 Nf6 Bf4 d5 e3 e6 Nf3 Bd6 Nbd2 b6 c3 O-O Ne5": {
+  "c": "Le cavalier en e5 avant que …Fb7 et …c5 ne mettent le centre sous pression ; h4-h5 est à nouveau le plan contre le roque."
+ },
+ "d4 Nf6 Bf4 d5 e3 Bf5": {
+  "t": "3…Ff5 (le miroir)",
+  "c": "Le fou noir quitte c8 : la diagonale b3-b7 s'affaiblit. c4 puis Cc3 et Db3 exploitent ce point."
+ },
+ "d4 Nf6 Bf4 d5 e3 Bf5 c4 e6 Nc3 Bb4 Nf3 Nbd7 Qb3": {
+  "c": "La dame attaque le fou b4 ; quand il recule ou s'échange en c3, b7 redevient la cible. Les Noirs doivent céder la paire de fous ou se défendre passivement."
+ },
+ "d4 Nf6 Bf4 g6": {
+  "t": "2…g6 (structure Est-indienne)"
+ },
+ "d4 Nf6 Bf4 g6 e3 Bg7 Nf3 O-O Be2 d6 h3": {
+  "c": "h3 garde la case h2 pour le fou contre …Ch5 ; ensuite O-O, c3 et a4 pour l'espace à l'aile dame."
+ },
+ "d4 Nf6 Bf4 g6 e3 Bg7 Nf3 O-O Be2 d6 h3 Nc6 O-O e5 Bh2": {
+  "c": "Le fou recule en h2 et garde la pression sur e5 : si …e4, Cfd2 puis c4 ; si …exd4, exd4 avec la colonne e."
+ },
+ "d4 Nf6 Bf4 g6 e3 Bg7 Nf3 c5 c3 Qb6": {
+  "c": "Toujours la pression sur b2 ; ici Cbd2 suffit, et Cc4 chassera la dame avec gain de temps."
+ },
+ "d4 Nf6 Bf4 e6": {
+  "t": "2…e6"
+ },
+ "d4 Nf6 Bf4 e6 e3 Be7 c4": {
+  "c": "Contre un schéma Gambit dame refusé, c4 donne une version où le fou est déjà sorti en f4 (Gambit dame avec Ff4 : très bon pour les Blancs)."
+ },
+ "d4 Nf6 Bf4 e6 e3 Be7 c4 d5 Nc3 O-O Nf3 Nbd7 c5": {
+  "c": "c5 ! gagne de l'espace et fixe la structure : les Noirs n'ont plus …c5 ni …dxc4. Plan : Fd3, O-O, b4-b5 à l'aile dame."
+ },
+ "d4 Nf6 Bf4 c5": {
+  "t": "2…c5"
+ },
+ "d4 Nf6 Bf4 c5 e3 Qb6 Nc3": {
+  "c": "Le seul coup sérieux : b2 est défendu indirectement, car …Dxb2 Cb5 menace Cc7+. Les Noirs peuvent forcer la répétition par …Cd5 et …Dxa2, …Db2 : nulle de théorie."
+ },
+ "d4 Nf6 Bf4 b6": {
+  "t": "2…b6"
+ },
+ "d4 Nf6 Bf4 b6 e3 g6 h4": {
+  "c": "Contre le double fianchetto, h4 ! attaque la structure g6 avant que le roi noir ne roque."
+ },
+ "d4 d5": {
+  "t": "1…d5 2.Ff4"
+ },
+ "d4 d5 Bf4": {
+  "c": "Contre 1…d5, le fou sort aussi tout de suite."
+ },
+ "d4 d5 Bf4 c5": {
+  "t": "2…c5",
+  "c": "La réaction la plus agressive : les Noirs frappent d4 avant que le cavalier ne soit en f6."
+ },
+ "d4 d5 Bf4 c5 e3 cxd4 exd4": {
+  "c": "Même structure que la Caro-Kann échange avec les couleurs inversées et un temps de plus : colonne e, case e5, Fd3 et Db3 contre b7."
+ },
+ "d4 d5 Bf4 c5 e3 cxd4 exd4 Nc6 c3 Bf5 Nd2": {
+  "c": "Le cavalier passe par d2 pour laisser la diagonale de la dame libre (Db3) et aller en f3 ensuite."
+ },
+ "d4 d5 Bf4 c5 e3 Nc6 Nf3 Bg4 Nbd2": {
+  "c": "Contre …Fg4, Cbd2 puis Fe2 : on ne se laisse pas clouer, et h3 posera la question au fou au bon moment."
+ },
+ "d4 d5 Bf4 e6": {
+  "t": "2…e6"
+ },
+ "d4 d5 Bf4 e6 e3 Bd6 Nf3 Bxf4 exf4": {
+  "c": "Comme dans la ligne 1…Cf6 : le pion f4 tient e5. Ici le cavalier noir n'est pas encore en f6, ce qui permet h4 et Dd2 avec un plan d'attaque rapide."
+ },
+ "d4 e6": {
+  "t": "1…e6"
+ },
+ "d4 e6 Bf4 c5 e3 Qb6 Nc3": {
+  "c": "Comme contre 2…c5 : b2 est défendu par la menace Cb5."
+ },
+ "d4 e6 Bf4 c5 e3 Qb6 Nc3 cxd4 exd4 a6 Na4": {
+  "c": "Le cavalier chasse la dame et vise b6 et c5 ; c3 et Fd3 suivent."
+ },
+ "d4 d6": {
+  "t": "1…d6"
+ },
+ "d4 d6 Bf4 Nd7 Nf3 g6 e4": {
+  "c": "Ici, le Londres se transforme : e4 donne une Pirc où le fou f4 est très bien placé (attaque Dd2, Fh6)."
+ },
+ "d4 g6": {
+  "t": "1…g6"
+ },
+ "d4 g6 Bf4 Bg7 e3 d6 Nf3 Nd7 h3": {
+  "c": "h3 avant tout : le fou f4 doit pouvoir rester sur sa diagonale contre …e5 et …Ch5."
+ },
+ "d4 f5": {
+  "t": "1…f5 (Hollandaise)"
+ },
+ "d4 f5 Bf4 Nf6 e3 g6 h4": {
+  "c": "Contre la Leningrad, h4 ! : h5 menace d'ouvrir la colonne h, et la diagonale e8-h5 affaiblie par …f5 rend l'attaque dangereuse."
+ },
+ "d4 f5 Bf4 Nf6 e3 d6 Nf3 g6 Bb5+": {
+  "c": "L'échec intermédiaire gêne le développement noir : …c6 enferme le cavalier b8, …Fd7 échange le bon fou des Noirs."
+ },
+ "d4 c5": {
+  "t": "1…c5 2.d5"
+ },
+ "d4 c5 d5": {
+  "c": "On prend l'espace : contre 1…c5, le Londres n'a pas de sens, on joue une Benoni où les Blancs n'ont pas encore joué c4 (donc la case c4 reste libre pour les pièces)."
+ },
+ "d4 c5 d5 e5 e4 d6 a4": {
+  "c": "a4 bloque …b5 ; le plan blanc est Cc3, Cf3-d2-c4, Fe2, O-O et f4 au bon moment."
+ }
+}
