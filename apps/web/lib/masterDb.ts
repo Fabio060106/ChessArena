@@ -206,3 +206,19 @@ export async function masterModels(repId: string): Promise<MasterModels | null> 
 
 /** Score du point de vue d'une couleur : gains + la moitié des nulles. */
 export const scoreFor = (m: Pick<MasterMove, "white" | "draw" | "black">, c: "w" | "b") => Math.round((c === "w" ? m.white : m.black) + m.draw / 2);
+
+/** Une partie de maîtres de la base : joueurs, Elo, année, résultat, tournoi, coups (SAN). */
+export interface BaseGame { id: number; white: string; black: string; whiteElo: number | null; blackElo: number | null; year: number | null; result: string; event: string; moves: string[] }
+/** Les meilleures parties de maîtres passées par cette position (les plus fortes et les plus récentes d'abord). */
+export async function baseGames(fen: string): Promise<BaseGame[]> {
+  if (!(await loadMasterMeta())) return [];
+  const epd = epdOf(fen);
+  const ids = (await getJson<Record<string, number[]>>(`g/${shardOf(epd)}.json`))?.[epd] ?? [];
+  const out: BaseGame[] = [];
+  for (const id of ids) {
+    const chunk = await getJson<Record<string, [string, string, number | null, number | null, number | null, string, string, string]>>(`games/${Math.floor(id / 1000)}.json`);
+    const g = chunk?.[id];
+    if (g) out.push({ id, white: g[0], black: g[1], whiteElo: g[2], blackElo: g[3], year: g[4], result: g[5], event: g[6], moves: g[7].split(" ") });
+  }
+  return out;
+}

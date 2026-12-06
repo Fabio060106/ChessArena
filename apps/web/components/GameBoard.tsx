@@ -34,6 +34,8 @@ interface Props {
   onCancelPremoves: () => void;
   /** flèches d'analyse (relecture uniquement), ex. meilleur coup du moteur */
   arrows?: ReadonlyArray<{ from: string; to: string; color?: string }>;
+  /** cases mises en évidence (avant-poste, faiblesse, roi exposé) : un cadre coloré sous les pièces */
+  marks?: ReadonlyArray<{ square: string; color: string }>;
 }
 
 /** Une case = 12,5 % du plateau ; translate en % de l'élément lui-même → (x, y) cases. */
@@ -286,6 +288,7 @@ export const GameBoard = memo(function GameBoard(p: Props) {
         </div>
       ))}
 
+      {p.marks && p.marks.length > 0 && <Marks marks={p.marks} orientation={p.orientation} />}
       {p.arrows && p.arrows.length > 0 && <Arrows arrows={p.arrows} orientation={p.orientation} />}
 
       {promo && (
@@ -304,6 +307,16 @@ export const GameBoard = memo(function GameBoard(p: Props) {
     </div>
   );
 });
+
+/** Cases mises en évidence : un cadre arrondi et un voile léger, sous les flèches. */
+function Marks({ marks, orientation }: { marks: NonNullable<Props["marks"]>; orientation: Color }) {
+  const at = (sq: string) => { const f = FILES.indexOf(sq[0]!); const r = Number(sq[1]) - 1; return orientation === "w" ? [f, 7 - r] : [7 - f, r]; };
+  return (
+    <svg className="pointer-events-none absolute inset-0 z-30 size-full" viewBox="0 0 8 8" aria-hidden>
+      {marks.map(({ square, color }, i) => { const [x, y] = at(square); return <rect key={i} x={x! + 0.06} y={y! + 0.06} width={0.88} height={0.88} rx={0.12} fill={color} fillOpacity={0.22} stroke={color} strokeWidth={0.07} />; })}
+    </svg>
+  );
+}
 
 /** Flèches en SVG (unité = une case), au-dessus des pièces, ignorées par la souris. */
 function Arrows({ arrows, orientation }: { arrows: NonNullable<Props["arrows"]>; orientation: Color }) {

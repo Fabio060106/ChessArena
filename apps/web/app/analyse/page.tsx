@@ -3,6 +3,7 @@ import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "../../components/PageHeader";
 import { AnalysisBoard, type AnalysisCtx } from "../../components/AnalysisBoard";
+import { MasterExplorer } from "../../components/MasterExplorer";
 import { addUcis, newTree, parsePgn, PgnError, START_FEN, ucisTo, validFen, type Tree } from "../../lib/tree";
 
 export default function AnalysePage() {
@@ -77,7 +78,7 @@ function Analyse() {
           initialNode={state.node}
           resetKey={state.key}
           storageKey="arena.analysis.free"
-          footer={(x) => <ShareLink ctx={x} />}
+          footer={(x) => <><MasterExplorer fen={x.fen} side={x.flipped ? "b" : "w"} playLine={x.playLine} /><ShareLink ctx={x} /></>}
         />
         <p className="mt-3 text-center text-xs text-muted">
           Pour analyser une de tes parties : <a href="/history" className="text-neon underline">Mes parties</a> (même tableau, avec le bilan de précision).

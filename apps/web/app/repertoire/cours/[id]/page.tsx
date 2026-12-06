@@ -9,14 +9,14 @@ import { MasterTable } from "../../../../components/MasterTable";
 import { useSettings } from "../../../../lib/settings";
 import { asDoc, emptyDoc, type RepertoireDoc } from "../../../../lib/repertoire";
 import { loadMasterMeta, masterMoves, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
-import { arrowsAt, chapters, courseLines, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
+import { arrowsAt, chapters, courseLines, uncovered, type Uncovered, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
 
 /**
  * Cours de répertoire « comme un livre » : l'arbre complet des variantes avec les signes et les commentaires du coach,
  * l'échiquier qui suit (flèches ← → pour avancer et reculer, ↑ ↓ pour passer d'une variante à l'autre), les plans,
  * et toutes les variantes à rejouer de mémoire (répétition espacée).
  */
-type Tab = "cours" | "plans" | "rejouer";
+type Tab = "cours" | "plans" | "rejouer" | "manque";
 
 export default function CoursePage() {
   return <Suspense fallback={null}><CourseView /></Suspense>;
@@ -35,6 +35,7 @@ function CourseView() {
   const [drillOn, setDrillOn] = useState(false);
   const [drillChapter, setDrillChapter] = useState<string>("all");
   const dirty = useRef(false);
+  const wheelAt = useRef(0);
   // niveau du joueur : choisi une fois, gardé sur cet appareil ; tant qu'il n'est pas choisi, tout l'arbre est montré
   const [level, setLevelState] = useState<number | null>(null);
   useEffect(() => { try { const v = Number(localStorage.getItem("arena.courseLevel")); if (v >= 1 && v <= 4) setLevelState(v); } catch { /* rien */ } }, []);
@@ -43,7 +44,8 @@ function CourseView() {
 
   useEffect(() => { fetch(`/courses/${id}.json`).then((r) => (r.ok ? r.json() : null)).then(setCourse).catch(() => setCourse(null)); }, [id]);
   useEffect(() => { void loadMasterMeta().then(setMeta); }, []);
-  useEffect(() => { fetch("/api/repertoire", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) setDoc(asDoc(d.data)); }).catch(() => {}); }, []);
+  const [games, setGames] = useState<Array<{ color: "w" | "b"; pgn: string }>>([]);
+  useEffect(() => { fetch("/api/repertoire", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { setDoc(asDoc(d.data)); setGames(d.games ?? []); } }).catch(() => {}); }, []);
   const update = useCallback((f: (d: RepertoireDoc) => RepertoireDoc) => { dirty.current = true; setDoc(f); }, []);
   useEffect(() => {
     if (!dirty.current) return;
@@ -97,6 +99,7 @@ function CourseView() {
   const side: Color = course.side;
   const rootPath = chapter ?? [];
   const shown = nodeAt(course.tree, rootPath)!;
+  const gaps: Uncovered[] = course && games.length ? uncovered(course, games, lv) : [];
   const learned = lines.filter((l) => doc.drills?.[l.key]?.streak).length;
 
   return (
@@ -113,7 +116,7 @@ function CourseView() {
           <span className="text-xs text-muted">{level == null ? "Tout l'arbre est affiché tant que tu n'as pas choisi." : `${LEVELS[lv - 1]!.hint} · ${lines.length} variantes. Monte de niveau quand tu progresses.`}</span>
         </div>
         <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1" role="tablist" aria-label="Rubriques du cours">
-          {([["cours", "Le cours"], ["plans", "Plans et idées"], ["rejouer", `Rejouer les variantes (${lines.length})`]] as const).map(([k, l]) => (
+          {([["cours", "Le cours"], ["plans", "Plans et idées"], ["rejouer", `Rejouer les variantes (${lines.length})`], ...(gaps.length ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setDrillOn(false); }}
               className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"}`}>{l}</button>
           ))}
@@ -122,18 +125,23 @@ function CourseView() {
         {tab === "cours" && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)] lg:items-start">
             <div className="min-w-0 max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:-mx-3 max-lg:border-b max-lg:border-line max-lg:bg-ink max-lg:px-3 max-lg:pb-2 lg:sticky lg:top-3">
-              <section className="mx-auto flex w-full flex-col gap-2 max-w-[min(100%,40dvh)] sm:max-w-[min(100%,52dvh)] lg:max-w-[min(100%,calc(100dvh_-_150px))]">
+              <section onWheel={(e) => {
+                // molette sur l'échiquier : on fait défiler les coups (comme dans les logiciels d'échecs)
+                const now = Date.now(); if (now - wheelAt.current < 90) return; wheelAt.current = now;
+                if (e.deltaY > 0) setPath((p) => { const k = visibleKids(nodeAt(course.tree, p), lv)[0]; return k ? [...p, k.i] : p; });
+                else if (e.deltaY < 0) setPath((p) => p.slice(0, -1));
+              }} className="mx-auto flex w-full flex-col gap-2 max-w-[min(100%,40dvh)] sm:max-w-[min(100%,52dvh)] lg:max-w-[min(100%,calc(100dvh_-_150px))]">
                 <GameBoard fen={fen} serverFen={fen} orientation={side} myColor={side} interactive={false} myTurn={false}
                   lastMove={lastUci} premoves={[]} theme={settings.boardTheme} pieceSet={settings.pieceSet} palette={settings.palette} coordinates={settings.coordinates}
-                  autoQueen onMove={() => false} onCancelPremoves={() => {}} arrows={arrowsAt(sans, node, lv)} />
+                  autoQueen onMove={() => false} onCancelPremoves={() => {}} arrows={arrowsAt(sans, node, lv)} marks={node?.h ?? []} />
                 <div className="grid grid-cols-4 gap-1.5">
                   <NavBtn label="Début" onClick={() => setPath(rootPath)}>⏮</NavBtn>
                   <NavBtn label="Coup précédent" onClick={() => setPath((p) => p.slice(0, -1))}>◀</NavBtn>
                   <NavBtn label="Coup suivant" onClick={() => setPath((p) => { const k = visibleKids(nodeAt(course.tree, p), lv)[0]; return k ? [...p, k.i] : p; })}>▶</NavBtn>
                   <NavBtn label="Fin de la variante" onClick={() => setPath((p) => { let q = [...p]; for (let k = visibleKids(nodeAt(course.tree, q), lv)[0]; k; k = visibleKids(nodeAt(course.tree, q), lv)[0]) q = [...q, k.i]; return q; })}>⏭</NavBtn>
                 </div>
-                <p className="text-center text-xs text-muted"><span className="text-win">vert</span> : la suite du cours · <span className="text-muted">gris</span> : les autres variantes · <span style={{ color: "#3b82f6" }}>bleu</span> : le plan · <span className="text-gold">orange</span> : l'idée du coach</p>
-                <p className="hidden text-center text-xs text-muted lg:block">Clavier : ← → pour avancer ou reculer · ↑ ↓ pour changer de variante</p>
+                <p className="text-center text-xs text-muted"><span className="text-win">vert</span> : la suite du cours · <span className="text-muted">gris</span> : les autres variantes · <span style={{ color: "#3b82f6" }}>bleu</span> : le plan · <span className="text-gold">orange</span> : l'idée du coach · cases encadrées : avant-postes (vert), faiblesses (rouge), roi exposé (orange)</p>
+                <p className="hidden text-center text-xs text-muted lg:block">Clavier : ← → pour avancer ou reculer · ↑ ↓ pour changer de variante · molette sur l'échiquier pour faire défiler</p>
               </section>
             </div>
             <div className="flex min-w-0 flex-col gap-3">
@@ -178,6 +186,19 @@ function CourseView() {
               </section>
             ))}
           </div>
+        )}
+
+        {tab === "manque" && (
+          <section className="panel flex flex-col gap-2 p-4">
+            <h2 className="font-display text-lg font-semibold">Ce que tes parties rencontrent et que le cours ne couvre pas encore</h2>
+            <p className="text-sm text-muted">D'après tes parties importées avec les {side === "w" ? "Blancs" : "Noirs"}. Tout le reste de tes parties est dans le cours.</p>
+            {gaps.map((g) => (
+              <div key={g.path.join(".") + g.move} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line/60 py-2 text-sm">
+                <span>Après <b>{g.before.map((m, i) => `${moveNumber(i, i === 0)}${frSan(m)}`).join(" ") || "le début"}</b>, {g.mine ? <>tu as joué <b className="text-danger">{frSan(g.move)}</b> au lieu de <b className="text-win">{g.expected.map(frSan).join(" ou ")}</b></> : <>ton adversaire a joué <b>{frSan(g.move)}</b>, que le cours ne traite pas</>} ({g.count} fois)</span>
+                <button type="button" onClick={() => { setTab("cours"); setChapter(null); setPath(g.path); }} className="text-xs font-semibold text-neon hover:underline">Voir dans le cours →</button>
+              </div>
+            ))}
+          </section>
         )}
 
         {tab === "rejouer" && !drillOn && (
@@ -225,7 +246,7 @@ function Block({ n, path, current, onPick, depth, level, root }: { n: CourseNode
             <Fragment key={it.path.join(".")}>
               {it.node.t && <span className="mr-1 font-sans text-xs font-bold uppercase tracking-wide text-neon">{it.node.t}</span>}
               <button type="button" data-current={isCur(it.path)} onClick={() => onPick(it.path)}
-                className={`rounded px-0.5 font-sans text-[14px] font-semibold ${isCur(it.path) ? "bg-neon/20 text-neon" : "hover:bg-surface-2"}`}>
+                className={`rounded px-0.5 font-sans text-[14px] ${it.node.e ? "font-normal italic text-muted" : "font-semibold"} ${isCur(it.path) ? "bg-neon/20 text-neon" : "hover:bg-surface-2"}`}>
                 {moveNumber(it.path.length - 1, i === 0 || !!items[i - 1]?.node.c || !!it.node.t)}{frSan(it.node.m)}{it.node.n ?? ""}
               </button>
               {it.node.s && <span className="ml-0.5 font-sans text-[13px] text-gold" title={SYMBOL_TEXT[it.node.s]}>{it.node.s}</span>}

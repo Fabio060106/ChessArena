@@ -114,7 +114,12 @@ function RepertoireBook() {
   useEffect(() => {
     if (!rep) return;
     let off = false;
-    void fetch(`/courses/${rep.id}.json`).then((r) => (r.ok ? r.json() : null)).then((c) => { if (!off && c?.tree) setFullCourse(courseLines(c).length); }).catch(() => {});
+    void fetch(`/courses/${rep.id}.json`).then((r) => (r.ok ? r.json() : null)).then((c) => {
+      if (off || !c?.tree) return;
+      setFullCourse(courseLines(c).length);
+      // le cours complet remplace le livre : on y va directement (sauf ?ancien pour l'ancienne page)
+      if (!params.get("ancien") && !params.get("onglet")) window.location.replace(`/repertoire/cours/${rep.id}`);
+    }).catch(() => {});
     return () => { off = true; };
   }, [rep]);
   const steps = useMemo(() => (shown ? replayFromSans(shown.moves.split(" ")) : replayFromSans([])), [shown]);

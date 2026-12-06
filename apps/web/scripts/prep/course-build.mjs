@@ -17,7 +17,8 @@ const spec = JSON.parse(readFileSync(SPEC, "utf8"));
 const ROOT = new URL("../..", import.meta.url).pathname;
 const CACHE = `${OUT}.cache.json`;
 const cache = existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, "utf8")) : {};
-const save = () => writeFileSync(CACHE, JSON.stringify(cache));
+let lastSave = 0;
+const save = (force = false) => { if (!force && Date.now() - lastSave < 20000) return; lastSave = Date.now(); writeFileSync(CACHE, JSON.stringify(cache)); };
 const epdOf = (fen) => fen.split(" ").slice(0, 4).join(" ");
 const shards = new Map();
 const masterRows = (epd) => { const sh = shardOf(epd); if (!shards.has(sh)) shards.set(sh, existsSync(`${ROOT}public/master/s/${sh}.json`) ? JSON.parse(readFileSync(`${ROOT}public/master/s/${sh}.json`, "utf8")) : {}); return shards.get(sh)[epd] ?? []; };
@@ -45,9 +46,12 @@ const sanOf = (fen, u) => { try { return new Chess(fen).move({ from: u.slice(0, 
 const pvSan = (fen, pv) => { const c = new Chess(fen); const o = []; for (const u of pv) { try { o.push(c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san); } catch { break; } } return o; };
 const fenOf = (sans) => { const c = new Chess(); for (const s of sans) c.move(s); return c.fen(); };
 
-async function analyse(e, fen) {
-  const k = `sf|${epdOf(fen)}|${DEPTH}`;
-  if (!cache[k]) { cache[k] = await e.lines(fen, DEPTH, 3); save(); }
+// profondeur pleine dans l'ouverture, un peu moindre au-delà du 9e coup (les positions y sont plus calmes et plus nombreuses)
+async function analyse(e, fen, ply) {
+  const d = ply < 18 ? DEPTH : DEPTH - 2;
+  const k = `sf|${epdOf(fen)}|${d}`;
+  if (!cache[k] && cache[`sf|${epdOf(fen)}|${DEPTH}`]) return cache[`sf|${epdOf(fen)}|${DEPTH}`];
+  if (!cache[k]) { cache[k] = await e.lines(fen, d, 3); save(); }
   return cache[k];
 }
 async function lz(fen) {
@@ -77,7 +81,7 @@ async function work(e) {
     const rows = masterRows(epdOf(fen)); const total = rows.reduce((a, r) => a + r[1], 0);
     node.total = total;
     node.masters = rows.slice(0, 6).map((r) => ({ san: sanOf(fen, r[0]), games: r[1], white: Math.round((100 * r[2]) / r[1]), draw: Math.round((100 * r[3]) / r[1]), elo: r[5] }));
-    const ls = await analyse(e, fen);
+    const ls = await analyse(e, fen, q.path.length);
     const pov = turn === "w" ? 1 : -1;
     node.sf = ls.map((l) => ({ san: sanOf(fen, l.pv[0]), cp: pov * l.cp, pv: pvSan(fen, l.pv) })); // cp du point de vue des Blancs
     if (turn === spec.side) {
@@ -103,7 +107,7 @@ async function work(e) {
       if (q.path.length < MAX_PLY) { node.kids.push(mine); queue.push({ path: [...q.path, mine] }); }
     } else {
       // réponses adverses : les coups importants chez les maîtres, + le meilleur coup du moteur
-      const min = q.path.length === 1 ? Math.max(250, total * 0.004) : q.path.length === 2 ? Math.max(300, total * 0.015) : Math.max(10, total * 0.05);
+      const min = q.path.length === 1 ? Math.max(250, total * 0.004) : q.path.length === 2 ? Math.max(300, total * 0.015) : Math.max(8, total * 0.04);
       const reps = rows.filter((r) => r[1] >= min).slice(0, q.path.length <= 2 ? 7 : 5).map((r) => sanOf(fen, r[0]));
       const sfBest = node.sf[0]?.san;
       if (sfBest && !reps.includes(sfBest) && (total >= 10 || q.path.length < 4)) reps.push(sfBest);
@@ -118,6 +122,7 @@ async function work(e) {
   }
 }
 await Promise.all(sfs.map(work));
+save(true);
 for (const s of sfs) s.p.kill(); leela?.stop();
 writeFileSync(OUT, JSON.stringify({ side: spec.side, depth: DEPTH, nodes: [...nodes.values()] }));
 console.log(`terminé : ${nodes.size} positions en ${Math.round((Date.now() - t0) / 60000)} min`);

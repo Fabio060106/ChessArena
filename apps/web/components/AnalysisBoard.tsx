@@ -27,6 +27,8 @@ export interface AnalysisCtx {
   /** demi-coup de la partie si la position affichée est un coup de la partie, sinon null */
   gamePly: number | null;
   flipped: boolean;
+  /** joue une suite de coups (UCI) depuis la position affichée */
+  playLine?: (ucis: string[]) => void;
 }
 
 interface Props {
@@ -109,9 +111,9 @@ export function AnalysisBoard(p: Props) {
 
   const n = tree.nodes[node] ?? tree.nodes[tree.root]!;
   const fen = n.fen;
-  const ctx: AnalysisCtx = { tree, nodeId: n.id, fen, gamePly: n.id === tree.root || gameIds.has(n.id) ? n.ply : null, flipped };
 
   const startRef = useRef<() => void>(() => {});
+  const wheelAt = useRef(0);
   const play = useCallback((from: string, to: string, promotion?: string) => {
     const m = legalMove(fen, from, to, promotion);
     if (!m) return false;
@@ -126,6 +128,8 @@ export function AnalysisBoard(p: Props) {
     const r = addUcis(tree, n.id, ucis);
     setTree(r.tree); setNode(r.id);
   }, [tree, n.id]);
+
+  const ctx: AnalysisCtx = { tree, nodeId: n.id, fen, gamePly: n.id === tree.root || gameIds.has(n.id) ? n.ply : null, flipped, playLine };
 
   // navigation : ← ↑ → ↓ (et Début / Fin)
   const goPrev = useCallback(() => { if (n.parent) setNode(n.parent); }, [n.parent]);
@@ -183,7 +187,11 @@ export function AnalysisBoard(p: Props) {
   const bestSan = thisMark && bestBefore?.pv[0] && bestBefore.pv[0] !== n.uci ? pvToSan(tree.nodes[n.parent!]!.fen, [bestBefore.pv[0]], 1)[0] : null;
 
   const boardCol = (
-    <div className="flex w-full flex-col gap-1.5">
+    <div className="flex w-full flex-col gap-1.5" onWheel={(e) => {
+      // molette sur l'échiquier : faire défiler les coups
+      const now = Date.now(); if (now - wheelAt.current < 90) return; wheelAt.current = now;
+      if (e.deltaY > 0) goNext(); else if (e.deltaY < 0) goPrev();
+    }}>
       {p.cardTop?.(ctx)}
       {an.on && <EvalBar score={an.viewScore} flip={orientation === "b"} />}
       <GameBoard

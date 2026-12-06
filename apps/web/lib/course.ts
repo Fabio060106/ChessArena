@@ -15,6 +15,10 @@ export interface CourseNode {
   c?: string;
   /** titre de la variante qui commence ici (chapitre ou sous-chapitre) */
   t?: string;
+  /** suite logique proposée par le moteur après la fin de la théorie (pas à apprendre par cœur) */
+  e?: 1;
+  /** cases à mettre en évidence */
+  h?: Array<{ square: string; color: string }>;
   /** flèches explicatives du coach (cases uci, ex. « b3b7 ») */
   a?: string[];
   /** fin de variante : la suite du plan (SAN), montrée en flèches */
@@ -59,8 +63,9 @@ export function pathVisible(root: CourseNode, path: readonly number[], level: nu
 }
 
 export const SYMBOL_TEXT: Record<string, string> = {
-  "=": "égalité", "⩲": "léger avantage blanc", "⩱": "léger avantage noir", "±": "net avantage blanc", "∓": "net avantage noir",
-  "+−": "avantage décisif blanc", "−+": "avantage décisif noir", "∞": "position peu claire", "=∞": "compensation",
+  "=": "la position est équilibrée", "+=": "les Blancs ont un léger avantage", "=+": "les Noirs ont un léger avantage",
+  "+/-": "les Blancs ont un net avantage", "-/+": "les Noirs ont un net avantage", "+-": "les Blancs ont un avantage décisif",
+  "-+": "les Noirs ont un avantage décisif", "∞": "position peu claire", "=∞": "compensation",
 };
 
 /** Nœud au bout d'un chemin d'indices (chaque indice choisit une suite). */
@@ -101,7 +106,7 @@ export function courseLines(course: Course, level = 4): CourseLine[] {
   const walk = (n: CourseNode, path: number[], sans: string[], titles: string[], notes: string[]) => {
     const t = n.t ? [...titles, n.t] : titles;
     const c = n.c ? [...notes, n.c] : notes;
-    const kids = visibleKids(n, level);
+    const kids = visibleKids(n, level).filter((x) => !x.node.e);
     if (!kids.length) {
       if (n.x) return; // transposition : la ligne est déjà dans le cours
       const tail = sans.slice(-2).map((s, i, a) => { const ply = sans.length - a.length + i; return `${moveNumber(ply, i === 0)}${s}`; }).join(" ");
@@ -155,4 +160,33 @@ export function arrowsAt(sans: readonly string[], node: CourseNode | null, level
   }
   for (const a of node.a ?? []) out.push({ from: a.slice(0, 2), to: a.slice(2, 4), color: "#f59e0b" });
   return out;
+}
+
+export interface Uncovered { path: number[]; before: string[]; move: string; mine: boolean; count: number; expected: string[] }
+/**
+ * Ce que tes parties rencontrent et que le cours ne couvre pas encore : un coup adverse absent de l'arbre, ou un coup à
+ * toi qui s'écarte du cours. Uniquement dans les parties jouées avec la couleur du cours et commencées comme lui.
+ */
+export function uncovered(course: Course, games: ReadonlyArray<{ color: "w" | "b"; pgn: string }>, level = 4): Uncovered[] {
+  const map = new Map<string, Uncovered>();
+  for (const g of games) {
+    if (g.color !== course.side) continue;
+    let sans: string[];
+    try { const c = new Chess(); c.loadPgn(g.pgn); sans = c.history(); } catch { continue; }
+    let n: CourseNode = course.tree; const path: number[] = [];
+    for (let i = 0; i < sans.length && i < 40; i++) {
+      const kids = visibleKids(n, level).filter((k) => !k.node.e);
+      if (!kids.length) break; // fin du cours : la suite est le plan
+      const hit = kids.find((k) => k.node.m === sans[i]);
+      if (!hit) {
+        const mine = (i % 2 === 0) === (course.side === "w");
+        const key = `${path.join(".")}|${sans[i]}`;
+        const u = map.get(key) ?? { path: [...path], before: sans.slice(0, i), move: sans[i]!, mine, count: 0, expected: kids.map((k) => k.node.m) };
+        u.count++; map.set(key, u);
+        break;
+      }
+      path.push(hit.i); n = hit.node;
+    }
+  }
+  return [...map.values()].sort((a, b) => b.count - a.count || a.before.length - b.before.length);
 }

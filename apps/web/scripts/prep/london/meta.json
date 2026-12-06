@@ -1,25 +1,57 @@
 {
-  "id": "london",
-  "title": "Le système de Londres",
-  "intro": "Un répertoire complet avec les Blancs : 1.d4 et 2.Ff4 contre toutes les défenses. La même pyramide de pions (d4-e3-c3) et le même placement des pièces quel que soit l'ordre de coups adverse, mais avec, dans chaque ligne, l'idée concrète qui gêne les Noirs. Les signes sont ceux des livres ; les variantes s'arrêtent quand la théorie s'arrête et que le plan prend le relais.",
-  "ideas": [
-    "Le fou de cases noires sort en f4 AVANT e3 : c'est toute la raison d'être du système. Ensuite seulement e3, Cf3, c3, Fd3, Cbd2.",
-    "La pyramide d4-e3-c3 tient le centre ; les Blancs ne cherchent pas d4-d5 mais Ce5, puis l'aile roi (f4, Df3/Dh5, g4) ou la colonne c selon la structure.",
-    "Le fou f4 est la cible des Noirs (…Ch5, …Fd6). Toujours lui garder une retraite : h3 ou Fg3, et savoir quand l'échange vous profite (colonne h ouverte après hxg3, pion f4 qui contrôle e5 après exf4).",
-    "Contre …c5 et …Db6 (la pression sur b2), trois réponses : Db3 (l'échange des dames ouvre la colonne a), Dc1, ou Tb1 en sacrifiant parfois b2 contre l'initiative.",
-    "Le cavalier en e5 est l'atout principal : soutenu par d4 et parfois f4, il ne peut être chassé que par …f6, qui affaiblit e6.",
-    "Le fou de cases blanches va en d3 contre le roque noir ; contre …Ff5, on l'échange (Fd3) ou on profite de l'absence du fou sur la diagonale c8-h3 avec Db3.",
-    "Contre une structure Est-indienne (…g6, …Fg7, …d6), h3 garde le fou contre …Ch5 ; le plan est Fe2, O-O, c3, a4 ou Cbd2-c4."
-  ],
-  "plans": [
-    { "title": "Le schéma de base", "line": "1.d4 d5 2.Ff4 Cf6 3.e3 e6 4.Cf3 Fd6 5.Cbd2 O-O 6.Fd3", "text": "Fou dehors, pyramide d4-e3-c3, Fd3 pointé vers h7, Cbd2 pour soutenir e4 ou Ce5. Le roque peut attendre : dans beaucoup de lignes, le roi blanc reste au centre tant que les Noirs n'ont pas ouvert le jeu, ce qui garde l'option de h4 ou g4." },
-    { "title": "Contre …c5 et …Db6 : défendre b2 sans perdre de temps", "line": "1.d4 d5 2.Ff4 Cf6 3.e3 c5 4.Cf3 e6 5.Cbd2 Db6 6.Tb1", "text": "La dame noire attaque b2 et souvent b4 par …Fb4. Tb1 est la réponse la plus solide quand le cavalier est déjà en d2 ; Db3 propose l'échange : après …Dxb3 axb3, la colonne a s'ouvre pour la tour blanche et le pion b3 contrôle c4. Dans la ligne 5…Cc6 6.Cbd2 Db6 7.dxc5 Dxb2 8.Tb1, les Blancs donnent b2 pour le développement et la colonne b : à connaître par cœur, c'est un piège fréquent pour les deux camps." },
-    { "title": "Contre …Ch5 : céder le fou au bon moment", "line": "1.d4 Cf6 2.Ff4 d5 3.e3 c5 4.Cf3 Cc6 5.Cbd2 Ch5", "text": "Le cavalier vient prendre le fou f4. Deux réponses selon la position : Fg5, qui provoque …f6 et affaiblit e6 et la diagonale g8-a2 (le cavalier h5 se retrouve mal placé), ou dxc5 Cxf4 exf4 : les Blancs ont un pion c5 en plus pour un temps, le pion f4 contrôle e5 et le cavalier peut venir en e5 sans jamais en être chassé par un pion d. Les Noirs reprennent c5 avec …g6, …Fg7 et …O-O, mais les Blancs gardent l'initiative avec g3, Fg2 et Cb3." },
-    { "title": "Contre …Fd6 : la colonne h ou la paire de fous", "line": "1.d4 d5 2.Ff4 Cf6 3.e3 e6 4.Cf3 Fd6 5.Cbd2", "text": "Les Noirs proposent l'échange des fous de cases noires. Avec Fg3, si …Fxg3 hxg3, la colonne h s'ouvre pour la tour h1 et le roque noir devient une cible (Fd3, De2, Ce5, Dh5). Si les Noirs prennent tout de suite en f4 (…Fxf4 exf4), le pion f4 tient e5 et le cavalier s'y installe ; Fd3, O-O et Ce5 suivent, avec parfois g4-g5 contre le cavalier f6." },
-    { "title": "Le cavalier e5 et l'attaque sur le roque", "line": "Structure : d4, e3, c3, Cf3-e5, Fd3, f4 éventuel", "text": "Quand les Noirs roquent sans contre-jeu au centre, Ce5 puis f4 (le « Stonewall » de Londres), Df3 et Tf3-h3, ou g4-g5 si le roi blanc est resté au centre. La règle : n'attaquer que si le centre est fermé (pion d5 noir bloqué par d4) ; si les Noirs ont joué …c5xd4 et ouvert la colonne c, on joue d'abord la colonne e et le cavalier e5." },
-    { "title": "Après …cxd4 exd4 : la structure Caro-Kann échange inversée", "line": "1.d4 d5 2.Ff4 c5 3.e3 cxd4 4.exd4 Cc6 5.c3", "text": "Les Blancs ont la colonne e semi-ouverte et la case e5 ; les Noirs ont la colonne c et l'attaque de minorité (…b5-b4). Plan blanc : Fd3, Cf3, O-O, Te1, Ce5, et Db3 tant que le fou noir n'est pas revenu défendre b7. Si les Noirs jouent …Ff5, on l'échange par Fd3 ; s'ils jouent …Fg4, Db3 attaque b7 tout de suite." },
-    { "title": "Contre la structure Est-indienne", "line": "1.d4 Cf6 2.Ff4 g6 3.e3 Fg7 4.Cf3 O-O 5.Fe2 d6 6.h3", "text": "h3 garde le fou contre …Ch5, puis O-O, c3 et souvent a4 pour gagner de l'espace à l'aile dame. Contre …c5, on garde la tension (c3) ; contre …e5, on prend au bon moment (dxe5 dxe5) quand les Noirs ne peuvent plus reprendre avec un pion qui contrôle d4. Ne pas se précipiter avec e4 : le fou f4 serait alors exposé à …e5 avec gain de temps." },
-    { "title": "Contre la Hollandaise", "line": "1.d4 f5 2.Ff4 Cf6 3.e3", "text": "Le fou f4 contrôle e5, la case clé de la Hollandaise. Contre le Stonewall (…e6, …d5), Ce5 puis f3 et g4 pour ouvrir l'aile roi ; contre la Leningrad (…g6), h4!? avec l'idée h5 profite de l'affaiblissement de la diagonale e8-h5." }
-  ],
-  "source": "Arbre calculé par Stockfish 19 (profondeur 20, trois meilleurs coups à chaque position) et vérifié par Leela ; fréquences et résultats de la base de maîtres (228 015 parties classiques, 2022-2026). Signes : = égalité, ⩲ léger avantage blanc, ± net avantage blanc, +− décisif, ∞ position peu claire."
+ "id": "london",
+ "title": "Le système de Londres",
+ "intro": "Un répertoire complet avec les Blancs : 1.d4 et 2.Ff4 contre toutes les défenses. La même pyramide de pions (d4-e3-c3) quel que soit l'ordre de coups adverse, mais, dans chaque ligne, l'idée concrète qui gêne les Noirs. Chaque variante va jusqu'au bout de la théorie, puis se prolonge par la suite logique (en italique) et un bilan de la position.",
+ "ideas": [
+  "Le fou de cases noires sort en f4 AVANT e3 : c'est toute la raison d'être du système. Ensuite seulement e3, Cf3, c3, Fd3, Cbd2.",
+  "La pyramide d4-e3-c3 tient le centre ; les Blancs ne cherchent pas d4-d5 mais Ce5, puis l'aile roi (f4, Df3/Dh5, g4) ou la colonne c selon la structure.",
+  "Le fou f4 est la cible des Noirs (…Ch5, …Fd6). Toujours lui garder une retraite : h3 ou Fg3, et savoir quand l'échange vous profite (colonne h ouverte après hxg3, pion f4 qui contrôle e5 après exf4).",
+  "Contre …c5 et …Db6 (la pression sur b2), trois réponses : Db3 (l'échange des dames ouvre la colonne a), Dc1, ou Tb1 en sacrifiant parfois b2 contre l'initiative.",
+  "Le cavalier en e5 est l'atout principal : soutenu par d4 et parfois f4, il ne peut être chassé que par …f6, qui affaiblit e6.",
+  "Le fou de cases blanches va en d3 contre le roque noir ; contre …Ff5, on l'échange (Fd3) ou on profite de l'absence du fou sur la diagonale c8-h3 avec Db3.",
+  "Contre une structure Est-indienne (…g6, …Fg7, …d6), h3 garde le fou contre …Ch5 ; le plan est Fe2, O-O, c3, a4 ou Cbd2-c4."
+ ],
+ "plans": [
+  {
+   "title": "Le schéma de base",
+   "line": "1.d4 d5 2.Ff4 Cf6 3.e3 e6 4.Cf3 Fd6 5.Cbd2 O-O 6.Fd3",
+   "text": "Fou dehors, pyramide d4-e3-c3, Fd3 pointé vers h7, Cbd2 pour soutenir e4 ou Ce5. Le roque peut attendre : dans beaucoup de lignes, le roi blanc reste au centre tant que les Noirs n'ont pas ouvert le jeu, ce qui garde l'option de h4 ou g4."
+  },
+  {
+   "title": "Contre …c5 et …Db6 : défendre b2 sans perdre de temps",
+   "line": "1.d4 d5 2.Ff4 Cf6 3.e3 c5 4.Cf3 e6 5.Cbd2 Db6 6.Tb1",
+   "text": "La dame noire attaque b2 et souvent b4 par …Fb4. Tb1 est la réponse la plus solide quand le cavalier est déjà en d2 ; Db3 propose l'échange : après …Dxb3 axb3, la colonne a s'ouvre pour la tour blanche et le pion b3 contrôle c4. Dans la ligne 5…Cc6 6.Cbd2 Db6 7.dxc5 Dxb2 8.Tb1, les Blancs donnent b2 pour le développement et la colonne b : à connaître par cœur, c'est un piège fréquent pour les deux camps."
+  },
+  {
+   "title": "Contre …Ch5 : céder le fou au bon moment",
+   "line": "1.d4 Cf6 2.Ff4 d5 3.e3 c5 4.Cf3 Cc6 5.Cbd2 Ch5",
+   "text": "Le cavalier vient prendre le fou f4. Deux réponses selon la position : Fg5, qui provoque …f6 et affaiblit e6 et la diagonale g8-a2 (le cavalier h5 se retrouve mal placé), ou dxc5 Cxf4 exf4 : les Blancs ont un pion c5 en plus pour un temps, le pion f4 contrôle e5 et le cavalier peut venir en e5 sans jamais en être chassé par un pion d. Les Noirs reprennent c5 avec …g6, …Fg7 et …O-O, mais les Blancs gardent l'initiative avec g3, Fg2 et Cb3."
+  },
+  {
+   "title": "Contre …Fd6 : la colonne h ou la paire de fous",
+   "line": "1.d4 d5 2.Ff4 Cf6 3.e3 e6 4.Cf3 Fd6 5.Cbd2",
+   "text": "Les Noirs proposent l'échange des fous de cases noires. Avec Fg3, si …Fxg3 hxg3, la colonne h s'ouvre pour la tour h1 et le roque noir devient une cible (Fd3, De2, Ce5, Dh5). Si les Noirs prennent tout de suite en f4 (…Fxf4 exf4), le pion f4 tient e5 et le cavalier s'y installe ; Fd3, O-O et Ce5 suivent, avec parfois g4-g5 contre le cavalier f6."
+  },
+  {
+   "title": "Le cavalier e5 et l'attaque sur le roque",
+   "line": "Structure : d4, e3, c3, Cf3-e5, Fd3, f4 éventuel",
+   "text": "Quand les Noirs roquent sans contre-jeu au centre, Ce5 puis f4 (le « Stonewall » de Londres), Df3 et Tf3-h3, ou g4-g5 si le roi blanc est resté au centre. La règle : n'attaquer que si le centre est fermé (pion d5 noir bloqué par d4) ; si les Noirs ont joué …c5xd4 et ouvert la colonne c, on joue d'abord la colonne e et le cavalier e5."
+  },
+  {
+   "title": "Après …cxd4 exd4 : la structure Caro-Kann échange inversée",
+   "line": "1.d4 d5 2.Ff4 c5 3.e3 cxd4 4.exd4 Cc6 5.c3",
+   "text": "Les Blancs ont la colonne e semi-ouverte et la case e5 ; les Noirs ont la colonne c et l'attaque de minorité (…b5-b4). Plan blanc : Fd3, Cf3, O-O, Te1, Ce5, et Db3 tant que le fou noir n'est pas revenu défendre b7. Si les Noirs jouent …Ff5, on l'échange par Fd3 ; s'ils jouent …Fg4, Db3 attaque b7 tout de suite."
+  },
+  {
+   "title": "Contre la structure Est-indienne",
+   "line": "1.d4 Cf6 2.Ff4 g6 3.e3 Fg7 4.Cf3 O-O 5.Fe2 d6 6.h3",
+   "text": "h3 garde le fou contre …Ch5, puis O-O, c3 et souvent a4 pour gagner de l'espace à l'aile dame. Contre …c5, on garde la tension (c3) ; contre …e5, on prend au bon moment (dxe5 dxe5) quand les Noirs ne peuvent plus reprendre avec un pion qui contrôle d4. Ne pas se précipiter avec e4 : le fou f4 serait alors exposé à …e5 avec gain de temps."
+  },
+  {
+   "title": "Contre la Hollandaise",
+   "line": "1.d4 f5 2.Ff4 Cf6 3.e3",
+   "text": "Le fou f4 contrôle e5, la case clé de la Hollandaise. Contre le Stonewall (…e6, …d5), Ce5 puis f3 et g4 pour ouvrir l'aile roi ; contre la Leningrad (…g6), h4!? avec l'idée h5 profite de l'affaiblissement de la diagonale e8-h5."
+  }
+ ],
+ "source": "Arbre calculé par Stockfish 19 (profondeur 20, trois meilleurs coups à chaque position) et vérifié par Leela ; fréquences et résultats de la base de maîtres (228 015 parties classiques, 2022-2026)."
 }

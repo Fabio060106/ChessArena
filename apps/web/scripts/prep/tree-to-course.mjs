@@ -2,6 +2,8 @@
 // livre à partir des évaluations (jamais de chiffres), et fusion des textes du coach (notes.json, clé = coups SAN).
 // Usage : npx tsx scripts/prep/tree-to-course.mjs <tree.json> <meta.json> <notes.json> <out.json> [--outline out.txt]
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { Chess } from "chess.js";
+import { analysePosition, portrait, positionalGains } from "../../lib/positional.ts";
 
 const [TREE, META, NOTES, OUT] = process.argv.slice(2);
 const args = process.argv.slice(6);
@@ -18,12 +20,37 @@ const sym = (cp) => {
   if (cp == null) return undefined;
   const a = Math.abs(cp);
   if (a < 30) return "=";
-  if (a < 75) return cp > 0 ? "⩲" : "⩱";
-  if (a < 180) return cp > 0 ? "±" : "∓";
-  return cp > 0 ? "+−" : "−+";
+  if (a < 75) return cp > 0 ? "+=" : "=+";
+  if (a < 180) return cp > 0 ? "+/-" : "-/+";
+  return cp > 0 ? "+-" : "-+";
 };
 const evalOf = (n) => n?.sf?.[0]?.cp ?? null;
 
+const fenOf = (sans) => { const c = new Chess(); for (const m of sans) c.move(m); return c.fen(); };
+const playPv = (fen, pv, n) => { const c = new Chess(fen); const out = []; for (const m of pv.slice(0, n)) { try { out.push(c.move(m).san); } catch { break; } } return { sans: out, fen: c.fen() }; };
+const join = (xs) => xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} et ${xs[xs.length - 1]}`;
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+/** cases à mettre en évidence : avant-postes blancs (vert), faiblesses noires (rouge), roi noir exposé (orange) */
+function marksOf(fen) {
+  const F = analysePosition(fen), out = [];
+  for (const o of F.w.outpostsHeld) out.push({ square: o.slice(1), color: "#22c55e" });
+  if (!F.w.outpostsHeld.length) for (const sq of F.w.outpostsFree.slice(0, 1)) out.push({ square: sq, color: "#22c55e" });
+  for (const p of [...F.b.isolated, ...F.b.backward].slice(0, 2)) out.push({ square: p, color: "#ef4444" });
+  for (const o of F.b.outpostsHeld) out.push({ square: o.slice(1), color: "#ef4444" });
+  if (F.b.castled && F.b.kingShieldMissing >= 2) { const k = new Chess(fen).board().flat().find((x) => x?.type === "k" && x.color === "b"); if (k) out.push({ square: k.square, color: "#f59e0b" }); }
+  return out.slice(0, 5);
+}
+/** bilan d'une fin de ligne : atouts durables des deux camps */
+function bilan(fen, cp) {
+  const P = portrait(fen);
+  const w = P.w.filter((t) => t.weight >= 4).slice(0, 2).map((t) => t.text), b = P.b.filter((t) => t.weight >= 4).slice(0, 2).map((t) => t.text);
+  const parts = [];
+  if (w.length) parts.push(`côté blanc : ${join(w)}`);
+  if (b.length) parts.push(`côté noir : ${join(b)}`);
+  if (!parts.length) return null;
+  const v = cp == null ? "" : Math.abs(cp) < 30 ? " La position est équilibrée, mais c'est aux Noirs de prouver qu'ils tiennent." : cp > 0 ? " Les Blancs gardent l'initiative." : " Attention : les Noirs ont les meilleures chances ici, à jouer avec précision.";
+  return `Bilan, ${parts.join(" ; ")}.${v}`;
+}
 const lines = [];
 const idx = new Map(); // chemin SAN → chemin d'indices
 const pending = [];
@@ -73,6 +100,16 @@ function build(path, ip = [], plevel = 1) {
   if (note?.c) out.c = note.c;
   if (note?.s) out.s = note.s;
   if (note?.a) out.a = note.a; // flèches du coach : ["b3b7", ...]
+  // une déviation noire sans texte du coach : ce qu'elle change, mesuré au bout de sa ligne principale
+  if (!out.c && parent && parent.turn !== side && (parent.kids?.length ?? 0) > 1 && n) {
+    let q = path, m = n;
+    while (m?.kids?.length) { q = [...q, m.kids[0]]; m = by.get(q.join(" ")); }
+    const end = m?.sf?.[0]?.pv ? playPv(fenOf(q), m.sf[0].pv, 8).fen : fenOf(q);
+    const before = fenOf(path.slice(0, -1));
+    const gw = positionalGains(before, end, "w").filter((t) => t.weight >= 4 && t.key !== "material").slice(0, 2).map((t) => t.text);
+    const gb = positionalGains(before, end, "b").filter((t) => t.weight >= 4 && t.key !== "material").slice(0, 1).map((t) => t.text);
+    if (gw.length || gb.length) out.c = `${gw.length ? `Ce que les Blancs obtiennent : ${join(gw)}.` : ""}${gb.length ? ` En échange, ${gb[0]}.` : ""}`.trim();
+  }
   const kids = n?.kids ?? [];
   if (n && kids.length) {
     const games = (s) => n.masters?.find((m) => m.san === s)?.games ?? 0;
@@ -82,11 +119,27 @@ function build(path, ip = [], plevel = 1) {
   } else if (n?.transpose) {
     pending.push([out, n.transpose]);
   } else if (path.length) {
-    out.s ??= sym(evalOf(n) ?? (parent?.sf?.find((l) => l.san === out.m)?.cp ?? null));
-    // la suite du plan (ligne de Stockfish) : affichée en flèches à la fin de la variante
-    const pv = n?.sf?.[0]?.pv;
-    if (pv?.length) out.p = pv.slice(0, 4);
     lines.push(key);
+    // la théorie s'arrête : on prolonge avec la suite logique (ligne de Stockfish, 8 demi-coups), puis le bilan
+    const pv = n?.sf?.[0]?.pv ?? [];
+    const fen = fenOf(path);
+    const ext = playPv(fen, pv, 8);
+    if (ext.sans.length >= 2) {
+      let cur = out;
+      ext.sans.forEach((m, i) => {
+        const e = { m, e: 1 };
+        if (lvl > 1) e.l = lvl;
+        if (i === 0) e.c = "(fin de la théorie : suite logique)";
+        cur.k = [e]; cur = e;
+      });
+      cur.s = sym(evalOf(n));
+      const b = bilan(ext.fen, evalOf(n)); if (b) cur.c = b;
+      const mk = marksOf(ext.fen); if (mk.length) cur.h = mk;
+    } else {
+      out.s ??= sym(evalOf(n) ?? (parent?.sf?.find((l) => l.san === out.m)?.cp ?? null));
+      const b = bilan(fen, evalOf(n)); if (b && !out.c) out.c = b;
+      const mk = marksOf(fen); if (mk.length) out.h = mk;
+    }
   }
   return out;
 }
