@@ -29,7 +29,7 @@ const errors = R.errors
     const gain = themes(e.fen, endBest, e.side);
     const parts = [];
     parts.push(`Tu joues ${e.move} (${e.times} fois, ${e.score} % de points). Stockfish donne ${P(e.sfMine)} contre ${P(e.sfBest)} après ${e.best}.`);
-    if (e.lzLoss != null) parts.push(e.lzLoss >= 3 ? `Leela confirme : ton coup coûte ${e.lzLoss} % de score attendu.` : `Leela est plus clément (−${e.lzLoss} %) : l'écart est réel mais modeste.`);
+    if (e.lzLoss != null) parts.push(e.lzLoss >= 3 ? `Leela confirme : avec ton coup, tu marques en moyenne ${e.lzLoss} points de moins sur 100.` : `Leela est plus clément (${e.lzLoss} point${e.lzLoss > 1 ? "s" : ""} de moins sur 100) : l'écart est réel mais modeste.`);
     if (concede.length) parts.push(`Sur la suite principale, ton coup laisse : ${concede.join(" ; ")}.`);
     else if (gain.length) parts.push(`Avec ${e.best} : ${gain.join(" ; ")}.`);
     if (mBest) parts.push(`${e.best} : ${pct(mBest)}, ${Math.round(sideScore(mBest, e.side))} % de score pour les ${e.side === "w" ? "Blancs" : "Noirs"}${mMine ? ` ; ${e.move} : ${mMine.share} %, ${Math.round(sideScore(mMine, e.side))} %` : ` ; ${e.move} y est rare`}.`);
@@ -54,7 +54,7 @@ const weapons = R.weapons
     const gains = themes(w.fen, endW, w.side);
     const parts = [];
     parts.push(w.games ? `Joué dans ${w.games} parties de maîtres seulement (${w.share} %), contre ${w.mainMove} dans l'immense majorité.` : `Jamais joué dans la base de maîtres : une vraie nouveauté.`);
-    parts.push(`Stockfish : ${P(w.sf)}, contre ${P(w.sfBest)} pour ${w.mainMove}.${w.lzGap != null ? (w.lzGap <= 0 ? " Leela le juge aussi bon ou meilleur." : ` Leela le met à ${w.lzGap} % du principal.`) : ""}`);
+    parts.push(`Stockfish : ${P(w.sf)}, contre ${P(w.sfBest)} pour ${w.mainMove}.${w.lzGap != null ? (w.lzGap <= 0 ? " Leela le juge aussi bon ou meilleur." : ` Leela le juge presque aussi bon : ${w.lzGap} point${w.lzGap > 1 ? "s" : ""} de score attendu de moins que ${w.mainMove} (sur 100).`) : ""}`);
     if (bad >= 15) parts.push(`Face à ce coup, un joueur 2000-2400 choisit une réponse fautive dans environ ${bad} % des cas.`);
     if (gains.length) parts.push(`Sur la suite principale : ${gains.join(" ; ")}.`);
     if (w.plays.includes(w.move)) parts.push(`Tu le joues déjà : garde-le.`);

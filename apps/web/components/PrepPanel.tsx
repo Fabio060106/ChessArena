@@ -128,7 +128,7 @@ function ErrCard({ e, onShow }: { e: PrepError; onShow: (s: string[], side: Colo
       <p className="mt-1 text-sm">{e.why}</p>
       <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
         <span className="rounded border border-line px-2 py-0.5">Stockfish : {P(e.sfMine)} au lieu de {P(e.sfBest)}</span>
-        {e.lzLoss != null && <span className="rounded border border-line px-2 py-0.5">Leela : −{e.lzLoss} % de score attendu</span>}
+        {e.lzLoss != null && <span className="rounded border border-line px-2 py-0.5">Leela : {e.lzLoss} point{e.lzLoss > 1 ? "s" : ""} de score de moins qu&apos;avec {e.best}</span>}
         <span className="rounded border border-line px-2 py-0.5">Joué {e.times}× · {e.score} %</span>
       </div>
       <p className="mt-2 rounded-r border-l-2 border-win bg-win/10 px-2 py-1 text-xs [overflow-wrap:anywhere]">{e.bestPv}</p>
@@ -144,7 +144,7 @@ function WepCard({ w, onShow }: { w: PrepWeapon; onShow: (s: string[], side: Col
       <p className="mt-1 text-sm">{w.why}</p>
       <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
         <span className="rounded border border-line px-2 py-0.5">Stockfish : {P(w.sf)} (principal {P(w.sfBest)})</span>
-        {w.lzGap != null && <span className="rounded border border-line px-2 py-0.5">Leela : {w.lzGap <= 0 ? "aussi bon ou mieux" : `−${w.lzGap} %`}</span>}
+        {w.lzGap != null && <span className="rounded border border-line px-2 py-0.5">Leela : {w.lzGap <= 0 ? `aussi bon que ${w.mainMove}, ou mieux` : `${w.lzGap} point${w.lzGap > 1 ? "s" : ""} de score de moins que ${w.mainMove}`}</span>}
         <span className="rounded border border-line px-2 py-0.5">Maîtres : {w.games ? `${w.games} parties sur ${w.total}` : "jamais joué"}</span>
       </div>
       {w.replies.length > 0 && (
