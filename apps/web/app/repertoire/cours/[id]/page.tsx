@@ -215,7 +215,8 @@ function Block({ n, path, current, onPick, depth }: { n: CourseNode; path: numbe
                 {moveNumber(it.path.length - 1, i === 0 || !!items[i - 1]?.node.c || !!it.node.t)}{it.node.m}{it.node.n ?? ""}
               </button>
               {it.node.s && <span className="ml-0.5 font-sans text-[13px] text-gold" title={SYMBOL_TEXT[it.node.s]}>{it.node.s}</span>}
-              {it.node.c && <span className="text-muted"> {it.node.c}</span>}{" "}
+              {it.node.c && <span className="text-muted"> {it.node.c}</span>}
+              {it.node.x && <button type="button" onClick={() => onPick(it.node.x!)} className="ml-1 font-sans text-xs font-semibold text-neon hover:underline">voir →</button>}{" "}
             </Fragment>
           ))}
         </p>

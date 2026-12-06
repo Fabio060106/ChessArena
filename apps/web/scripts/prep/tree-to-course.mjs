@@ -24,7 +24,10 @@ const sym = (cp) => {
 const evalOf = (n) => n?.sf?.[0]?.cp ?? null;
 
 const lines = [];
-function build(path) {
+const idx = new Map(); // chemin SAN → chemin d'indices
+const pending = [];
+function build(path, ip = []) {
+  idx.set(path.join(" "), ip);
   const key = path.join(" ");
   const n = by.get(key);
   const parent = path.length ? by.get(path.slice(0, -1).join(" ")) : null;
@@ -51,7 +54,9 @@ function build(path) {
     const games = (s) => n.masters?.find((m) => m.san === s)?.games ?? 0;
     const order = [...kids].sort((a, b) => games(b) - games(a));
     if (note?.main) order.sort((a, b) => (a === note.main ? -1 : b === note.main ? 1 : 0));
-    out.k = order.map((s) => build([...path, s]));
+    out.k = order.map((s, i) => build([...path, s], [...ip, i]));
+  } else if (n?.transpose) {
+    pending.push([out, n.transpose]);
   } else if (path.length) {
     out.s ??= sym(evalOf(n) ?? (parent?.sf?.find((l) => l.san === out.m)?.cp ?? null));
     lines.push(key);
@@ -59,6 +64,7 @@ function build(path) {
   return out;
 }
 const root = build([]);
+for (const [o, t] of pending) { o.x = idx.get(t); o.c ??= `Transpose dans la ligne ${t.split(" ").map((m, i) => (i % 2 === 0 ? `${i / 2 + 1}.${m}` : m)).join(" ")}.`; }
 const course = { ...meta, side, tree: root };
 writeFileSync(OUT, JSON.stringify(course));
 console.log(`${by.size} positions, ${lines.length} variantes`);

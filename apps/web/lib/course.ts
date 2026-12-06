@@ -15,6 +15,8 @@ export interface CourseNode {
   c?: string;
   /** titre de la variante qui commence ici (chapitre ou sous-chapitre) */
   t?: string;
+  /** transposition : chemin d'indices de la même position ailleurs dans le cours */
+  x?: number[];
   /** suites : la première est la ligne principale */
   k?: CourseNode[];
 }
@@ -74,6 +76,7 @@ export function courseLines(course: Course): CourseLine[] {
     const t = n.t ? [...titles, n.t] : titles;
     const c = n.c ? [...notes, n.c] : notes;
     if (!n.k?.length) {
+      if (n.x) return; // transposition : la ligne est déjà dans le cours
       const tail = sans.slice(-2).map((s, i, a) => { const ply = sans.length - a.length + i; return `${moveNumber(ply, i === 0)}${s}`; }).join(" ");
       out.push({ key: `${course.id}:${sans.join(" ")}`, name: `${t.slice(-2).join(" · ") || course.title} — ${tail}`, moves: sans.join(" "), note: c.slice(-2).join(" ") || course.intro, path });
       return;

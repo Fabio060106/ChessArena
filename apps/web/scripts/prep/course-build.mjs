@@ -57,6 +57,7 @@ async function lz(fen) {
 }
 
 const nodes = new Map(); // chemin → nœud
+const byPos = new Map(); // position → chemin (première rencontre : les autres chemins y transposent)
 const queue = [{ path: [] }];
 let busy = 0, t0 = Date.now();
 async function work(e) {
@@ -69,6 +70,9 @@ async function work(e) {
     const fen = fenOf(q.path), turn = fen.split(" ")[1], c = new Chess(fen);
     const node = { path: q.path, fen, turn, kids: [] };
     nodes.set(key, node);
+    const pk = epdOf(fen);
+    if (byPos.has(pk) && byPos.get(pk) !== key) { node.transpose = byPos.get(pk); busy--; continue; }
+    byPos.set(pk, key);
     if (c.isGameOver()) { busy--; continue; }
     const rows = masterRows(epdOf(fen)); const total = rows.reduce((a, r) => a + r[1], 0);
     node.total = total;
@@ -90,11 +94,11 @@ async function work(e) {
       if (q.path.length < MAX_PLY) { node.kids.push(mine); queue.push({ path: [...q.path, mine] }); }
     } else {
       // réponses adverses : les coups importants chez les maîtres, + le meilleur coup du moteur
-      const min = Math.max(25, total * 0.06);
-      const reps = rows.filter((r) => r[1] >= min).slice(0, 4).map((r) => sanOf(fen, r[0]));
+      const min = q.path.length <= 2 ? Math.max(300, total * 0.015) : Math.max(10, total * 0.05);
+      const reps = rows.filter((r) => r[1] >= min).slice(0, q.path.length <= 2 ? 7 : 5).map((r) => sanOf(fen, r[0]));
       const sfBest = node.sf[0]?.san;
-      if (sfBest && !reps.includes(sfBest) && (total >= 25 || q.path.length < 4)) reps.push(sfBest);
-      node.theory = total >= 25;
+      if (sfBest && !reps.includes(sfBest) && (total >= 10 || q.path.length < 4)) reps.push(sfBest);
+      node.theory = total >= 10;
       if (q.path.length < MAX_PLY && node.theory) for (const s of reps) { node.kids.push(s); queue.push({ path: [...q.path, s] }); }
     }
     if (nodes.size % 20 === 0) console.log(`${nodes.size} positions · file ${queue.length} · ${Math.round((Date.now() - t0) / 60000)} min · ${key}`);
