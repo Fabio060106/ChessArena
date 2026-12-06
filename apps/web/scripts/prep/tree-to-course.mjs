@@ -10,6 +10,7 @@ const tree = JSON.parse(readFileSync(TREE, "utf8"));
 const meta = JSON.parse(readFileSync(META, "utf8"));
 const notes = existsSync(NOTES) ? JSON.parse(readFileSync(NOTES, "utf8")) : {};
 const side = tree.side;
+const fr = (san) => san.replace(/[NBRQK]/g, (c) => ({ N: "C", B: "F", R: "T", Q: "D", K: "R" })[c]);
 const by = new Map(tree.nodes.map((n) => [n.path.join(" "), n]));
 
 /** signe de livre (point de vue des Blancs, centipions) */
@@ -64,7 +65,7 @@ function build(path, ip = []) {
   return out;
 }
 const root = build([]);
-for (const [o, t] of pending) { o.x = idx.get(t); o.c ??= `Transpose dans la ligne ${t.split(" ").map((m, i) => (i % 2 === 0 ? `${i / 2 + 1}.${m}` : m)).join(" ")}.`; }
+for (const [o, t] of pending) { o.x = idx.get(t); o.c ??= `Transpose dans la ligne ${t.split(" ").map((m, i) => (i % 2 === 0 ? `${i / 2 + 1}.${fr(m)}` : fr(m))).join(" ")}.`; }
 const course = { ...meta, side, tree: root };
 writeFileSync(OUT, JSON.stringify(course));
 console.log(`${by.size} positions, ${lines.length} variantes`);

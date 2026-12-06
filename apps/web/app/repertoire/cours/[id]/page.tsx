@@ -9,7 +9,7 @@ import { MasterTable } from "../../../../components/MasterTable";
 import { useSettings } from "../../../../lib/settings";
 import { asDoc, emptyDoc, type RepertoireDoc } from "../../../../lib/repertoire";
 import { loadMasterMeta, masterMoves, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
-import { chapters, courseLines, fenAfter, moveNumber, nodeAt, sansAt, SYMBOL_TEXT, type Course, type CourseNode } from "../../../../lib/course";
+import { chapters, courseLines, fenAfter, frSan, moveNumber, nodeAt, sansAt, SYMBOL_TEXT, type Course, type CourseNode } from "../../../../lib/course";
 
 /**
  * Cours de répertoire « comme un livre » : l'arbre complet des variantes avec les signes et les commentaires du coach,
@@ -129,12 +129,12 @@ function CourseView() {
               </div>
               {node && (node.c || node.s) && (
                 <div className="panel p-3 text-sm">
-                  <p className="font-semibold">{sans.length ? `${moveNumber(sans.length - 1, true)}${node.m}${node.n ?? ""}` : "Position de départ"} {node.s && <span className="ml-1 text-gold" title={SYMBOL_TEXT[node.s]}>{node.s}</span>}</p>
+                  <p className="font-semibold">{sans.length ? `${moveNumber(sans.length - 1, true)}${frSan(node.m)}${node.n ?? ""}` : "Position de départ"} {node.s && <span className="ml-1 text-gold" title={SYMBOL_TEXT[node.s]}>{node.s}</span>}</p>
                   {node.c && <p className="mt-1 font-serif text-[15px] leading-relaxed">{node.c}</p>}
                 </div>
               )}
               <section className="panel max-h-[70dvh] overflow-y-auto p-3 font-serif text-[15px] leading-relaxed lg:max-h-[calc(100dvh_-_260px)]" aria-label="Texte du cours">
-                {rootPath.length > 0 && <p className="mb-2 text-sm text-muted">{sansAt(course.tree, rootPath).map((s, i) => `${moveNumber(i, i === 0)}${s}`).join(" ")}</p>}
+                {rootPath.length > 0 && <p className="mb-2 text-sm text-muted">{sansAt(course.tree, rootPath).map((s, i) => `${moveNumber(i, i === 0)}${frSan(s)}`).join(" ")}</p>}
                 <Block n={shown} path={rootPath} current={path} onPick={setPath} depth={0} />
               </section>
               {meta && masters.length > 0 && (
@@ -212,7 +212,7 @@ function Block({ n, path, current, onPick, depth }: { n: CourseNode; path: numbe
               {it.node.t && <span className="mr-1 font-sans text-xs font-bold uppercase tracking-wide text-neon">{it.node.t}</span>}
               <button type="button" data-current={isCur(it.path)} onClick={() => onPick(it.path)}
                 className={`rounded px-0.5 font-sans text-[14px] font-semibold ${isCur(it.path) ? "bg-neon/20 text-neon" : "hover:bg-surface-2"}`}>
-                {moveNumber(it.path.length - 1, i === 0 || !!items[i - 1]?.node.c || !!it.node.t)}{it.node.m}{it.node.n ?? ""}
+                {moveNumber(it.path.length - 1, i === 0 || !!items[i - 1]?.node.c || !!it.node.t)}{frSan(it.node.m)}{it.node.n ?? ""}
               </button>
               {it.node.s && <span className="ml-0.5 font-sans text-[13px] text-gold" title={SYMBOL_TEXT[it.node.s]}>{it.node.s}</span>}
               {it.node.c && <span className="text-muted"> {it.node.c}</span>}

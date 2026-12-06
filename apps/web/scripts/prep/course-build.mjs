@@ -99,7 +99,10 @@ async function work(e) {
       const sfBest = node.sf[0]?.san;
       if (sfBest && !reps.includes(sfBest) && (total >= 10 || q.path.length < 4)) reps.push(sfBest);
       node.theory = total >= 10;
-      if (q.path.length < MAX_PLY && node.theory) for (const s of reps) { node.kids.push(s); queue.push({ path: [...q.path, s] }); }
+      for (const x of spec.extra?.[key] ?? []) if (!reps.includes(x)) reps.push(x);
+      // sortie précoce de la base de maîtres : on continue avec les meilleurs coups du moteur jusqu'au 6e coup environ
+      if (!node.theory && q.path.length < 12) { for (const l of node.sf.slice(0, 2)) if (l.san && Math.abs(l.cp - node.sf[0].cp) <= 40 && !reps.includes(l.san)) reps.push(l.san); }
+      if (q.path.length < MAX_PLY && (node.theory || q.path.length < 12)) for (const s of reps) { node.kids.push(s); queue.push({ path: [...q.path, s] }); }
     }
     if (nodes.size % 20 === 0) console.log(`${nodes.size} positions · file ${queue.length} · ${Math.round((Date.now() - t0) / 60000)} min · ${key}`);
     busy--;

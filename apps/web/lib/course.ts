@@ -32,6 +32,9 @@ export interface Course {
   source: string;
 }
 
+/** Notation française des pièces (C, F, T, D, R) pour l'affichage. */
+export const frSan = (san: string) => san.replace(/[NBRQK]/g, (c) => ({ N: "C", B: "F", R: "T", Q: "D", K: "R" })[c]!);
+
 export const SYMBOL_TEXT: Record<string, string> = {
   "=": "égalité", "⩲": "léger avantage blanc", "⩱": "léger avantage noir", "±": "net avantage blanc", "∓": "net avantage noir",
   "+−": "avantage décisif blanc", "−+": "avantage décisif noir", "∞": "position peu claire", "=∞": "compensation",
