@@ -20,7 +20,8 @@ const sideScore = (m, side) => (m ? (side === "w" ? m.white + m.draw / 2 : 100 -
 
 // ---- imprécisions --------------------------------------------------------------------------------------------------
 const errors = R.errors
-  .filter((e) => e.lzLoss == null || e.lzLoss >= 1 || e.loss >= 60) // Leela doit confirmer, sauf grosse perte
+  .filter((e) => e.ply >= 4 && (e.times >= 2 || e.reach >= 3)) // pas les choix de 1er coup ni les essais isolés
+  .filter((e) => e.lzLoss == null || e.lzLoss >= 2 || e.loss >= 60) // Leela doit confirmer, sauf grosse perte
   .map((e) => {
     const mBest = e.masters.find((m) => m.san === e.best), mMine = e.masters.find((m) => m.san === e.move);
     const endBest = play(e.fen, e.bestLine), endMine = play(e.fen, e.mineLine);
@@ -40,15 +41,15 @@ const errors = R.errors
 
 // ---- armes ----------------------------------------------------------------------------------------------------------
 const weapons = R.weapons
-  .filter((w) => w.move !== w.mainMove && (w.lzGap == null || w.lzGap <= 3) && w.replies.length)
+  .filter((w) => w.move !== w.mainMove && w.games <= 30 && w.ply >= 4 && (w.lzGap == null || w.lzGap <= 3) && w.replies.length)
   .map((w) => {
     const fa = play(w.fen, [w.move]);
-    const reps = w.replies.map((r) => {
+    const reps = w.replies.filter((r) => r.p >= 8).map((r) => {
       const gain = r.cp - w.sf; // ce que la réponse rend, en centipions pour le joueur
-      const verdict = gain >= 80 ? `erreur : ${P(r.cp)} pour toi (${numbered(fa, r.line.slice(0, 5))})` : gain >= 40 ? `imprécision : ${P(r.cp)} pour toi` : `tient : ${P(r.cp)}`;
+      const verdict = gain >= 100 ? `erreur : ${P(r.cp)} pour toi (${numbered(fa, r.line.slice(0, 5))})` : gain >= 60 ? `imprécision : ${P(r.cp)} pour toi` : `tient : ${P(r.cp)}`;
       return { ...r, gain, verdict };
     });
-    const bad = reps.filter((r) => r.gain >= 40).reduce((a, r) => a + r.p, 0);
+    const bad = reps.filter((r) => r.gain >= 60).reduce((a, r) => a + r.p, 0);
     const endW = play(w.fen, w.pv);
     const gains = themes(w.fen, endW, w.side);
     const parts = [];
