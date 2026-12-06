@@ -46,7 +46,7 @@ const TABS: Array<[Tab, string, string]> = [
   ["faiblesses", "Faiblesses", "Trous, coups douteux, lignes trop courtes : du 1er au 15e coup"],
   ["armes", "Armes", "Coups rares et solides qui posent des problèmes"],
   ["entrainement", "S'entraîner", "Tes erreurs d'ouverture et la théorie, en répétition espacée"],
-  ["importer", "Importer", "Tes parties (Lichess, PGN) et tes bases ChessBase"],
+  ["importer", "Importer", "Tes parties (Lichess, PGN) et tes bases"],
 ];
 
 export default function RepertoirePage() {
@@ -306,7 +306,7 @@ export default function RepertoirePage() {
               <>
                 <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
                   <span>{base ? `${base.lines.length} lignes` : `${activeTree.games} parties`}{!base && progress ? ` · ${ENGINE_NAME} analyse tes parties… ${progress.done}/${progress.total}` : ""}{saveState === "saving" ? " · enregistrement…" : saveState === "error" ? " · échec de l'enregistrement" : ""}</span>
-                  <button type="button" disabled={activeTree.games === 0} onClick={download} className="ml-auto rounded-lg border border-line px-3 py-1.5 text-muted hover:text-text disabled:opacity-40" title="Fichier PGN avec variantes : ChessBase, Lichess, Chessable…">⬇ PGN pour ChessBase</button>
+                  <button type="button" disabled={activeTree.games === 0} onClick={download} className="ml-auto rounded-lg border border-line px-3 py-1.5 text-muted hover:text-text disabled:opacity-40" title="Fichier PGN avec variantes">⬇ Télécharger en PGN</button>
                 </div>
                 {activeTree.games === 0 && !ref
                   ? <div className="panel p-4 text-sm text-muted">Pas encore de partie avec les {COLOR_NAME[color]}. <a href="/play" className="text-neon underline">Joue une partie</a> ou importe tes parties.</div>
@@ -877,7 +877,7 @@ function BasesManager({ doc, onChange, onOpen }: { doc: BasesDoc | null; onChang
   if (!doc) return <section className="panel p-3 text-sm text-muted">Chargement de tes bases…</section>;
   return (
     <section className="panel flex flex-col gap-2 p-3" aria-label="Mes bases">
-      <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-neon">Mes bases (ChessBase, Lichess, Chessable…)</h2>
+      <h2 className="font-display text-sm font-semibold uppercase tracking-wide text-neon">Mes bases</h2>
       {doc.bases.length > 0 && (
         <ul className="flex flex-col gap-1">
           {doc.bases.map((b) => (
@@ -889,7 +889,7 @@ function BasesManager({ doc, onChange, onOpen }: { doc: BasesDoc | null; onChang
           ))}
         </ul>
       )}
-      <p className="text-[13px] text-muted">Importe ton répertoire tel que tu l'as construit (export PGN, variantes comprises). Chaque fin de variante devient une ligne (jusqu'à {BASE_LIMITS.lines} lignes, {BASE_LIMITS.plies} demi-coups).</p>
+      <p className="text-[13px] text-muted">Importe ton répertoire tel que tu l'as construit (fichier PGN, variantes comprises). Chaque fin de variante devient une ligne (jusqu'à {BASE_LIMITS.lines} lignes, {BASE_LIMITS.plies} demi-coups).</p>
       <div className="flex flex-wrap gap-2">
         <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nom (ex. Répertoire blancs)" maxLength={60} className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm" aria-label="Nom de la base" />
         <div className="flex gap-1" role="group" aria-label="Je joue">

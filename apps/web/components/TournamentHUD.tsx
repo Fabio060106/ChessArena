@@ -101,7 +101,7 @@ export const TournamentHUD = memo(function TournamentHUD(p: Props) {
       </header>
       {t.club && <a href={`/club/${t.club.slug}`} className="-mt-2 text-xs text-gold hover:underline">Club : {t.club.name}{t.membersOnly ? " · réservé aux membres" : ""} →</a>}
       {(t.status === "running" || t.status === "finished") && t.rounds.flat().some((m) => m.games.some((g) => g.result)) && (
-        <a href={`/api/tournaments/${t.id}/pgn`} download className="-mt-1 text-xs text-muted hover:text-text">⬇ Télécharger les parties (PGN, pour ChessBase)</a>
+        <a href={`/api/tournaments/${t.id}/pgn`} download className="-mt-1 text-xs text-muted hover:text-text">⬇ Télécharger les parties (PGN)</a>
       )}
       {p.pageLink !== false && t.status !== "cancelled" && (
         <a href={`/tournoi/${t.id}`} className="-mt-1 text-xs text-neon hover:underline">Page du tournoi : classement en direct, à partager à ton club →</a>

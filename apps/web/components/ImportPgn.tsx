@@ -16,7 +16,7 @@ export function ImportPgn({ onImported, count }: { onImported: () => void; count
   const [state, setState] = useState<{ kind: "idle" | "reading" | "sending" | "done" | "error"; text?: string; done?: number; total?: number }>({ kind: "idle" });
 
   const read = async (f: File) => {
-    if (f.size > MAX_FILE) { setState({ kind: "error", text: "Fichier trop gros (60 Mo au plus) : exporte seulement tes parties depuis ChessBase." }); return; }
+    if (f.size > MAX_FILE) { setState({ kind: "error", text: "Fichier trop gros (60 Mo au plus) : exporte seulement tes parties depuis ton logiciel." }); return; }
     setState({ kind: "reading" });
     try {
       const games = splitPgnGames(decodePgn(await f.arrayBuffer()));
@@ -60,7 +60,7 @@ export function ImportPgn({ onImported, count }: { onImported: () => void; count
         <h2 className="font-display text-base font-semibold">Importer un fichier PGN</h2>
         <p className="text-xs text-muted">
           {count ? `${count} partie${count > 1 ? "s" : ""} importée${count > 1 ? "s" : ""} depuis des fichiers PGN · ` : ""}
-          Tes parties de club et de tournoi, ou ta base ChessBase (Fichier → Exporter → PGN). Seuls les coups sont gardés.
+          Tes parties de club et de tournoi, ou ta base de parties (exportée en PGN). Seuls les coups sont gardés.
         </p>
       </div>
       <label className={`inline-flex w-fit cursor-pointer items-center gap-2 rounded-lg border border-neon/50 px-3 py-1.5 text-sm font-semibold text-neon hover:bg-neon/10 ${busy ? "pointer-events-none opacity-50" : ""}`}>

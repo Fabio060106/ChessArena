@@ -120,8 +120,7 @@ function LongWait({ onLeave }: { onLeave: () => void }) {
   return (
     <p className="rounded-lg border border-line bg-surface-2 p-2.5 text-sm">
       Personne pour l'instant ?{" "}
-      <a href="/ordinateur" onClick={onLeave} className="font-semibold text-neon underline">Joue contre l'ordinateur</a> en attendant,
-      ou <a href="/amis" onClick={onLeave} className="font-semibold text-neon underline">défie un ami par lien</a>.
+      <a href="/amis" onClick={onLeave} className="font-semibold text-neon underline">Défie un ami par lien</a> en attendant.
     </p>
   );
 }
