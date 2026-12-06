@@ -86,9 +86,18 @@ async function work(e) {
       let mine = spec.choices[key] ?? (q.path.length === 0 ? spec.start : null);
       if (!mine) {
         const best = ls[0]; if (!best) { busy--; continue; }
-        const ok = ls.filter((l) => best.cp - l.cp <= 30).map((l) => sanOf(fen, l.pv[0]));
-        const byGames = (s) => node.masters.find((m) => m.san === s)?.games ?? 0;
-        mine = ok.sort((a, b) => byGames(b) - byGames(a))[0];
+        // « le plus de chances » : parmi les coups à 35 centipions du meilleur, celui qui rapporte le plus de points en
+        // pratique. Score des maîtres avec ce coup, ramené vers l'estimation du moteur quand il y a peu de parties.
+        const winPct = (cp) => 100 / (1 + Math.exp(-0.00368208 * cp));
+        node.cands = ls.filter((l) => best.cp - l.cp <= 35).map((l) => {
+          const r = rows.find((x) => x[0] === l.pv[0]);
+          const g = r ? r[1] : 0;
+          const ms = r ? (100 * (turn === "w" ? r[2] + r[3] / 2 : r[4] + r[3] / 2)) / r[1] : null;
+          const eng = winPct(l.cp);
+          const est = ms == null ? eng : (g * ms + 30 * eng) / (g + 30);
+          return { san: sanOf(fen, l.pv[0]), cp: pov * l.cp, games: g, masters: ms == null ? null : Math.round(ms), est: Math.round(est * 10) / 10 };
+        });
+        mine = [...node.cands].sort((a, b) => b.est - a.est)[0].san;
       }
       node.choice = mine;
       if (q.path.length < MAX_PLY) { node.kids.push(mine); queue.push({ path: [...q.path, mine] }); }

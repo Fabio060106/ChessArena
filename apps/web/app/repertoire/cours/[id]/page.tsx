@@ -9,7 +9,7 @@ import { MasterTable } from "../../../../components/MasterTable";
 import { useSettings } from "../../../../lib/settings";
 import { asDoc, emptyDoc, type RepertoireDoc } from "../../../../lib/repertoire";
 import { loadMasterMeta, masterMoves, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
-import { chapters, courseLines, fenAfter, frSan, moveNumber, nodeAt, sansAt, SYMBOL_TEXT, type Course, type CourseNode } from "../../../../lib/course";
+import { arrowsAt, chapters, courseLines, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
 
 /**
  * Cours de répertoire « comme un livre » : l'arbre complet des variantes avec les signes et les commentaires du coach,
@@ -35,6 +35,11 @@ function CourseView() {
   const [drillOn, setDrillOn] = useState(false);
   const [drillChapter, setDrillChapter] = useState<string>("all");
   const dirty = useRef(false);
+  // niveau du joueur : choisi une fois, gardé sur cet appareil ; tant qu'il n'est pas choisi, tout l'arbre est montré
+  const [level, setLevelState] = useState<number | null>(null);
+  useEffect(() => { try { const v = Number(localStorage.getItem("arena.courseLevel")); if (v >= 1 && v <= 4) setLevelState(v); } catch { /* rien */ } }, []);
+  const setLevel = (v: number) => { setLevelState(v); setPath([]); setChapter(null); try { localStorage.setItem("arena.courseLevel", String(v)); } catch { /* rien */ } };
+  const lv = level ?? 4;
 
   useEffect(() => { fetch(`/courses/${id}.json`).then((r) => (r.ok ? r.json() : null)).then(setCourse).catch(() => setCourse(null)); }, [id]);
   useEffect(() => { void loadMasterMeta().then(setMeta); }, []);
@@ -61,24 +66,27 @@ function CourseView() {
       e.preventDefault();
       setPath((p) => {
         if (e.key === "ArrowLeft") return p.slice(0, -1);
-        if (e.key === "ArrowRight") return nodeAt(course.tree, p)?.k?.length ? [...p, 0] : p;
+        if (e.key === "ArrowRight") { const k = visibleKids(nodeAt(course.tree, p), lv)[0]; return k ? [...p, k.i] : p; }
         for (let d = p.length; d >= 1; d--) {
-          const parent = nodeAt(course.tree, p.slice(0, d - 1));
-          const n = parent?.k?.length ?? 0;
-          if (n > 1) { const i = (p[d - 1]! + (e.key === "ArrowDown" ? 1 : n - 1)) % n; return [...p.slice(0, d - 1), i]; }
+          const sib = visibleKids(nodeAt(course.tree, p.slice(0, d - 1)), lv);
+          if (sib.length > 1) {
+            const at = Math.max(0, sib.findIndex((x) => x.i === p[d - 1]));
+            const j = (at + (e.key === "ArrowDown" ? 1 : sib.length - 1)) % sib.length;
+            return [...p.slice(0, d - 1), sib[j]!.i];
+          }
         }
         return p;
       });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [course, tab]);
+  }, [course, tab, lv]);
 
   // le coup courant reste visible dans le texte
   useEffect(() => { document.querySelector("[data-current=true]")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [path]);
 
-  const lines = useMemo(() => (course ? courseLines(course) : []), [course]);
-  const chaps = useMemo(() => (course ? chapters(course) : []), [course]);
+  const lines = useMemo(() => (course ? courseLines(course, lv) : []), [course, lv]);
+  const chaps = useMemo(() => (course ? chapters(course, lv) : []), [course, lv]);
   const drillLines = useMemo(() => {
     const chosen = drillChapter === "all" ? lines : lines.filter((l) => { const c = chaps.find((x) => x.title === drillChapter); return c && c.path.every((v, i) => l.path[i] === v); });
     return chosen.map((l) => ({ key: l.key, rep: course?.id ?? "", name: l.name, moves: l.moves, note: l.note }));
@@ -99,6 +107,11 @@ function CourseView() {
           <p className="max-w-3xl text-sm text-muted">{course.intro}</p>
           <p className="text-xs text-muted">{lines.length} variantes · {learned} apprises</p>
         </div>
+        <div className={`mb-3 flex flex-wrap items-center gap-2 rounded-xl p-2 ${level == null ? "border border-gold/50 bg-gold/10" : "bg-surface-2/50"}`}>
+          <span className="text-sm font-semibold">{level == null ? "Ton niveau ? Le cours s'adapte :" : "Niveau du cours :"}</span>
+          {LEVELS.map((x) => <Chip key={x.v} on={level === x.v} onClick={() => setLevel(x.v)}>{x.label}</Chip>)}
+          <span className="text-xs text-muted">{level == null ? "Tout l'arbre est affiché tant que tu n'as pas choisi." : `${LEVELS[lv - 1]!.hint} · ${lines.length} variantes. Monte de niveau quand tu progresses.`}</span>
+        </div>
         <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1" role="tablist" aria-label="Rubriques du cours">
           {([["cours", "Le cours"], ["plans", "Plans et idées"], ["rejouer", `Rejouer les variantes (${lines.length})`]] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setDrillOn(false); }}
@@ -112,13 +125,14 @@ function CourseView() {
               <section className="mx-auto flex w-full flex-col gap-2 max-w-[min(100%,40dvh)] sm:max-w-[min(100%,52dvh)] lg:max-w-[min(100%,calc(100dvh_-_150px))]">
                 <GameBoard fen={fen} serverFen={fen} orientation={side} myColor={side} interactive={false} myTurn={false}
                   lastMove={lastUci} premoves={[]} theme={settings.boardTheme} pieceSet={settings.pieceSet} palette={settings.palette} coordinates={settings.coordinates}
-                  autoQueen onMove={() => false} onCancelPremoves={() => {}} arrows={[]} />
+                  autoQueen onMove={() => false} onCancelPremoves={() => {}} arrows={arrowsAt(sans, node, lv)} />
                 <div className="grid grid-cols-4 gap-1.5">
                   <NavBtn label="Début" onClick={() => setPath(rootPath)}>⏮</NavBtn>
                   <NavBtn label="Coup précédent" onClick={() => setPath((p) => p.slice(0, -1))}>◀</NavBtn>
-                  <NavBtn label="Coup suivant" onClick={() => setPath((p) => (nodeAt(course.tree, p)?.k?.length ? [...p, 0] : p))}>▶</NavBtn>
-                  <NavBtn label="Fin de la variante" onClick={() => setPath((p) => { let q = [...p]; while (nodeAt(course.tree, q)?.k?.length) q = [...q, 0]; return q; })}>⏭</NavBtn>
+                  <NavBtn label="Coup suivant" onClick={() => setPath((p) => { const k = visibleKids(nodeAt(course.tree, p), lv)[0]; return k ? [...p, k.i] : p; })}>▶</NavBtn>
+                  <NavBtn label="Fin de la variante" onClick={() => setPath((p) => { let q = [...p]; for (let k = visibleKids(nodeAt(course.tree, q), lv)[0]; k; k = visibleKids(nodeAt(course.tree, q), lv)[0]) q = [...q, k.i]; return q; })}>⏭</NavBtn>
                 </div>
+                <p className="text-center text-xs text-muted"><span className="text-win">vert</span> : la suite du cours · <span className="text-muted">gris</span> : les autres variantes · <span style={{ color: "#3b82f6" }}>bleu</span> : le plan · <span className="text-gold">orange</span> : l'idée du coach</p>
                 <p className="hidden text-center text-xs text-muted lg:block">Clavier : ← → pour avancer ou reculer · ↑ ↓ pour changer de variante</p>
               </section>
             </div>
@@ -135,14 +149,14 @@ function CourseView() {
               )}
               <section className="panel max-h-[70dvh] overflow-y-auto p-3 font-serif text-[15px] leading-relaxed lg:max-h-[calc(100dvh_-_260px)]" aria-label="Texte du cours">
                 {rootPath.length > 0 && <p className="mb-2 text-sm text-muted">{sansAt(course.tree, rootPath).map((s, i) => `${moveNumber(i, i === 0)}${frSan(s)}`).join(" ")}</p>}
-                <Block n={shown} path={rootPath} current={path} onPick={setPath} depth={0} />
+                <Block n={shown} path={rootPath} current={path} onPick={setPath} depth={0} level={lv} root={course.tree} />
               </section>
               {meta && masters.length > 0 && (
                 <details className="panel p-3 text-sm">
                   <summary className="cursor-pointer font-semibold">Ce que jouent les maîtres dans cette position</summary>
                   <div className="mt-2"><MasterTable meta={meta} moves={masters} side={side} highlight={new Set((node?.k ?? []).map((k) => k.m))} onPlay={(uci) => {
-                    const i = (node?.k ?? []).findIndex((k) => { try { const f = fenAfter([...sans, k.m]); return f.lastUci === uci; } catch { return false; } });
-                    if (i >= 0) setPath((p) => [...p, i]);
+                    const hit = visibleKids(node, lv).find((k) => { try { return fenAfter([...sans, k.node.m]).lastUci === uci; } catch { return false; } });
+                    if (hit) setPath((p) => [...p, hit.i]);
                   }} /></div>
                 </details>
               )}
@@ -196,12 +210,12 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
  * Une variante : les coups s'enchaînent sur une ligne tant qu'il n'y a qu'une suite ; à un embranchement, la ligne
  * principale continue et les autres suites s'ouvrent en dessous, en retrait, comme dans un livre.
  */
-function Block({ n, path, current, onPick, depth }: { n: CourseNode; path: number[]; current: number[]; onPick: (p: number[]) => void; depth: number }) {
+function Block({ n, path, current, onPick, depth, level, root }: { n: CourseNode; path: number[]; current: number[]; onPick: (p: number[]) => void; depth: number; level: number; root: CourseNode }) {
   const items: Array<{ node: CourseNode; path: number[] }> = [];
   let cur = n, p = path;
   if (path.length) items.push({ node: cur, path: p });
-  while (cur.k?.length === 1) { cur = cur.k[0]!; p = [...p, 0]; items.push({ node: cur, path: p }); }
-  const kids = cur.k ?? [];
+  for (let vk = visibleKids(cur, level); vk.length === 1; vk = visibleKids(cur, level)) { cur = vk[0]!.node; p = [...p, vk[0]!.i]; items.push({ node: cur, path: p }); }
+  const kids = visibleKids(cur, level);
   const isCur = (q: number[]) => q.length === current.length && q.every((v, i) => v === current[i]);
   return (
     <div className={depth ? "mt-1 border-l border-line/70 pl-3" : ""}>
@@ -216,14 +230,14 @@ function Block({ n, path, current, onPick, depth }: { n: CourseNode; path: numbe
               </button>
               {it.node.s && <span className="ml-0.5 font-sans text-[13px] text-gold" title={SYMBOL_TEXT[it.node.s]}>{it.node.s}</span>}
               {it.node.c && <span className="text-muted"> {it.node.c}</span>}
-              {it.node.x && <button type="button" onClick={() => onPick(it.node.x!)} className="ml-1 font-sans text-xs font-semibold text-neon hover:underline">voir →</button>}{" "}
+              {it.node.x && pathVisible(root, it.node.x, level) && <button type="button" onClick={() => onPick(it.node.x!)} className="ml-1 font-sans text-xs font-semibold text-neon hover:underline">voir →</button>}{" "}
             </Fragment>
           ))}
         </p>
       )}
       {kids.length > 1 && (
         <div className="mt-1 flex flex-col gap-1">
-          {kids.map((k, i) => <Block key={i} n={k} path={[...p, i]} current={current} onPick={onPick} depth={depth + (items.length || depth ? 1 : 0)} />)}
+          {kids.map(({ node: k, i }) => <Block key={i} n={k} path={[...p, i]} current={current} onPick={onPick} depth={depth + (items.length || depth ? 1 : 0)} level={level} root={root} />)}
         </div>
       )}
     </div>

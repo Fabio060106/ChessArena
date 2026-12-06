@@ -15,6 +15,12 @@ export interface CourseNode {
   c?: string;
   /** titre de la variante qui commence ici (chapitre ou sous-chapitre) */
   t?: string;
+  /** flèches explicatives du coach (cases uci, ex. « b3b7 ») */
+  a?: string[];
+  /** fin de variante : la suite du plan (SAN), montrée en flèches */
+  p?: string[];
+  /** niveau minimal pour voir cette suite : 1 (< 1600, par défaut), 2 (1600-2000), 3 (2000-2300), 4 (2300+) */
+  l?: number;
   /** transposition : chemin d'indices de la même position ailleurs dans le cours */
   x?: number[];
   /** suites : la première est la ligne principale */
@@ -34,6 +40,23 @@ export interface Course {
 
 /** Notation française des pièces (C, F, T, D, R) pour l'affichage. */
 export const frSan = (san: string) => san.replace(/[NBRQK]/g, (c) => ({ N: "C", B: "F", R: "T", Q: "D", K: "R" })[c]!);
+
+export const LEVELS: Array<{ v: number; label: string; hint: string }> = [
+  { v: 1, label: "Moins de 1600", hint: "les lignes principales et les plans" },
+  { v: 2, label: "1600 à 2000", hint: "les réponses fréquentes en plus" },
+  { v: 3, label: "2000 à 2300", hint: "les variantes secondaires sérieuses" },
+  { v: 4, label: "2300 et plus", hint: "tout l'arbre, jusqu'aux finesses" },
+];
+/** Suites visibles à un niveau, avec leur indice d'origine (les chemins restent ceux de l'arbre complet). */
+export function visibleKids(n: CourseNode | null | undefined, level: number): Array<{ node: CourseNode; i: number }> {
+  return (n?.k ?? []).map((node, i) => ({ node, i })).filter((x) => (x.node.l ?? 1) <= level);
+}
+/** Le chemin est-il entièrement visible à ce niveau ? */
+export function pathVisible(root: CourseNode, path: readonly number[], level: number): boolean {
+  let n: CourseNode | undefined = root;
+  for (const i of path) { n = n?.k?.[i]; if (!n || (n.l ?? 1) > level) return false; }
+  return true;
+}
 
 export const SYMBOL_TEXT: Record<string, string> = {
   "=": "égalité", "⩲": "léger avantage blanc", "⩱": "léger avantage noir", "±": "net avantage blanc", "∓": "net avantage noir",
@@ -73,33 +96,34 @@ export function moveNumber(ply: number, force: boolean): string {
 export interface CourseLine { key: string; name: string; moves: string; note: string; path: number[] }
 
 /** Toutes les lignes du cours (de la racine à chaque fin de variante), nommées par leurs titres de chapitre. */
-export function courseLines(course: Course): CourseLine[] {
+export function courseLines(course: Course, level = 4): CourseLine[] {
   const out: CourseLine[] = [];
   const walk = (n: CourseNode, path: number[], sans: string[], titles: string[], notes: string[]) => {
     const t = n.t ? [...titles, n.t] : titles;
     const c = n.c ? [...notes, n.c] : notes;
-    if (!n.k?.length) {
+    const kids = visibleKids(n, level);
+    if (!kids.length) {
       if (n.x) return; // transposition : la ligne est déjà dans le cours
       const tail = sans.slice(-2).map((s, i, a) => { const ply = sans.length - a.length + i; return `${moveNumber(ply, i === 0)}${s}`; }).join(" ");
       out.push({ key: `${course.id}:${sans.join(" ")}`, name: `${t.slice(-2).join(" · ") || course.title} — ${tail}`, moves: sans.join(" "), note: c.slice(-2).join(" ") || course.intro, path });
       return;
     }
-    n.k.forEach((k, i) => walk(k, [...path, i], [...sans, k.m], t, c));
+    kids.forEach(({ node: k, i }) => walk(k, [...path, i], [...sans, k.m], t, c));
   };
   walk(course.tree, [], [], [], []);
   return out;
 }
 
 /** Chapitres : les premiers nœuds titrés sous la racine (ou ses suites directes). */
-export function chapters(course: Course): Array<{ title: string; path: number[]; lines: number }> {
-  const lines = courseLines(course);
+export function chapters(course: Course, level = 4): Array<{ title: string; path: number[]; lines: number }> {
+  const lines = courseLines(course, level);
   const out: Array<{ title: string; path: number[]; lines: number }> = [];
   const walk = (n: CourseNode, path: number[]) => {
     if (n.t && path.length) { out.push({ title: n.t, path, lines: lines.filter((l) => path.every((v, i) => l.path[i] === v)).length }); return; }
-    n.k?.forEach((k, i) => walk(k, [...path, i]));
+    visibleKids(n, level).forEach(({ node: k, i }) => walk(k, [...path, i]));
   };
   walk(course.tree, []);
-  return out;
+  return out.filter((c) => c.lines > 0);
 }
 
 /** Vérifie que tous les coups du cours sont légaux (renvoie les chemins fautifs). */
@@ -114,4 +138,21 @@ export function invalidMoves(course: Course): string[] {
   };
   walk(course.tree, new Chess(), []);
   return bad;
+}
+
+/** Flèches d'une position : la suite principale du cours (vert), les autres suites (gris), le plan en fin de variante
+ * (bleu) et les flèches du coach (orange). */
+export function arrowsAt(sans: readonly string[], node: CourseNode | null, level: number): Array<{ from: string; to: string; color: string }> {
+  if (!node) return [];
+  const out: Array<{ from: string; to: string; color: string }> = [];
+  const c = new Chess(); for (const s of sans) c.move(s);
+  const uciOf = (fen: string, san: string) => { try { const m = new Chess(fen).move(san); return { from: m.from, to: m.to }; } catch { return null; } };
+  const kids = visibleKids(node, level);
+  kids.forEach((k, j) => { const u = uciOf(c.fen(), k.node.m); if (u) out.push({ ...u, color: j === 0 ? "#22c55e" : "#94a3b8" }); });
+  if (!kids.length && node.p?.length) {
+    const d = new Chess(c.fen());
+    for (const s of node.p.slice(0, 3)) { try { const m = d.move(s); out.push({ from: m.from, to: m.to, color: "#3b82f6" }); } catch { break; } }
+  }
+  for (const a of node.a ?? []) out.push({ from: a.slice(0, 2), to: a.slice(2, 4), color: "#f59e0b" });
+  return out;
 }

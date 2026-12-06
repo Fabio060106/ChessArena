@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import type { RepertoireResponse } from "@chessarena/shared";
+import { courseLines } from "../../../../lib/course";
 import { PageHeader } from "../../../../components/PageHeader";
 import { GameBoard } from "../../../../components/GameBoard";
 import { MoveNav } from "../../../../components/MoveNav";
@@ -108,6 +109,14 @@ function RepertoireBook() {
   // première ligne affichée par défaut
   useEffect(() => { if (rep && !shown) setShown({ moves: course?.structures[0]?.moves ?? rep.lines[0]!.moves, label: course?.structures[0]?.title ?? rep.lines[0]!.name }); }, [rep, course, shown]);
 
+  // cours complet (arbre de variantes) quand il existe pour ce répertoire
+  const [fullCourse, setFullCourse] = useState<number | null>(null);
+  useEffect(() => {
+    if (!rep) return;
+    let off = false;
+    void fetch(`/courses/${rep.id}.json`).then((r) => (r.ok ? r.json() : null)).then((c) => { if (!off && c?.tree) setFullCourse(courseLines(c).length); }).catch(() => {});
+    return () => { off = true; };
+  }, [rep]);
   const steps = useMemo(() => (shown ? replayFromSans(shown.moves.split(" ")) : replayFromSans([])), [shown]);
   const last = steps.length - 1;
   const cur = ply < 0 || ply > last ? last : ply;
@@ -167,6 +176,12 @@ function RepertoireBook() {
           </section>
         </div>
         <aside className="flex min-w-0 flex-col gap-3">
+          {fullCourse && (
+            <a href={`/repertoire/cours/${rep.id}`} className="panel flex items-center justify-between gap-3 border-gold/60 bg-gold/10 p-3 hover:bg-gold/15">
+              <span><b className="font-display">Le cours complet</b><span className="block text-xs text-muted">{fullCourse} variantes et sous-variantes, signes de livre, flèches explicatives, plans, et toutes les lignes à rejouer. Adapté à ton niveau.</span></span>
+              <span className="shrink-0 text-sm font-semibold text-gold">Ouvrir →</span>
+            </a>
+          )}
           <section className="panel p-3">
             <p className="text-xs text-muted">{side === "w" ? "Répertoire avec les Blancs" : "Répertoire avec les Noirs"} · {mode === "keep" ? "ouverture à garder et approfondir" : "nouvelle ouverture à apprendre"}</p>
             <h1 className="font-display text-lg font-bold">{rep.title}</h1>
