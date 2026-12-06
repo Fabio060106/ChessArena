@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type { Color, RepertoireResponse } from "@chessarena/shared";
 import { GameBoard } from "../../components/GameBoard";
 import { ImportLichess } from "../../components/ImportLichess";
+import { PrepPanel } from "../../components/PrepPanel";
 import { ImportPgn } from "../../components/ImportPgn";
 import { OwnGamesList } from "../../components/OwnGamesList";
 import { OpeningAdvice } from "../../components/OpeningAdvice";
@@ -38,8 +39,9 @@ const COLOR_NAME = { w: "Blancs", b: "Noirs" } as const;
  * ChessBase), et cinq rubriques claires : l'explorer (avec la base de maîtres à chaque position), les faiblesses
  * du 1er au 15e coup, les armes, l'entraînement, l'import.
  */
-type Tab = "explorer" | "faiblesses" | "armes" | "entrainement" | "importer";
+type Tab = "prepa" | "explorer" | "faiblesses" | "armes" | "entrainement" | "importer";
 const TABS: Array<[Tab, string, string]> = [
+  ["prepa", "Ma prépa", "Tes coups à corriger et tes armes dans les positions théoriques (Stockfish, Leela, Maia)"],
   ["explorer", "Explorer", "L'arbre de ton répertoire, coup par coup, avec la base de maîtres"],
   ["faiblesses", "Faiblesses", "Trous, coups douteux, lignes trop courtes : du 1er au 15e coup"],
   ["armes", "Armes", "Coups rares et solides qui posent des problèmes"],
@@ -253,6 +255,8 @@ export default function RepertoirePage() {
                 <OwnGamesList games={resp.games} />
               </div>
             )}
+
+            {tab === "prepa" && <PrepPanel onShow={(sans, c) => { setSource("games"); setColor(c); show(sans); }} />}
 
             {tab === "faiblesses" && (
               activeTree.games === 0
