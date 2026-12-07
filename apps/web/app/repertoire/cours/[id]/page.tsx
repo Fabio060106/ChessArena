@@ -10,7 +10,7 @@ import { RefGames } from "../../../../components/MasterExplorer";
 import { Chess } from "chess.js";
 import { useSettings } from "../../../../lib/settings";
 import { asDoc, emptyDoc, type RepertoireDoc } from "../../../../lib/repertoire";
-import { baseGames, loadMasterMeta, masterMoves, type BaseGame, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
+import { baseGames, loadMasterMeta, masterEval, masterMoves, scoreFor, type BaseGame, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
 import { arrowsAt, chapters, courseLines, uncovered, type Uncovered, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
 
 /**
@@ -97,12 +97,34 @@ function CourseView() {
     return chosen.map((l) => ({ key: l.key, rep: course?.id ?? "", name: l.name, moves: l.moves, note: l.note }));
   }, [lines, chaps, drillChapter, course]);
 
+  // « pas encore couvert » : seulement les coups adverses qui valent d'être préparés — joués par les maîtres
+  // (au moins 8 parties) et pas clairement mauvais selon l'évaluation précalculée quand elle existe
+  const rawGaps = useMemo<Uncovered[]>(() => (course && games.length ? uncovered(course, games, lv) : []), [course, games, lv]);
+  const [gaps, setGaps] = useState<Uncovered[]>([]);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const keep: Uncovered[] = [];
+      for (const g of rawGaps) {
+        const { fen } = fenAfter(g.before);
+        const mv = (await masterMoves(fen)).find((m) => m.san === g.move);
+        if (!mv || mv.games < 8) continue;
+        const c = new Chess(fen); c.move(g.move);
+        const ev = await masterEval(c.fen());
+        if (ev) { const forUs = course?.side === "w" ? ev[0] : -ev[0]; if (forUs > 90) continue; }
+        else if (scoreFor(mv, course?.side === "w" ? "b" : "w") < 35) continue;
+        keep.push(g);
+      }
+      if (live) setGaps(keep);
+    })();
+    return () => { live = false; };
+  }, [rawGaps, course]);
+
   if (course === undefined) return <main className="arena-app"><PageHeader title="Cours" active="/repertoire" /><p className="p-6 text-sm text-muted">Chargement du cours…</p></main>;
   if (!course) return <main className="arena-app"><PageHeader title="Cours" active="/repertoire" /><p className="p-6 text-sm text-muted">Ce cours n'existe pas.</p></main>;
   const side: Color = course.side;
   const rootPath = chapter ?? [];
   const shown = nodeAt(course.tree, rootPath)!;
-  const gaps: Uncovered[] = course && games.length ? uncovered(course, games, lv) : [];
   const learned = lines.filter((l) => doc.drills?.[l.key]?.streak).length;
 
   return (
@@ -204,10 +226,10 @@ function CourseView() {
         {tab === "manque" && (
           <section className="panel flex flex-col gap-2 p-4">
             <h2 className="font-display text-lg font-semibold">Ce que tes parties rencontrent et que le cours ne couvre pas encore</h2>
-            <p className="text-sm text-muted">D'après tes parties importées avec les {side === "w" ? "Blancs" : "Noirs"}. Tout le reste de tes parties est dans le cours.</p>
+            <p className="text-sm text-muted">D'après tes parties importées avec les {side === "w" ? "Blancs" : "Noirs"}. Seuls les coups adverses sérieux sont listés : les écarts de ta part et les coups faibles de l'adversaire ne comptent pas.</p>
             {gaps.map((g) => (
               <div key={g.path.join(".") + g.move} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line/60 py-2 text-sm">
-                <span>Après <b>{g.before.map((m, i) => `${moveNumber(i, i === 0)}${frSan(m)}`).join(" ") || "le début"}</b>, {g.mine ? <>tu as joué <b className="text-danger">{frSan(g.move)}</b> au lieu de <b className="text-win">{g.expected.map(frSan).join(" ou ")}</b></> : <>ton adversaire a joué <b>{frSan(g.move)}</b>, que le cours ne traite pas</>} ({g.count} fois)</span>
+                <span>Après <b>{g.before.map((m, i) => `${moveNumber(i, i === 0)}${frSan(m)}`).join(" ") || "le début"}</b>, ton adversaire a joué <b>{frSan(g.move)}</b>, un coup sérieux que le cours ne traite pas encore ({g.count} fois)</span>
                 <button type="button" onClick={() => { setTab("cours"); setChapter(null); setPath(g.path); }} className="text-xs font-semibold text-neon hover:underline">Voir dans le cours →</button>
               </div>
             ))}

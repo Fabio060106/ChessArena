@@ -1,7 +1,7 @@
 // Construit l'arbre d'un cours de répertoire : à nos coups, le choix du cours (imposé par SPEC, sinon le coup le plus
 // joué par les maîtres parmi ceux que Stockfish juge à 30 centipions du meilleur) ; aux coups adverses, toutes les
 // réponses importantes chez les maîtres (et le meilleur coup de Stockfish s'il manque), jusqu'à la sortie de la théorie.
-// Usage : npx tsx scripts/prep/course-build.mjs <spec.json> <out.json> [--depth 20] [--max-ply 22] [--cap 450]
+// Usage : npx tsx scripts/prep/course-build.mjs <spec.json> <out.json> [--depth 20] [--max-ply 22] [--cap 450] [--share 0.04] [--replies 5]
 // spec.json : { side, start: "d4", choices: { "<coups SAN depuis le départ>": "<notre coup>" } }
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -13,6 +13,9 @@ const [SPEC, OUT] = process.argv.slice(2);
 const args = process.argv.slice(4);
 const opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
 const DEPTH = Number(opt("--depth", "20")), MAX_PLY = Number(opt("--max-ply", "22")), CAP = Number(opt("--cap", "450"));
+const SHARE = Number(opt("--share", "0.04")), NREP = Number(opt("--replies", "5"));
+// hors base : jusqu'où on suit les meilleures réponses du moteur, et l'écart admis pour la 2e réponse
+const ENGINE_UNTIL = Number(opt("--engine-until", "12")), DEEP_GAP = Number(opt("--deep-gap", "25")), THEORY_MIN = Number(opt("--theory-min", "10"));
 const spec = JSON.parse(readFileSync(SPEC, "utf8"));
 const ROOT = new URL("../..", import.meta.url).pathname;
 const CACHE = `${OUT}.cache.json`;
@@ -110,15 +113,16 @@ async function work(e) {
       if (q.path.length < MAX_PLY) { node.kids.push(mine); queue.push({ path: [...q.path, mine] }); }
     } else {
       // réponses adverses : les coups importants chez les maîtres, + le meilleur coup du moteur
-      const min = q.path.length === 1 ? Math.max(250, total * 0.004) : q.path.length === 2 ? Math.max(300, total * 0.015) : Math.max(8, total * 0.04);
-      const reps = rows.filter((r) => r[1] >= min).slice(0, q.path.length <= 2 ? 7 : 5).map((r) => sanOf(fen, r[0]));
+      const min = q.path.length === 1 ? Math.max(250, total * 0.004) : q.path.length === 2 ? Math.max(300, total * 0.015) : Math.max(8, total * SHARE);
+      const reps = rows.filter((r) => r[1] >= min).slice(0, q.path.length <= 2 ? 7 : NREP).map((r) => sanOf(fen, r[0]));
       const sfBest = node.sf[0]?.san;
-      if (sfBest && !reps.includes(sfBest) && (total >= 10 || q.path.length < 4)) reps.push(sfBest);
-      node.theory = total >= 10;
+      if (sfBest && !reps.includes(sfBest) && (total >= THEORY_MIN || q.path.length < 4)) reps.push(sfBest);
+      node.theory = total >= THEORY_MIN;
       for (const x of spec.extra?.[key] ?? []) if (!reps.includes(x)) reps.push(x);
       // sortie précoce de la base de maîtres : on continue avec les meilleurs coups du moteur jusqu'au 6e coup environ
-      if (!node.theory && q.path.length < 12) { for (const l of node.sf.slice(0, 2)) if (l.san && Math.abs(l.cp - node.sf[0].cp) <= 40 && !reps.includes(l.san)) reps.push(l.san); }
-      if (q.path.length < MAX_PLY && (node.theory || q.path.length < 12)) for (const s of reps) { node.kids.push(s); queue.push({ path: [...q.path, s] }); }
+      // puis, plus loin, la meilleure réponse et la 2e si elle la vaut presque (les deux plans que l'adversaire peut choisir)
+      if (!node.theory && q.path.length < ENGINE_UNTIL) { const gap = q.path.length < 12 ? 40 : DEEP_GAP; for (const l of node.sf.slice(0, 2)) if (l.san && Math.abs(l.cp - node.sf[0].cp) <= gap && !reps.includes(l.san)) reps.push(l.san); }
+      if (q.path.length < MAX_PLY && (node.theory || q.path.length < ENGINE_UNTIL)) for (const s of reps) { node.kids.push(s); queue.push({ path: [...q.path, s] }); }
     }
     if (nodes.size % 20 === 0) console.log(`${nodes.size} positions · file ${queue.length} · ${Math.round((Date.now() - t0) / 60000)} min · ${key}`);
     busy--;

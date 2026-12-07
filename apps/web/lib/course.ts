@@ -180,6 +180,7 @@ export function uncovered(course: Course, games: ReadonlyArray<{ color: "w" | "b
       const hit = kids.find((k) => k.node.m === sans[i]);
       if (!hit) {
         const mine = (i % 2 === 0) === (course.side === "w");
+        if (mine) break; // le joueur a quitté le répertoire de lui-même : ce n'est pas un trou du cours
         const key = `${path.join(".")}|${sans[i]}`;
         const u = map.get(key) ?? { path: [...path], before: sans.slice(0, i), move: sans[i]!, mine, count: 0, expected: kids.map((k) => k.node.m) };
         u.count++; map.set(key, u);
