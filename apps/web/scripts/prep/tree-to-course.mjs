@@ -27,7 +27,17 @@ const sym = (cp) => {
 const evalOf = (n) => n?.sf?.[0]?.cp ?? null;
 
 const fenOf = (sans) => { const c = new Chess(); for (const m of sans) c.move(m); return c.fen(); };
-const playPv = (fen, pv, n) => { const c = new Chess(fen); const out = []; for (const m of pv.slice(0, n)) { try { out.push(c.move(m).san); } catch { break; } } return { sans: out, fen: c.fen() }; };
+// suite du moteur : n demi-coups, prolongée tant que le dernier coup est une prise ou un échec (position calme pour le bilan)
+const playPv = (fen, pv, n) => {
+  const c = new Chess(fen); const out = [];
+  for (let i = 0; i < pv.length; i++) {
+    let m; try { m = c.move(pv[i]); } catch { break; }
+    out.push(m.san);
+    if (i + 1 >= n && !m.captured && !m.san.includes("+")) break;
+    if (i + 1 >= n + 3) break;
+  }
+  return { sans: out, fen: c.fen() };
+};
 const join = (xs) => xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} et ${xs[xs.length - 1]}`;
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 /** cases à mettre en évidence : avant-postes blancs (vert), faiblesses noires (rouge), roi noir exposé (orange) */
@@ -43,13 +53,14 @@ function marksOf(fen) {
 /** bilan d'une fin de ligne : atouts durables des deux camps */
 function bilan(fen, cp) {
   const P = portrait(fen);
-  const w = P.w.filter((t) => t.weight >= 4).slice(0, 2).map((t) => t.text), b = P.b.filter((t) => t.weight >= 4).slice(0, 2).map((t) => t.text);
+  const keep = (t) => t.weight >= 4 && !/isolé (blanc|noir) [ah]/.test(t.text);
+  const w = P.w.filter(keep).slice(0, 2).map((t) => t.text), b = P.b.filter(keep).slice(0, 2).map((t) => t.text);
   const parts = [];
-  if (w.length) parts.push(`côté blanc : ${join(w)}`);
-  if (b.length) parts.push(`côté noir : ${join(b)}`);
+  if (w.length) parts.push(`atouts blancs : ${join(w)}`);
+  if (b.length) parts.push(`atouts noirs : ${join(b)}`);
   if (!parts.length) return null;
-  const v = cp == null ? "" : Math.abs(cp) < 30 ? " La position est équilibrée, mais c'est aux Noirs de prouver qu'ils tiennent." : cp > 0 ? " Les Blancs gardent l'initiative." : " Attention : les Noirs ont les meilleures chances ici, à jouer avec précision.";
-  return `Bilan, ${parts.join(" ; ")}.${v}`;
+  const v = cp == null ? "" : Math.abs(cp) < 30 ? " Position équilibrée : la partie se jouera sur ces atouts." : cp > 0 ? " Les Blancs gardent l'initiative." : " Attention : ici les Noirs ont les meilleures chances, à jouer avec précision.";
+  return `Bilan. ${cap(parts.join(" ; "))}.${v}`;
 }
 const lines = [];
 const idx = new Map(); // chemin SAN → chemin d'indices
@@ -101,7 +112,7 @@ function build(path, ip = [], plevel = 1) {
   if (note?.s) out.s = note.s;
   if (note?.a) out.a = note.a; // flèches du coach : ["b3b7", ...]
   // une déviation noire sans texte du coach : ce qu'elle change, mesuré au bout de sa ligne principale
-  if (!out.c && parent && parent.turn !== side && (parent.kids?.length ?? 0) > 1 && n) {
+  if (!out.c && parent && parent.turn !== side && (parent.kids?.length ?? 0) > 1 && n && path.length >= 5 && (ip[ip.length - 1] ?? 0) > 0) {
     let q = path, m = n;
     while (m?.kids?.length) { q = [...q, m.kids[0]]; m = by.get(q.join(" ")); }
     const end = m?.sf?.[0]?.pv ? playPv(fenOf(q), m.sf[0].pv, 8).fen : fenOf(q);
@@ -124,6 +135,7 @@ function build(path, ip = [], plevel = 1) {
     const pv = n?.sf?.[0]?.pv ?? [];
     const fen = fenOf(path);
     const ext = playPv(fen, pv, 8);
+    const extEval = evalOf(n);
     if (ext.sans.length >= 2) {
       let cur = out;
       ext.sans.forEach((m, i) => {
