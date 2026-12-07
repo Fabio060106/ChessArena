@@ -170,11 +170,11 @@
   "t": "1…d5 2.Ff4"
  },
  "d4 d5 Bf4": {
-  "c": "Contre 1…d5, le fou sort aussi tout de suite."
+  "c": "Contre 1…d5, même réflexe : le fou sort avant e3. Tu retrouveras souvent les positions du chapitre 1…Cf6 par transposition. La vraie différence, c'est que les Noirs peuvent frapper d4 par …c5 avant même d'avoir sorti le cavalier g8."
  },
  "d4 d5 Bf4 c5": {
   "t": "2…c5",
-  "c": "La réaction la plus agressive : les Noirs frappent d4 avant que le cavalier ne soit en f6."
+  "c": "La réaction la plus directe : les Noirs attaquent d4 tout de suite. 3.e3 tient tout. Bonne nouvelle : sans cavalier en f6, il n'y a pas encore de …Ch5 pour menacer ton fou."
  },
  "d4 d5 Bf4 c5 e3 cxd4 exd4": {
   "c": "Même structure que la Caro-Kann échange (1.e4 c6 2.d4 d5 3.exd5 cxd5), côté Blancs, avec ton fou déjà en f4 : colonne e, case e5, Fd3 et Db3 dès que le fou c8 quitte la défense de b7."
@@ -186,7 +186,8 @@
   "c": "Contre …Fg4, Cbd2 puis Fe2 : on ne se laisse pas clouer, et h3 posera la question au fou au bon moment."
  },
  "d4 d5 Bf4 e6": {
-  "t": "2…e6"
+  "t": "2…e6",
+  "c": "Les Noirs préparent …Fd6 pour contester ton fou. 3.e3, puis Cf3. Si …Fd6 arrive avant …Cf6, l'échange Fxf4 exf4 te laisse un pion f4 qui tient e5, et avec le cavalier noir encore en g8, h4 et Dd2 deviennent un vrai plan d'attaque."
  },
  "d4 d5 Bf4 e6 e3 Bd6 Nf3 Bxf4 exf4": {
   "c": "Comme dans la ligne 1…Cf6 : le pion f4 tient e5. Ici le cavalier noir n'est pas encore en f6, ce qui permet h4 et Dd2 avec un plan d'attaque rapide."
@@ -207,7 +208,8 @@
   "c": "h3 avant tout : le fou f4 doit pouvoir rester sur sa diagonale contre …e5 et …Ch5."
  },
  "d4 f5": {
-  "t": "1…f5 (Hollandaise)"
+  "t": "1…f5 (Hollandaise)",
+  "c": "Contre la Hollandaise, le Londres n'est pas un pis-aller, c'est la meilleure réponse pratique : chez les maîtres, 2.Ff4 gagne deux parties sur trois (sur 50 parties), plus que toutes les autres. Le fou contrôle e5, la case dont les Noirs ont besoin pour …e5 ou pour un cavalier, et le pion f5 ne le gêne en rien."
  },
  "d4 f5 Bf4 Nf6 e3 g6 h4": {
   "c": "Contre la Leningrad, h4 ! : h5 menace d'ouvrir la colonne h, et la diagonale e8-h5 affaiblie par …f5 rend l'attaque dangereuse."
@@ -329,5 +331,25 @@
  },
  "d4 Nf6 Bf4 b6 e3 Bb7 c4": {
   "c": "On prend de l'espace pendant que le fou b7 vise e4 : c4 puis Cc3, et le fou noir se heurte à un centre solide. C'est le premier choix des deux moteurs. Garde en tête h3, qui offre au fou f4 la case h2 contre …Ch5."
+ },
+ "d4 d5 Bf4 c5 e3 Nc6 Nf3": {
+  "c": "Le développement naturel. Contre …Fg4, la recette du chapitre 1…Cf6 s'applique : c3 puis Db3 contre b7. Une nuance à connaître : ici, les Noirs répondent parfois …Dd7 puis …c4, qui chasse ta dame. Elle revient en d1 sans drame, mais le centre se ferme et le jeu devient plus lent : c'est alors la poussée e4 qu'il faut préparer."
+ },
+ "d4 d5 Bf4 c5 e3 cxd4 exd4 Nc6 c3": {
+  "c": "c3 d'abord : d4 est soutenu, et la dame pourra venir en b3. Contre …Ff5, le plan est simple : Fe2, Cf3, O-O, puis Ch4 pour chasser le fou ou Db3 dès que b7 manque de défenseurs."
+ },
+ "d4 f5 Bf4 Nf6 e3 d6": {
+  "c": "Contre …d6, qui prépare …e5, on prend l'espace avec c4 et Cc3. Ton fou f4 freine la poussée …e5 ; sans elle, la Hollandaise noire manque d'air et les Noirs doivent trouver un autre plan."
+ },
+ "d4 c5 d5 e5": {
+  "h": {
+   "c4": "g",
+   "b5": "g"
+  },
+  "a": [
+   "b1d2",
+   "d2c4"
+  ],
+  "c": "Les Noirs bloquent le centre : c'est la structure de la Benoni tchèque, mais sans ton pion en c4, et la case c4 reste libre pour un cavalier. e4 fixe tout ; ton plan se joue à l'aile dame (a4, Cd2-c4, la case b5), tandis que les Noirs n'ont qu'une rupture, …f5, longue à préparer."
  }
 }
