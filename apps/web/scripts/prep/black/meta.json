@@ -1,0 +1,40 @@
+{
+ "id": "noirs",
+ "title": "Répertoire noir : Sicilienne …e6 et gambit Benko",
+ "intro": "Un répertoire complet avec les Noirs, construit sur ce que tu joues déjà. Contre 1.e4, la Sicilienne avec 2…e6 et la variante Kan (4…a6) : une structure souple, où les Noirs gardent tous leurs choix (…Dc7, …b5, …Fc5, le hérisson) et où les Blancs ont peu de lignes forcées à imposer. Contre 1.d4, …Cf6 et …c5 : le gambit Benko contre 2.c4, et …Db6 contre le Londres. Chaque variante va jusqu'au bout de la théorie, puis se prolonge par la suite logique (en italique) et un bilan de la position.",
+ "ideas": [
+  "Dans la Kan, …a6 est un coup d'attente utile : il contrôle b5 (plus de Cb5 ni de Fb5+ gênants), prépare …b5 et …Fb7, et laisse le fou f8 choisir sa case selon le plan blanc (c5, e7, b4 ou d6).",
+  "La dame noire va presque toujours en c7 : elle surveille e5 et la colonne c, et soutient …b5. Le roi peut attendre au centre tant que le centre reste fermé.",
+  "Contre la structure Maroczy (c4 et e4), le hérisson : pions a6, b6, d6, e6, pièces derrière, et les ruptures …b5 ou …d5 au bon moment. C'est une défense active, pas passive.",
+  "Dans le Benko, le pion b sacrifié achète deux colonnes ouvertes (a et b) et la grande diagonale pour le fou g7. Les Noirs ne cherchent pas à récupérer le pion vite : la pression dure jusqu'en finale, où elle est souvent la plus forte.",
+  "Contre le Londres, frapper tôt : …c5 et …Db6 visent b2 avant que la pyramide blanche ne soit en place."
+ ],
+ "plans": [
+  {
+   "title": "La Kan : la position de départ",
+   "line": "1.e4 c5 2.Cf3 e6 3.d4 cxd4 4.Cxd4 a6",
+   "text": "Les Noirs n'ont pris aucun engagement : le cavalier b8 peut aller en c6 ou d7, le fou f8 en c5, e7, b4 ou d6. Contre chaque plan blanc, ils choisissent la mise en place qui le gêne le plus. C'est tout l'intérêt de la Kan à ton niveau : ton adversaire doit connaître ses lignes, toi tu joues des schémas."
+  },
+  {
+   "title": "Contre 5.Fd3 : ton idée …Fc5",
+   "line": "1.e4 c5 2.Cf3 e6 3.d4 cxd4 4.Cxd4 a6 5.Fd3 Fc5 6.Cb3 Fa7",
+   "text": "Le fou f8 sort en c5, chasse le cavalier d4 et se replie en a7, d'où il vise f2 pour toute la partie. C'est le …Fc5 que tu aimes, mais dans une version plus saine : avec …a6 déjà joué, le fou a sa case de retraite et les Blancs n'ont pas de Cb5 gênant."
+  },
+  {
+   "title": "Contre c4 : le hérisson",
+   "line": "1.e4 c5 2.Cf3 e6 3.d4 cxd4 4.Cxd4 a6 5.c4 Cf6 6.Cc3 Fb4",
+   "text": "Contre la structure Maroczy, …Fb4 cloue le cavalier c3 et met e4 sous pression tout de suite. Si les Blancs consolident, les Noirs se replient en hérisson (…d6, …b6, …Fb7, …Cbd7) et préparent …b5 ou …d5."
+  },
+  {
+   "title": "Le gambit Benko",
+   "line": "1.d4 Cf6 2.c4 c5 3.d5 b5 4.cxb5 a6 5.bxa6 Fxa6",
+   "text": "Un pion de moins, mais les colonnes a et b sont ouvertes et le fou g7 viendra peser sur la grande diagonale. Si les Blancs jouent e4, l'échange …Fxf1 les prive du roque. Plan : …d6, …g6, …Fg7, …O-O, …Cbd7, …Da5 et les tours en a8 et b8. Les finales sont souvent agréables pour les Noirs malgré le pion de moins : la pression sur a2 et b2 ne disparaît pas avec les dames."
+  },
+  {
+   "title": "Contre le Londres : …Db6 tout de suite",
+   "line": "1.d4 Cf6 2.Ff4 c5 3.e3 Db6",
+   "text": "La dame frappe b2 avant que les Blancs n'aient joué Cbd2 ou Db3. Chez les maîtres, les Blancs ne gagnent presque jamais cette position (3 parties sur 27). Tu connais le Londres de l'intérieur : sers-t'en contre ceux qui le jouent en pilote automatique."
+  }
+ ],
+ "source": "Arbre calculé par Stockfish 19 (profondeur 18 à 20, trois meilleurs coups à chaque position) et vérifié par Leela ; fréquences et résultats de la base de maîtres (246 368 parties lentes et rapides entre joueurs de 2200 Elo et plus, jusqu'à novembre 2026)."
+}

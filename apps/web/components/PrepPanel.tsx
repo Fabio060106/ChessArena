@@ -68,6 +68,10 @@ export function PrepPanel({ onShow, account }: { onShow: (sans: string[], side: 
           <span><b className="font-display">Ton arme : le système de Londres</b><span className="block text-xs text-muted">Le cours complet avec les Blancs : toutes les défenses, plans, et toutes les variantes à rejouer.</span></span>
           <span className="shrink-0 text-sm font-semibold text-gold">Ouvrir le cours →</span>
         </a>
+        <a href="/repertoire/cours/noirs" className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2.5 hover:border-gold/50">
+          <span><b className="font-display">Avec les Noirs : Sicilienne …e6 et gambit Benko</b><span className="block text-xs text-muted">Ton répertoire noir approfondi : la Kan contre 1.e4, le Benko contre 1.d4 c4, …Db6 contre le Londres.</span></span>
+          <span className="shrink-0 text-sm font-semibold text-gold">Ouvrir le cours →</span>
+        </a>
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg bg-line/60 sm:grid-cols-4">
           {p.figs.map((f) => <div key={f.l} className="bg-surface p-3"><div className="font-display text-2xl font-bold tabular">{f.v}</div><div className="text-xs text-muted">{f.l}</div></div>)}
         </div>

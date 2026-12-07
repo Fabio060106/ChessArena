@@ -1,0 +1,96 @@
+{
+ "e4": {
+  "t": "1.e4 : la Sicilienne …e6"
+ },
+ "d4": {
+  "t": "1.d4 : …Cf6 et …c5"
+ },
+ "c4": {
+  "t": "1.c4 : l'Anglaise symétrique"
+ },
+ "Nf3": {
+  "t": "1.Cf3"
+ },
+ "e4 c5 Nf3 e6": {
+  "c": "2…e6, le choix le plus souple : les Noirs ne se dévoilent pas encore, et …d5 reste possible contre plusieurs systèmes anti-siciliens. Contre 3.d4, le cœur du répertoire : 3…cxd4 4.Cxd4 a6."
+ },
+ "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6": {
+  "t": "4…a6 : la Kan",
+  "d": 1,
+  "h": {
+   "b5": "g"
+  },
+  "a": [
+   "d8c7",
+   "b7b5"
+  ],
+  "c": "La Kan. …a6 contrôle b5 : plus de Cb5 ni de Fb5 gênants, et …b5 puis …Fb7 deviennent possibles. Le cavalier b8 et le fou f8 n'ont encore rien choisi : c'est la Sicilienne la plus souple qui soit. Ton adversaire doit connaître ses lignes ; toi, tu choisis ta mise en place en fonction de la sienne."
+ },
+ "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Bd3 Bc5": {
+  "a": [
+   "c5f2"
+  ],
+  "c": "Ton …Fc5, au meilleur moment : c'est le premier choix de Stockfish et le coup le plus joué par les maîtres dans cette position. Après 6.Cb3 Fa7, le fou vise f2 depuis a7 pour toute la partie et les Blancs ne peuvent plus le chasser. Ensuite …Cc6, …d6 ou …Ce7, puis …Cf6 : un développement simple, où chaque pièce a sa case."
+ },
+ "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 c4": {
+  "c": "Contre c4, la structure Maroczy : les Blancs veulent t'étouffer. Ne te laisse pas faire : …Cf6, et si Cc3, …Fb4 cloue le cavalier et attaque e4 tout de suite. Si le jeu se calme, le hérisson (…d6, …b6, …Fb7, …Cbd7) et les ruptures …b5 ou …d5 au bon moment."
+ },
+ "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Nc3": {
+  "c": "Contre 5.Cc3, …b5 tout de suite : le fou ira en b7 sur la grande diagonale, la dame en c7, et la poussée …b4 chassera le cavalier c3 pour gagner la bataille de e4."
+ },
+ "e4 c5 c3": {
+  "t": "2.c3 (Alapin)"
+ },
+ "e4 c5 c3 Nf6": {
+  "c": "Contre l'Alapin, …Cf6 attaque e4 tout de suite. Après 3.e5 Cd5, le cavalier est au centre, et les Noirs minent le pion e5 par …d6 et …Cc6 : c'est lui qui deviendra la cible."
+ },
+ "e4 c5 Nc3": {
+  "t": "2.Cc3 (Sicilienne fermée)"
+ },
+ "e4 c5 Nc3 e6": {
+  "c": "Contre la fermée, …e6 prépare …d5. Si les Blancs jouent g3 et Fg2 tranquillement, c'est ton centre qui frappe avant leur attaque à l'aile roi."
+ },
+ "e4 c5 f4": {
+  "t": "2.f4 (Grand Prix)"
+ },
+ "e4 c5 Nf3 e6 c3": {
+  "t": "3.c3"
+ },
+ "e4 c5 Nf3 e6 c3 Nf6": {
+  "c": "On revient au schéma contre l'Alapin : …Cf6, et après e5 Cd5, le pion e5 devient la cible de …d6."
+ },
+ "d4 Nf6 c4 c5 d5 b5": {
+  "t": "Le gambit Benko",
+  "c": "Le Benko. Tu donnes le pion b contre deux colonnes ouvertes et une pression qui dure jusqu'en finale. C'est une arme redoutable en open : beaucoup de joueurs ne savent pas bien quoi faire du pion de plus, et le rendent tôt ou tard dans de mauvaises conditions."
+ },
+ "d4 Nf6 c4 c5 d5 b5 cxb5 a6": {
+  "c": "On insiste : …a6 ouvre la colonne a. Si bxa6, le plus souvent …g6 d'abord, et le fou reprendra en a6 au moment choisi pour prendre la diagonale a6-f1. Si 5.e3 ou 5.b6, les Blancs rendent le pion pour éviter tes colonnes ouvertes : le jeu redevient normal, avec un développement facile pour toi."
+ },
+ "d4 Nf6 Bf4": {
+  "t": "2.Ff4 (Londres)"
+ },
+ "d4 Nf6 Bf4 c5 e3 Qb6": {
+  "h": {
+   "b2": "b"
+  },
+  "a": [
+   "b6b2"
+  ],
+  "c": "La dame frappe b2 avant que les Blancs n'aient pu jouer Cbd2 ou Db3. Chez les maîtres, 4.Cc3 n'a gagné aucune des 15 parties de la base : c'est exactement la position où le joueur de Londres en pilote automatique se trompe. Pas besoin de prendre b2 tout de suite : …g6 et …Fg7, le choix du moteur, gardent toute la pression."
+ },
+ "d4 Nf6 Bg5": {
+  "t": "2.Fg5 (Trompowsky)"
+ },
+ "d4 Nf6 Bg5 Ne4": {
+  "c": "Contre le Trompowsky, …Ce4 : le cavalier attaque le fou tout de suite, et …c5 suivi de …Db6 viendra frapper b2, le même thème que contre le Londres."
+ },
+ "d4 Nf6 Nf3": {
+  "t": "2.Cf3"
+ },
+ "d4 Nf6 Nc3": {
+  "t": "2.Cc3"
+ },
+ "c4 Nf6 Nf3 c5": {
+  "c": "Contre les débuts de flanc, …Cf6 et …c5 : l'Anglaise symétrique. Si les Blancs poussent d4, …cxd4 mène souvent au hérisson (…e6, …b6, …a6, …d6), la même structure que dans la Kan contre c4 : tu joues des positions que tu connais déjà."
+ }
+}

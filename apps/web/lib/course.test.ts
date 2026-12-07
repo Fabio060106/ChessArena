@@ -39,3 +39,17 @@ describe("cours du Londres", () => {
     expect(loin.plies).toBe(11);
   });
 });
+describe("cours noir", () => {
+  const b = JSON.parse(readFileSync(new URL("../public/courses/noirs.json", import.meta.url), "utf8")) as Course;
+  it("coups légaux, plusieurs centaines de variantes, chapitres par premier coup blanc", () => {
+    expect(b.side).toBe("b");
+    expect(invalidMoves(b)).toEqual([]);
+    expect(courseLines(b).length).toBeGreaterThan(200);
+    expect(chapters(b).map((x) => x.title)).toContain("1.e4 : la Sicilienne …e6");
+  });
+  it("suit une partie noire : sortie adverse dès le premier coup", () => {
+    expect(followGame(b, "1. b4 e5", 4)!.kind).toBe("adverse");
+    expect(followGame(b, "1. e4 c5 2. Nf3 e6 3. d4 cxd4 4. Nxd4 Nc6", 4)!.kind).toBe("oubli");
+  });
+});
+

@@ -113,7 +113,9 @@ async function work(e) {
       if (q.path.length < MAX_PLY) { node.kids.push(mine); queue.push({ path: [...q.path, mine] }); }
     } else {
       // réponses adverses : les coups importants chez les maîtres, + le meilleur coup du moteur
-      const min = q.path.length === 1 ? Math.max(250, total * 0.004) : q.path.length === 2 ? Math.max(300, total * 0.015) : Math.max(8, total * SHARE);
+      // seuils des tout premiers coups : un cours blanc répond aux premiers coups noirs (demi-coup 1), un cours noir aux deux
+      // premiers coups blancs (demi-coups 0 et 2), où l'on garde aussi les systèmes moins fréquents mais courants en open
+      const min = q.path.length === 1 ? Math.max(250, total * 0.004) : q.path.length === 2 ? (spec.side === "b" ? Math.max(200, total * 0.005) : Math.max(300, total * 0.015)) : Math.max(8, total * SHARE);
       const reps = rows.filter((r) => r[1] >= min).slice(0, q.path.length <= 2 ? 7 : NREP).map((r) => sanOf(fen, r[0]));
       const sfBest = node.sf[0]?.san;
       if (sfBest && !reps.includes(sfBest) && (total >= THEORY_MIN || q.path.length < 4)) reps.push(sfBest);
