@@ -193,3 +193,49 @@ export function uncovered(course: Course, games: ReadonlyArray<{ color: "w" | "b
   }
   return [...map.values()].sort((a, b) => b.count - a.count || a.before.length - b.before.length);
 }
+
+/** Ce qu'une de tes parties a fait du cours : jusqu'où elle l'a suivi, et qui en est sorti. */
+export interface GameFollow {
+  /** coups joués dans le cours (demi-coups) */
+  plies: number;
+  /** « fin » : la partie a suivi le cours jusqu'au bout ; « oubli » : tu as quitté le cours ; « adverse » : ton adversaire
+   * a joué un coup que le cours ne traite pas ; « hors » : la partie n'a pas commencé comme le cours */
+  kind: "fin" | "oubli" | "adverse" | "hors";
+  /** chemin dans le cours de la position où la partie en est sortie */
+  path: number[];
+  /** coups de la partie jusque-là (SAN) */
+  before: string[];
+  /** coup joué à la sortie du cours */
+  played: string | null;
+  /** coup(s) du cours à cet endroit */
+  expected: string[];
+}
+
+export function followGame(course: Course, pgn: string, level = 4): GameFollow | null {
+  let sans: string[];
+  try { const c = new Chess(); c.loadPgn(pgn); sans = c.history(); } catch { return null; }
+  let n: CourseNode = course.tree; const path: number[] = [];
+  for (let i = 0; i < sans.length; i++) {
+    const kids = visibleKids(n, level).filter((k) => !k.node.e);
+    if (!kids.length) return { plies: i, kind: "fin", path, before: sans.slice(0, i), played: sans[i] ?? null, expected: [] };
+    const hit = kids.find((k) => k.node.m === sans[i]);
+    if (!hit) {
+      const mine = (i % 2 === 0) === (course.side === "w");
+      // le premier coup blanc d'un cours noir est un coup adverse comme un autre ; un premier coup différent du nôtre, lui,
+      // veut dire que la partie n'a rien à voir avec le cours
+      const kind = mine && i === 0 ? "hors" : mine ? "oubli" : "adverse";
+      return { plies: i, kind, path, before: sans.slice(0, i), played: sans[i]!, expected: kids.map((k) => k.node.m) };
+    }
+    path.push(hit.i); n = hit.node;
+  }
+  return { plies: sans.length, kind: "fin", path, before: sans, played: null, expected: [] };
+}
+
+/** Les lignes du cours qui passent par une position (pour réviser là où tu t'es trompé). */
+export function linesThrough(lines: readonly CourseLine[], path: readonly number[], max = Infinity): CourseLine[] {
+  const through = lines.filter((l) => path.every((v, i) => l.path[i] === v));
+  if (through.length <= max) return through;
+  // les plus proches de la ligne principale d'abord (indices de sous-variantes les plus petits après la position)
+  const dist = (l: CourseLine) => l.path.slice(path.length).reduce((a, v, i) => a + v * (20 - Math.min(i, 19)), 0);
+  return [...through].sort((a, b) => dist(a) - dist(b)).slice(0, max);
+}

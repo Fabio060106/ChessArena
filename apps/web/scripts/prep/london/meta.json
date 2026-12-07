@@ -53,5 +53,5 @@
    "text": "Le fou f4 contrôle e5, la case clé de la Hollandaise. Contre le Stonewall (…e6, …d5), Ce5 puis f3 et g4 pour ouvrir l'aile roi ; contre la Leningrad (…g6), h4!? avec l'idée h5 profite de l'affaiblissement de la diagonale e8-h5."
   }
  ],
- "source": "Arbre calculé par Stockfish 19 (profondeur 20, trois meilleurs coups à chaque position) et vérifié par Leela ; fréquences et résultats de la base de maîtres (228 015 parties classiques, 2022-2026)."
+ "source": "Arbre calculé par Stockfish 19 (profondeur 18 à 20, trois meilleurs coups à chaque position) et vérifié par Leela ; fréquences et résultats de la base de maîtres (246 368 parties lentes et rapides entre joueurs de 2200 Elo et plus, jusqu'à novembre 2026)."
 }

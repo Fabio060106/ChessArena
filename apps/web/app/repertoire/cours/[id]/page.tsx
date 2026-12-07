@@ -1,10 +1,11 @@
 "use client";
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import type { Color } from "@chessarena/shared";
+import type { Color, RepertoireGame } from "@chessarena/shared";
 import { PageHeader } from "../../../../components/PageHeader";
 import { GameBoard } from "../../../../components/GameBoard";
 import { StaticBoard } from "../../../../components/StaticBoard";
+import { CourseGames } from "../../../../components/CourseGames";
 import { LineDrill } from "../../../../components/LineDrill";
 import { MasterTable } from "../../../../components/MasterTable";
 import { RefGames } from "../../../../components/MasterExplorer";
@@ -12,14 +13,14 @@ import { Chess } from "chess.js";
 import { useSettings } from "../../../../lib/settings";
 import { asDoc, emptyDoc, type RepertoireDoc } from "../../../../lib/repertoire";
 import { baseGames, loadMasterMeta, masterEval, masterMoves, scoreFor, type BaseGame, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
-import { arrowsAt, chapters, courseLines, uncovered, type Uncovered, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
+import { arrowsAt, chapters, courseLines, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
 
 /**
  * Cours de répertoire « comme un livre » : l'arbre complet des variantes avec les signes et les commentaires du coach,
  * l'échiquier qui suit (flèches ← → pour avancer et reculer, ↑ ↓ pour passer d'une variante à l'autre), les plans,
  * et toutes les variantes à rejouer de mémoire (répétition espacée).
  */
-type Tab = "cours" | "plans" | "rejouer" | "manque";
+type Tab = "cours" | "plans" | "rejouer" | "manque" | "parties";
 
 export default function CoursePage() {
   return <Suspense fallback={null}><CourseView /></Suspense>;
@@ -48,8 +49,13 @@ function CourseView() {
 
   useEffect(() => { fetch(`/courses/${id}.json`).then((r) => (r.ok ? r.json() : null)).then(setCourse).catch(() => setCourse(null)); }, [id]);
   useEffect(() => { void loadMasterMeta().then(setMeta); }, []);
-  const [games, setGames] = useState<Array<{ color: "w" | "b"; pgn: string }>>([]);
-  useEffect(() => { fetch("/api/repertoire", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { setDoc(asDoc(d.data)); setGames(d.games ?? []); } }).catch(() => {}); }, []);
+  const [games, setGames] = useState<RepertoireGame[]>([]);
+  const loadRep = useCallback((withDoc: boolean) => {
+    fetch("/api/repertoire", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { if (withDoc) setDoc(asDoc(d.data)); setGames(d.games ?? []); } }).catch(() => {});
+  }, []);
+  useEffect(() => { loadRep(true); }, [loadRep]);
+  // révision ciblée (tes oublis) : des lignes choisies hors chapitres
+  const [drillCustom, setDrillCustom] = useState<{ title: string; lines: CourseLine[] } | null>(null);
   const update = useCallback((f: (d: RepertoireDoc) => RepertoireDoc) => { dirty.current = true; setDoc(f); }, []);
   useEffect(() => {
     if (!dirty.current) return;
@@ -94,9 +100,9 @@ function CourseView() {
   const lines = useMemo(() => (course ? courseLines(course, lv) : []), [course, lv]);
   const chaps = useMemo(() => (course ? chapters(course, lv) : []), [course, lv]);
   const drillLines = useMemo(() => {
-    const chosen = drillChapter === "all" ? lines : lines.filter((l) => { const c = chaps.find((x) => x.title === drillChapter); return c && c.path.every((v, i) => l.path[i] === v); });
+    const chosen = drillCustom ? drillCustom.lines : drillChapter === "all" ? lines : lines.filter((l) => { const c = chaps.find((x) => x.title === drillChapter); return c && c.path.every((v, i) => l.path[i] === v); });
     return chosen.map((l) => ({ key: l.key, rep: course?.id ?? "", name: l.name, moves: l.moves, note: l.note }));
-  }, [lines, chaps, drillChapter, course]);
+  }, [lines, chaps, drillChapter, course, drillCustom]);
 
   // « pas encore couvert » : seulement les coups adverses qui valent d'être préparés — joués par les maîtres
   // (au moins 8 parties) et pas clairement mauvais selon l'évaluation précalculée quand elle existe
@@ -142,8 +148,8 @@ function CourseView() {
           <span className="text-xs text-muted">{level == null ? "Tout l'arbre est affiché tant que tu n'as pas choisi." : `${LEVELS[lv - 1]!.hint} · ${lines.length} variantes. Monte de niveau quand tu progresses.`}</span>
         </div>
         <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1" role="tablist" aria-label="Rubriques du cours">
-          {([["cours", "Le cours"], ["plans", "Plans et idées"], ["rejouer", `Rejouer les variantes (${lines.length})`], ...(gaps.length ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setDrillOn(false); }}
+          {([["cours", "Le cours"], ["plans", "Plans et idées"], ["rejouer", `Rejouer les variantes (${lines.length})`], ["parties", "Tes parties"], ...(gaps.length ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setDrillOn(false); setDrillCustom(null); }}
               className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"}`}>{l}</button>
           ))}
         </div>
@@ -248,7 +254,14 @@ function CourseView() {
             <button type="button" onClick={() => setDrillOn(true)} className="neon-btn self-start rounded-lg px-4 py-2 text-sm font-semibold">Commencer ({drillLines.length} variantes)</button>
           </section>
         )}
-        {tab === "rejouer" && drillOn && <LineDrill key={drillChapter} lines={drillLines} color={side} doc={doc} update={update} onDone={() => setDrillOn(false)} fmt={frSan} />}
+        {tab === "parties" && (
+          <CourseGames course={course} games={games} level={lv} lines={lines} serious={new Set(gaps.map((g) => `${g.path.join(".")}|${g.move}`))}
+            onShow={(p) => { setTab("cours"); setChapter(null); setPath(p); }}
+            onDrill={(ls, title) => { setDrillCustom({ title, lines: ls }); setTab("rejouer"); setDrillOn(true); }}
+            onSynced={() => loadRep(false)} />
+        )}
+        {tab === "rejouer" && drillOn && drillCustom && <p className="mb-2 text-sm text-muted">Révision ciblée : <b className="text-text">{drillCustom.title}</b> ({drillCustom.lines.length} lignes)</p>}
+        {tab === "rejouer" && drillOn && <LineDrill key={drillCustom?.title ?? drillChapter} lines={drillLines} color={side} doc={doc} update={update} onDone={() => { setDrillOn(false); setDrillCustom(null); }} fmt={frSan} />}
 
         <p className="mt-6 text-xs text-muted">{course.source}</p>
       </div>

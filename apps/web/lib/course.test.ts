@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { arrowsAt, chapters, courseLines, invalidMoves, nodeAt, type Course } from "./course";
+import { arrowsAt, chapters, courseLines, followGame, invalidMoves, linesThrough, nodeAt, type Course } from "./course";
 const c = JSON.parse(readFileSync(new URL("../public/courses/london.json", import.meta.url), "utf8")) as Course;
 describe("cours du Londres", () => {
   it("tous les coups sont légaux", () => { expect(invalidMoves(c)).toEqual([]); });
@@ -20,5 +20,22 @@ describe("cours du Londres", () => {
     const a = arrowsAt(["d4"], nodeAt(c.tree, [0]), 4);
     expect(a.length).toBeGreaterThan(2);
     expect(a[0]!.color).toBe("#22c55e");
+  });
+  it("suit une partie dans le cours : oubli, sortie adverse, partie hors cours", () => {
+    const oubli = followGame(c, "1. d4 Nf6 2. Bf4 d5 3. Nf3 e6", 4)!;
+    expect(oubli.kind).toBe("oubli");
+    expect(oubli.plies).toBe(4);
+    expect(oubli.played).toBe("Nf3");
+    expect(oubli.expected).toEqual(["e3"]);
+    expect(linesThrough(courseLines(c), oubli.path).length).toBeGreaterThan(20);
+    const top = linesThrough(courseLines(c), oubli.path, 5);
+    expect(top.length).toBe(5);
+    expect(top[0]!.path.slice(oubli.path.length).every((v) => v === 0)).toBe(true);
+    const adv = followGame(c, "1. d4 Nf6 2. Bf4 a5", 4)!;
+    expect(adv.kind).toBe("adverse");
+    expect(adv.played).toBe("a5");
+    expect(followGame(c, "1. e4 e5", 4)!.kind).toBe("hors");
+    const loin = followGame(c, "1. d4 Nf6 2. Bf4 d5 3. e3 c5 4. Nf3 Nc6 5. Nbd2 e6 6. c3", 4)!;
+    expect(loin.plies).toBe(11);
   });
 });
