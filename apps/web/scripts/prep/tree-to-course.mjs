@@ -77,12 +77,10 @@ function levelOf(path, parent, parentLevel) {
   const share = parent.total ? games(path[path.length - 1]) / parent.total : 0;
   let l;
   if (ply <= 1) l = rank <= 3 ? 1 : 2;
-  else if (rank === 0 || (ply <= 3 && rank <= 1)) l = 1;
-  else if (share >= 0.15 || rank === 1) l = 2;
-  else if (share >= 0.06 || rank === 2) l = 3;
-  else l = 4;
-  if (ply > 14) l = Math.max(l, 2);
-  if (ply > 18) l = Math.max(l, 3);
+  else if (ply <= 9) l = rank <= 1 ? 1 : rank === 2 || share >= 0.15 ? 2 : share >= 0.06 ? 3 : 4;
+  else l = rank === 0 ? 1 : rank === 1 || share >= 0.15 ? 2 : share >= 0.06 || rank === 2 ? 3 : 4;
+  if (ply > 16) l = Math.max(l, 2);
+  if (ply > 20) l = Math.max(l, 3);
   return Math.max(parentLevel, l);
 }
 function build(path, ip = [], plevel = 1) {

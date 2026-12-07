@@ -257,7 +257,7 @@ function Block({ n, path, current, onPick, depth, level, root }: { n: CourseNode
         <p>
           {items.map((it, i) => (
             <Fragment key={it.path.join(".")}>
-              {it.node.t && <span className="mr-1 font-sans text-xs font-bold uppercase tracking-wide text-neon">{it.node.t}</span>}
+              {it.node.t && <span className="mr-1 font-sans text-xs font-bold text-neon">{it.node.t} :</span>}
               <button type="button" data-current={isCur(it.path)} onClick={() => onPick(it.path)}
                 className={`rounded px-0.5 font-sans text-[14px] ${it.node.e ? "font-normal italic text-muted" : "font-semibold"} ${isCur(it.path) ? "bg-neon/20 text-neon" : "hover:bg-surface-2"}`}>
                 {moveNumber(it.path.length - 1, i === 0 || !!items[i - 1]?.node.c || !!it.node.t)}{frSan(it.node.m)}{it.node.n ?? ""}

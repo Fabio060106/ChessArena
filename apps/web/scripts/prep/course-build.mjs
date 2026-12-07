@@ -98,10 +98,13 @@ async function work(e) {
           const g = r ? r[1] : 0;
           const ms = r ? (100 * (turn === "w" ? r[2] + r[3] / 2 : r[4] + r[3] / 2)) / r[1] : null;
           const eng = winPct(l.cp);
-          const est = ms == null ? eng : (g * ms + 30 * eng) / (g + 30);
+          const est = ms == null ? eng : (g * ms + 60 * eng) / (g + 60);
           return { san: sanOf(fen, l.pv[0]), cp: pov * l.cp, games: g, masters: ms == null ? null : Math.round(ms), est: Math.round(est * 10) / 10 };
         });
-        mine = [...node.cands].sort((a, b) => b.est - a.est)[0].san;
+        // on ne quitte le coup le plus joué que pour un gain pratique net (2,5 points), pas pour un petit échantillon
+        const top = [...node.cands].sort((a, b) => b.est - a.est)[0];
+        const popular = [...node.cands].sort((a, b) => b.games - a.games)[0];
+        mine = popular.games >= 20 && top.est - popular.est < 2.5 ? popular.san : top.san;
       }
       node.choice = mine;
       if (q.path.length < MAX_PLY) { node.kids.push(mine); queue.push({ path: [...q.path, mine] }); }
