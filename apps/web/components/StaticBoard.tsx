@@ -11,7 +11,7 @@ export interface BoardArrow { uci: string | null | undefined; color: string }
 const FILES = "abcdefgh";
 
 /** Diagramme fixe (pas de coups possibles) aux couleurs de l'échiquier choisi, avec des flèches. */
-export function StaticBoard({ fen, orientation = "w", arrows = [], label }: { fen: string; orientation?: Color; arrows?: BoardArrow[]; label?: string }) {
+export function StaticBoard({ fen, orientation = "w", arrows = [], marks = [], label }: { fen: string; orientation?: Color; arrows?: BoardArrow[]; marks?: ReadonlyArray<{ square: string; color: string }>; label?: string }) {
   const [s] = useSettings();
   const map = useMemo(() => boardFromFen(fen), [fen]);
   const vars = boardVars(s.boardTheme, s.palette) as CSSProperties;
@@ -23,6 +23,7 @@ export function StaticBoard({ fen, orientation = "w", arrows = [], label }: { fe
     const sq = `${FILES[f]}${r + 1}`, code = map.get(sq);
     cells.push(
       <div key={sq} style={{ background: (f + r) % 2 ? "var(--sq-light)" : "var(--sq-dark)", position: "relative" }}>
+        {marks.filter((m) => m.square === sq).map((m) => <div key={m.color} style={{ position: "absolute", inset: 0, background: m.color, opacity: 0.45 }} />)}
         {code && <div style={{ position: "absolute", inset: "4%" }}><PieceSvg code={code} set={s.pieceSet} /></div>}
       </div>,
     );

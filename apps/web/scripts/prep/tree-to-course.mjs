@@ -109,6 +109,9 @@ function build(path, ip = [], plevel = 1) {
   if (note?.c) out.c = note.c;
   if (note?.s) out.s = note.s;
   if (note?.a) out.a = note.a; // flèches du coach : ["b3b7", ...]
+  if (note?.d) out.d = 1; // diagramme dans le texte
+  // cases du coach : { "e5": "g", "e6": "r" } (vert : case forte, rouge : faiblesse, orange : roi, bleu : cible)
+  if (note?.h) out.h = Object.entries(note.h).map(([square, c]) => ({ square, color: { g: "#22c55e", r: "#ef4444", o: "#f59e0b", b: "#3b82f6" }[c] ?? c }));
   // une déviation noire sans texte du coach : ce qu'elle change, mesuré au bout de sa ligne principale
   if (!out.c && parent && parent.turn !== side && (parent.kids?.length ?? 0) > 1 && n && path.length >= 5 && (ip[ip.length - 1] ?? 0) > 0) {
     let q = path, m = n;
@@ -148,7 +151,7 @@ function build(path, ip = [], plevel = 1) {
     } else {
       out.s ??= sym(evalOf(n) ?? (parent?.sf?.find((l) => l.san === out.m)?.cp ?? null));
       const b = bilan(fen, evalOf(n)); if (b && !out.c) out.c = b;
-      const mk = marksOf(fen); if (mk.length) out.h = mk;
+      const mk = marksOf(fen); if (mk.length && !out.h) out.h = mk;
     }
   }
   return out;

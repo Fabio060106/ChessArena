@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import type { Color } from "@chessarena/shared";
 import { PageHeader } from "../../../../components/PageHeader";
 import { GameBoard } from "../../../../components/GameBoard";
+import { StaticBoard } from "../../../../components/StaticBoard";
 import { LineDrill } from "../../../../components/LineDrill";
 import { MasterTable } from "../../../../components/MasterTable";
 import { RefGames } from "../../../../components/MasterExplorer";
@@ -182,7 +183,7 @@ function CourseView() {
               )}
               <section className="panel max-h-[70dvh] overflow-y-auto p-3 font-serif text-[15px] leading-relaxed lg:max-h-[calc(100dvh_-_260px)]" aria-label="Texte du cours">
                 {rootPath.length > 0 && <p className="mb-2 text-sm text-muted">{sansAt(course.tree, rootPath).map((s, i) => `${moveNumber(i, i === 0)}${frSan(s)}`).join(" ")}</p>}
-                <Block n={shown} path={rootPath} current={path} onPick={setPath} depth={0} level={lv} root={course.tree} />
+                <Block n={shown} path={rootPath} current={path} onPick={setPath} depth={0} level={lv} root={course.tree} side={side} />
               </section>
               {refs.length > 0 && (
                 <section className="panel p-3">
@@ -266,7 +267,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
  * Une variante : les coups s'enchaînent sur une ligne tant qu'il n'y a qu'une suite ; à un embranchement, la ligne
  * principale continue et les autres suites s'ouvrent en dessous, en retrait, comme dans un livre.
  */
-function Block({ n, path, current, onPick, depth, level, root }: { n: CourseNode; path: number[]; current: number[]; onPick: (p: number[]) => void; depth: number; level: number; root: CourseNode }) {
+function Block({ n, path, current, onPick, depth, level, root, side }: { n: CourseNode; path: number[]; current: number[]; onPick: (p: number[]) => void; depth: number; level: number; root: CourseNode; side: Color }) {
   const items: Array<{ node: CourseNode; path: number[] }> = [];
   let cur = n, p = path;
   if (path.length) items.push({ node: cur, path: p });
@@ -276,7 +277,7 @@ function Block({ n, path, current, onPick, depth, level, root }: { n: CourseNode
   return (
     <div className={depth ? "mt-1 border-l border-line/70 pl-3" : ""}>
       {items.length > 0 && (
-        <p>
+        <div>
           {items.map((it, i) => (
             <Fragment key={it.path.join(".")}>
               {it.node.t && <span className="mr-1 font-sans text-xs font-bold text-neon">{it.node.t} :</span>}
@@ -287,13 +288,19 @@ function Block({ n, path, current, onPick, depth, level, root }: { n: CourseNode
               {it.node.s && <span className="ml-0.5 font-sans text-[13px] text-gold" title={SYMBOL_TEXT[it.node.s]}>{it.node.s}</span>}
               {it.node.c && <span className="text-muted"> {it.node.c}</span>}
               {it.node.x && pathVisible(root, it.node.x, level) && <button type="button" onClick={() => onPick(it.node.x!)} className="ml-1 font-sans text-xs font-semibold text-neon hover:underline">voir →</button>}{" "}
+              {it.node.d && (
+                <button type="button" onClick={() => onPick(it.path)} className="my-2 block w-[min(280px,80%)]" aria-label="Aller à cette position">
+                  <StaticBoard fen={fenAfter(sansAt(root, it.path)).fen} orientation={side}
+                    arrows={(it.node.a ?? []).map((u) => ({ uci: u, color: "#f59e0b" }))} marks={it.node.h ?? []} label={`Diagramme après ${frSan(it.node.m)}`} />
+                </button>
+              )}
             </Fragment>
           ))}
-        </p>
+        </div>
       )}
       {kids.length > 1 && (
         <div className="mt-1 flex flex-col gap-1">
-          {kids.map(({ node: k, i }) => <Block key={i} n={k} path={[...p, i]} current={current} onPick={onPick} depth={depth + (items.length || depth ? 1 : 0)} level={level} root={root} />)}
+          {kids.map(({ node: k, i }) => <Block key={i} n={k} path={[...p, i]} current={current} onPick={onPick} depth={depth + (items.length || depth ? 1 : 0)} level={level} root={root} side={side} />)}
         </div>
       )}
     </div>

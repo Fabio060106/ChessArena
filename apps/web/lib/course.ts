@@ -21,6 +21,8 @@ export interface CourseNode {
   h?: Array<{ square: string; color: string }>;
   /** flèches explicatives du coach (cases uci, ex. « b3b7 ») */
   a?: string[];
+  /** diagramme dans le texte : position importante, montrée avec les flèches et les cases du coach */
+  d?: 1;
   /** fin de variante : la suite du plan (SAN), montrée en flèches */
   p?: string[];
   /** niveau minimal pour voir cette suite : 1 (< 1600, par défaut), 2 (1600-2000), 3 (2000-2300), 4 (2300+) */
