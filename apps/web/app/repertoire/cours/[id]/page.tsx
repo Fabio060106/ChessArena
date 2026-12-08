@@ -112,9 +112,10 @@ function CourseView() {
   const lines = useMemo(() => (course ? courseLines(course, lv) : []), [course, lv]);
   const chaps = useMemo(() => (course ? chapters(course, lv) : []), [course, lv]);
   const drillLines = useMemo(() => {
-    const chosen = drillCustom ? drillCustom.lines : drillChapter === "all" ? lines : lines.filter((l) => { const c = chaps.find((x) => x.title === drillChapter); return c && c.path.every((v, i) => l.path[i] === v); });
+    const chosen = drillCustom ? drillCustom.lines : drillChapter === "all" ? lines : drillChapter === "erreurs" ? lines.filter((l) => { const d = doc.drills?.[l.key]; return !!d && d.streak === 0 && d.fail > 0; }) : lines.filter((l) => { const c = chaps.find((x) => x.title === drillChapter); return c && c.path.every((v, i) => l.path[i] === v); });
     return chosen.map((l) => ({ key: l.key, rep: course?.id ?? "", name: l.name, moves: l.moves, note: l.note }));
-  }, [lines, chaps, drillChapter, course, drillCustom]);
+  }, [lines, chaps, drillChapter, course, drillCustom]); // eslint-disable-line react-hooks/exhaustive-deps
+  const missed = useMemo(() => lines.filter((l) => { const d = doc.drills?.[l.key]; return !!d && d.streak === 0 && d.fail > 0; }).length, [lines, doc.drills]);
 
   // « pas encore couvert » : seulement les coups adverses qui valent d'être préparés — joués par les maîtres
   // (au moins 8 parties) et pas clairement mauvais selon l'évaluation précalculée quand elle existe
@@ -263,9 +264,10 @@ function CourseView() {
         {tab === "rejouer" && !drillOn && (
           <section className="panel flex flex-col gap-3 p-4">
             <h2 className="font-display text-lg font-semibold">Rejouer les variantes</h2>
-            <p className="text-sm text-muted">L'échiquier joue les coups adverses ; tu joues les tiens de mémoire. Une ligne nouvelle se lit d'abord une fois. Les lignes sans faute reviennent plus tard (répétition espacée), les autres dès demain.</p>
+            <p className="text-sm text-muted">L'échiquier joue les coups adverses ; tu joues les tiens de mémoire. Une ligne nouvelle se lit d'abord une fois. Les lignes sans faute reviennent plus tard (répétition espacée), les autres dès demain. Le début que tu connais déjà par tes autres lignes se joue tout seul, et une ligne ratée reprend juste avant ton erreur.</p>
             <div className="flex flex-wrap gap-1.5">
               <Chip on={drillChapter === "all"} onClick={() => setDrillChapter("all")}>Tout ({lines.length})</Chip>
+              {missed > 0 && <Chip on={drillChapter === "erreurs"} onClick={() => setDrillChapter("erreurs")}>Mes erreurs ({missed})</Chip>}
               {chaps.map((c) => <Chip key={c.title} on={drillChapter === c.title} onClick={() => setDrillChapter(c.title)}>{c.title} ({c.lines})</Chip>)}
             </div>
             <button type="button" onClick={() => setDrillOn(true)} className="neon-btn self-start rounded-lg px-4 py-2 text-sm font-semibold">Commencer ({drillLines.length} variantes)</button>

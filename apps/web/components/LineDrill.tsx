@@ -4,7 +4,7 @@ import { Chess } from "chess.js";
 import type { Color } from "@chessarena/shared";
 import { GameBoard } from "./GameBoard";
 import { useSettings } from "../lib/settings";
-import { drillOrder, reviewLine, START, turnOf, type RepertoireDoc } from "../lib/repertoire";
+import { drillOrder, drillStart, reviewLine, START, turnOf, type RepertoireDoc } from "../lib/repertoire";
 
 function playSan(fen: string, san: string): { fen: string; uci: string } | null {
   try {
@@ -35,21 +35,24 @@ export function LineDrill({ lines, color, doc, update, onDone, fmt = (s: string)
   const [phase, setPhase] = useState<"read" | "play" | "end">("read");
   const [ply, setPly] = useState(0);
   const [errors, setErrors] = useState(0);
+  const [firstMiss, setFirstMiss] = useState<number | null>(null);
+  // le tronc commun avec les lignes déjà sues se joue tout seul ; on reprend avant la dernière erreur de la ligne
+  const skip = useMemo(() => (cur ? drillStart(cur, lines, doc, color) : 0), [cur?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [wrong, setWrong] = useState<string | null>(null);
   const status = cur ? (doc.drills?.[cur.key] ? "révision" : "nouvelle ligne") : "";
   // première fois : on lit la ligne ; ensuite on la joue de mémoire
-  useEffect(() => { setPhase(cur && !doc.drills?.[cur.key] ? "read" : "play"); setPly(0); setErrors(0); setWrong(null); }, [idx]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const read = !!cur && !doc.drills?.[cur.key]; setPhase(read ? "read" : "play"); setPly(read ? 0 : skip); setErrors(0); setFirstMiss(null); setWrong(null); }, [idx]); // eslint-disable-line react-hooks/exhaustive-deps
   // les coups de l'adversaire se jouent tout seuls
   useEffect(() => {
     if (phase !== "play" || wrong) return;
     if (ply >= sans.length) {
       setPhase("end");
-      update((d) => reviewLine(d, cur!.key, errors === 0));
+      update((d) => reviewLine(d, cur!.key, errors === 0, new Date(), firstMiss ?? undefined));
       return;
     }
     if (ply >= steps.length) return;
     if (turnOf(steps[ply]!.fen) !== color) { const t = setTimeout(() => setPly((p) => p + 1), 450); return () => clearTimeout(t); }
-  }, [phase, ply, sans.length, steps, color, wrong, errors, update, cur]);
+  }, [phase, ply, sans.length, steps, color, wrong, errors, update, cur, firstMiss]);
 
   if (!cur) return <div className="panel p-5 text-center text-sm text-muted">Pas de ligne à réviser. <button type="button" onClick={onDone} className="text-neon underline">Retour</button></div>;
   // (au changement de ligne, l'ancien numéro de coup peut dépasser la nouvelle ligne pendant un rendu)
@@ -60,6 +63,7 @@ export function LineDrill({ lines, color, doc, update, onDone, fmt = (s: string)
     if (phase !== "play" || wrong || !expected) return false;
     if (expected.uci!.slice(0, 4) === from + to) { setPly((p) => p + 1); return false; }
     setErrors((e) => e + 1);
+    setFirstMiss((m) => m ?? ply);
     setWrong(expected.san);
     return false;
   };
@@ -91,16 +95,21 @@ export function LineDrill({ lines, color, doc, update, onDone, fmt = (s: string)
                 <button key={i} type="button" onClick={() => setPly(i + 1)} className={`rounded px-0.5 ${ply === i + 1 ? "bg-neon/20 text-neon" : "hover:bg-surface-2"}`}>{m}</button>
               ))}</p>
               <p className="mt-2 border-l-2 border-gold/50 pl-2 font-serif text-[14px] leading-relaxed">{cur.note}</p>
-              <button type="button" onClick={() => { setPly(0); setPhase("play"); }} className="neon-btn mt-3 w-full rounded-lg px-3 py-2 text-sm font-semibold">Je l'ai lue : à moi de la jouer</button>
+              <button type="button" onClick={() => { setPly(skip); setPhase("play"); }} className="neon-btn mt-3 w-full rounded-lg px-3 py-2 text-sm font-semibold">Je l'ai lue : à moi de la jouer</button>
             </>
           )}
           {phase === "play" && (
             <>
               <p className="mt-1 text-sm">Joue les coups {color === "w" ? "blancs" : "noirs"} de la ligne ; l'adversaire répond tout seul.</p>
               <p className="mt-1 text-xs text-muted">Coup {Math.ceil((ply + 1) / 2)} · {errors} erreur{errors > 1 ? "s" : ""}</p>
+              {skip > 0 && ply <= skip + 1 && (
+                <p className="mt-1 text-xs text-muted">Début joué pour toi jusqu'au {Math.floor(skip / 2) + 1}<sup>e</sup> coup : tu le sais déjà par tes autres lignes{doc.drills?.[cur.key]?.miss !== undefined ? ", et on reprend juste avant ta dernière erreur" : ""}.{" "}
+                  <button type="button" onClick={() => { setPly(0); setErrors(0); setFirstMiss(null); setWrong(null); }} className="font-semibold text-neon hover:underline">Rejouer depuis le début</button>
+                </p>
+              )}
               <p className="mt-1 flex flex-wrap gap-x-1 text-[13px]">{numbered.slice(0, ply).map((m, i) => <span key={i}>{m}</span>)}<span className="text-neon">…</span></p>
               {!wrong && expected && turnOf(fen) === color && (
-                <button type="button" onClick={() => { setErrors((e) => e + 1); setWrong(expected.san); }} className="mt-2 rounded-lg bg-surface-2 px-3 py-1 text-xs">Je ne sais plus</button>
+                <button type="button" onClick={() => { setErrors((e) => e + 1); setFirstMiss((m) => m ?? ply); setWrong(expected.san); }} className="mt-2 rounded-lg bg-surface-2 px-3 py-1 text-xs">Je ne sais plus</button>
               )}
               {wrong && (
                 <div role="status" className="mt-2 rounded-lg border border-danger/40 bg-danger/10 p-2 text-sm">

@@ -69,7 +69,11 @@ export interface Card {
 }
 /** Document enregistré côté serveur (un par joueur). */
 /** Révision d'une ligne de théorie (répétition espacée). */
-export interface LineDrill { streak: number; due: string; ok: number; fail: number; last: string | null }
+export interface LineDrill {
+  streak: number; due: string; ok: number; fail: number; last: string | null;
+  /** demi-coup de la première erreur à la dernière révision ratée (la prochaine fois, on reprend juste avant) */
+  miss?: number;
+}
 export interface RepertoireDoc {
   v: 1;
   evals: Record<string, EvalEntry>;
@@ -315,11 +319,11 @@ function wrap(text: string, width = 80): string {
 export const drillKey = (repId: string, line: string) => `${repId}|${line}`;
 
 /** Résultat de la révision d'une ligne : réussie sans faute → prochaine révision plus lointaine ; sinon demain. */
-export function reviewLine(doc: RepertoireDoc, key: string, ok: boolean, now = new Date()): RepertoireDoc {
+export function reviewLine(doc: RepertoireDoc, key: string, ok: boolean, now = new Date(), miss?: number): RepertoireDoc {
   const cur = doc.drills?.[key] ?? { streak: 0, due: now.toISOString(), ok: 0, fail: 0, last: null };
   const streak = ok ? cur.streak + 1 : 0;
   const days = ok ? INTERVALS_DAYS[Math.min(streak - 1, INTERVALS_DAYS.length - 1)]! : 1;
-  const next: LineDrill = { streak, ok: cur.ok + (ok ? 1 : 0), fail: cur.fail + (ok ? 0 : 1), last: now.toISOString(), due: new Date(now.getTime() + days * 86_400_000).toISOString() };
+  const next: LineDrill = { streak, ok: cur.ok + (ok ? 1 : 0), fail: cur.fail + (ok ? 0 : 1), last: now.toISOString(), due: new Date(now.getTime() + days * 86_400_000).toISOString(), ...(!ok && miss !== undefined ? { miss } : {}) };
   return { ...doc, drills: { ...(doc.drills ?? {}), [key]: next } };
 }
 
@@ -330,4 +334,29 @@ export function drillOrder<T extends { key: string }>(lines: readonly T[], doc: 
     const dueIn = d ? Math.ceil((new Date(d.due).getTime() - now.getTime()) / 86_400_000) : 0;
     return { ...l, status: !d ? "new" as const : dueIn <= 0 ? "due" as const : "later" as const, dueIn };
   }).sort((a, b) => ({ due: 0, new: 1, later: 2 }[a.status] - { due: 0, new: 1, later: 2 }[b.status]) || a.dueIn - b.dueIn);
+}
+
+/**
+ * Où reprendre une ligne pour la mémoriser sans rejouer cent fois le même début : on saute le tronc commun avec les
+ * lignes déjà travaillées (le site le joue tout seul), mais on reprend toujours avant la dernière erreur de cette ligne.
+ * Rend le nombre de demi-coups joués automatiquement (0 = depuis le départ).
+ */
+export function drillStart(line: { key: string; moves: string }, lines: ReadonlyArray<{ key: string; moves: string }>, doc: RepertoireDoc, color: "w" | "b"): number {
+  const sans = line.moves.split(" ");
+  let shared = 0;
+  for (const o of lines) {
+    if (o.key === line.key || !doc.drills?.[o.key]?.ok) continue;
+    const os = o.moves.split(" ");
+    let k = 0; while (k < sans.length && k < os.length && sans[k] === os[k]) k++;
+    if (k > shared) shared = k;
+  }
+  const miss = doc.drills?.[line.key]?.miss;
+  let start = miss !== undefined ? Math.min(shared, Math.max(0, miss - 2)) : shared;
+  // il faut qu'il reste au moins un de nos coups à jouer
+  const lastMine = sans.map((_, i) => i).filter((i) => (i % 2 === 0) === (color === "w")).pop() ?? 0;
+  if (start > lastMine) start = lastMine;
+  // on démarre toujours sur un coup adverse, qui se rejoue sous nos yeux ; si la ligne se sépare sur un de nos coups, on
+  // recule d'un demi-coup pour voir le coup adverse qui le précède
+  if (start > 0 && (start % 2 === 0) === (color === "w")) start--;
+  return start;
 }

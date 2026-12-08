@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import type { RepertoireGame } from "@chessarena/shared";
-import { buildTree, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, syncCards, START, type RepertoireDoc } from "./repertoire";
+import { buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
 
 const g = (pgn: string, color: "w" | "b", outcome: RepertoireGame["outcome"], i = 0): RepertoireGame => ({
   gameId: `g${i}-${pgn.length}`, endedAt: new Date(2026, 10, 1 + i).toISOString(), color, opponent: "papa", outcome, timeControl: "blitz_3_0", pgn,
@@ -86,5 +86,37 @@ describe("répertoire", () => {
     c.loadPgn(pgn);
     expect(c.history().slice(0, 7)).toEqual(["e4", "Nf6", "e5", "Nd5", "Bc4", "Nb6", "Bb3"]);
     expect(pgn.split("\n").every((l) => l.length <= 80)).toBe(true);
+  });
+});
+
+describe("mémorisation : tronc commun et dernière erreur", () => {
+  const L = (key: string, moves: string) => ({ key, moves });
+  const a = L("a", "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 e6 c3 Bd6");
+  const b = L("b", "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 cxd4 exd4 Bf5");
+  const c = L("c", "d4 d5 Bf4 c5 e3 Nc6");
+  it("saute le tronc déjà su, en rejouant le dernier coup adverse", () => {
+    let doc = emptyDoc();
+    expect(drillStart(b, [a, b, c], doc, "w")).toBe(0); // rien de su
+    doc = reviewLine(doc, "a", true);
+    // tronc commun : 9 demi-coups ; la ligne se sépare sur le 5e coup noir, qui se rejoue tout seul, puis à nous
+    const s = drillStart(b, [a, b, c], doc, "w");
+    expect(s).toBe(9);
+    expect(b.moves.split(" ").slice(0, s).join(" ")).toBe("d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2");
+  });
+  it("reprend avant la dernière erreur de la ligne", () => {
+    let doc = reviewLine(emptyDoc(), "a", true);
+    doc = reviewLine(doc, "b", false, new Date(), 4);
+    expect(doc.drills!.b!.miss).toBe(4);
+    expect(drillStart(b, [a, b, c], doc, "w")).toBeLessThanOrEqual(2);
+    doc = reviewLine(doc, "b", true);
+    expect(doc.drills!.b!.miss).toBeUndefined();
+  });
+  it("côté noir : s'arrête sur un coup noir précédé du coup blanc", () => {
+    const x = L("x", "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Bd3 Bc5");
+    const y = L("y", "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 c4 Nf6");
+    const doc = reviewLine(emptyDoc(), "x", true);
+    const s = drillStart(y, [x, y], doc, "b");
+    expect(s % 2).toBe(0); // position où les Blancs ont le trait : leur coup se rejoue, puis à nous
+    expect(s).toBe(8);
   });
 });
