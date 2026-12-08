@@ -809,7 +809,7 @@ function BasesManager({ doc, onChange, onOpen }: { doc: BasesDoc | null; onChang
     setBusy(true); setErr("Lecture du fichier ChessBase…");
     try {
       const files = await Promise.all(cb.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })));
-      const r = readChessbase(files);
+      const r = readChessbase(files, BASE_LIMITS.lines, BASE_LIMITS.plies);
       if (!r.games) { setErr("Aucune partie lisible dans ce fichier ChessBase."); return; }
       const main = cb.find((f) => /\.(cbv|cbh)$/i.test(f.name)) ?? cb[0];
       setForm((x) => ({ ...x, pgn: r.pgn, name: x.name || baseName(main.name) }));

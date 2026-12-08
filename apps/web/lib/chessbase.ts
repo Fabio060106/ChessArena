@@ -340,13 +340,14 @@ function removeFromList(b: Board, type: number, nr: number) {
 }
 
 /** Décode les coups d'une partie (.cbg) en arbre de coups. */
-function decodeMoves(bytes: Uint8Array, board: Board, fen: string | null): { root: Node; error: string | null } {
+function decodeMoves(bytes: Uint8Array, board: Board, fen: string | null, maxPly: number): { root: Node; error: string | null } {
   const chess = fen ? new Chess(fen) : new Chess();
   const root: Node = { san: "", children: [] };
   let node = root;
   let dead = false;
+  let ply = 0;
   let error: string | null = null;
-  const stack: { node: Node; board: Board; fen: string; dead: boolean }[] = [];
+  const stack: { node: Node; board: Board; fen: string; dead: boolean; ply: number }[] = [];
   let processed = 0;
 
   const play = (fx: number, fy: number, tx: number, ty: number, promo?: string) => {
@@ -354,6 +355,8 @@ function decodeMoves(bytes: Uint8Array, board: Board, fen: string | null): { roo
     const child = { san: mv.san, children: [] };
     node.children.push(child);
     node = child;
+    // Au-delà de la profondeur utile, on ne fait plus que suivre les codes.
+    if (++ply >= maxPly) dead = true;
   };
 
   for (let idx = 0; idx < bytes.length; idx++) {
@@ -366,7 +369,7 @@ function decodeMoves(bytes: Uint8Array, board: Board, fen: string | null): { roo
       continue;
     }
     if (tkn === 0xdc) {
-      stack.push({ node, board: cloneBoard(board), fen: chess.fen(), dead });
+      stack.push({ node, board: dead ? board : cloneBoard(board), fen: dead ? "" : chess.fen(), dead, ply });
       continue;
     }
     if (tkn === 0x0c) {
@@ -375,7 +378,8 @@ function decodeMoves(bytes: Uint8Array, board: Board, fen: string | null): { roo
         node = s.node;
         board = s.board;
         dead = s.dead;
-        chess.load(s.fen);
+        ply = s.ply;
+        if (!dead) chess.load(s.fen);
       }
       continue;
     }
@@ -524,7 +528,7 @@ function eventName(cbt: Uint8Array | undefined, nr: number): string {
 const pgnTag = (k: string, v: string) => `[${k} "${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"]`;
 
 /** Convertit une base ChessBase (.cbh + .cbg, et .cbp/.cbt si présents) en PGN. */
-export function chessbaseToPgn(files: ChessbaseFile[], maxGames = 20000): ChessbaseResult {
+export function chessbaseToPgn(files: ChessbaseFile[], maxGames = 5000, maxPly = 80): ChessbaseResult {
   const byExt = (e: string) => files.find((f) => f.name.toLowerCase().endsWith("." + e))?.data;
   const cbh = byExt("cbh");
   const cbg = byExt("cbg");
@@ -569,7 +573,7 @@ export function chessbaseToPgn(files: ChessbaseFile[], maxGames = 20000): Chessb
       errors.push(`Partie ${i} : ${(e as Error).message}`);
       continue;
     }
-    const { root, error } = decodeMoves(moves, board, fen);
+    const { root, error } = decodeMoves(moves, board, fen, maxPly);
     if (error) errors.push(`Partie ${i} : ${error}`);
     if (!root.children.length) {
       skipped++;
@@ -593,9 +597,9 @@ export function chessbaseToPgn(files: ChessbaseFile[], maxGames = 20000): Chessb
 }
 
 /** Point d'entrée : un .cbv seul, ou les fichiers .cbh/.cbg/.cbp/.cbt d'une base. */
-export function readChessbase(files: ChessbaseFile[]): ChessbaseResult {
+export function readChessbase(files: ChessbaseFile[], maxGames?: number, maxPly?: number): ChessbaseResult {
   const cbv = files.find((f) => f.name.toLowerCase().endsWith(".cbv"));
-  return chessbaseToPgn(cbv ? unpackCbv(cbv.data) : files);
+  return chessbaseToPgn(cbv ? unpackCbv(cbv.data) : files, maxGames, maxPly);
 }
 
 export const isChessbaseName = (name: string) => /\.(cbv|cbh|cbg|cbp|cbt)$/i.test(name);
