@@ -21,7 +21,8 @@
   "c4 Nf6 g3": "c5",
   "Nf3 c5 c4": "Nf6",
   "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Bd3": "Bc5",
-  "e4 c5 Nf3 e6 c3": "Nf6"
+  "e4 c5 Nf3 e6 c3": "Nf6",
+  "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 c4 Nf6 Nc3": "Bb4"
  },
  "extra": {
   "e4 c5": [

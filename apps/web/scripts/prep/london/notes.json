@@ -193,19 +193,16 @@
   "c": "Comme dans la ligne 1…Cf6 : le pion f4 tient e5. Ici le cavalier noir n'est pas encore en f6, ce qui permet h4 et Dd2 avec un plan d'attaque rapide."
  },
  "d4 e6": {
-  "t": "1…e6"
+  "t": "1…e6",
+  "c": "1…e6 garde plusieurs portes ouvertes : la Hollandaise (…f5), les lignes classiques avec …d5, ou …c5 tout de suite. 2.Ff4 garde ton schéma ; la plupart du temps, on retombe dans les chapitres 1…Cf6 ou 1…d5 par transposition."
  },
  "d4 d6": {
-  "t": "1…d6"
- },
- "d4 d6 Bf4 Nd7 Nf3 g6 e4": {
-  "c": "Ici, le Londres se transforme : e4 donne une Pirc où le fou f4 est très bien placé (attaque Dd2, Fh6)."
+  "t": "1…d6 : 2.e4 !",
+  "c": "Même logique contre 1…d6 : ici, le Londres est mal à l'aise (2.Ff4 n'a gagné aucune des 7 parties de maîtres de la base), alors que 2.e4 t'amène en Pirc ou en Philidor, des terrains que tu connais avec 1.e4."
  },
  "d4 g6": {
-  "t": "1…g6"
- },
- "d4 g6 Bf4 Bg7 e3 d6 Nf3 Nd7 h3": {
-  "c": "h3 avant tout : le fou f4 doit pouvoir rester sur sa diagonale contre …e5 et …Ch5."
+  "t": "1…g6 : 2.e4 !",
+  "c": "Contre la Moderne, on quitte le Londres pour 2.e4, et ce n'est pas un aveu de faiblesse : c'est le premier choix de Stockfish comme de Leela, et tu retombes dans les positions que tu connais avec 1.e4. Avec Ff4 et e3, le fou g7 noir aurait une grande diagonale libre ; avec e4, c'est ton centre qui le bloque."
  },
  "d4 f5": {
   "t": "1…f5 (Hollandaise)",
@@ -266,7 +263,7 @@
   "c": "a3 ! : on retire aux Noirs …Fb4 et …Cb4, et on prépare c5 puis b4 pour gagner de l'espace à l'aile dame. Le fou f4, déjà sorti, rend ce Gambit dame très agréable pour les Blancs."
  },
  "d4 e6 Bf4 c5 c3": {
-  "c": "c3 maintient d4 sans affaiblir b2 face à …Db6 (la dame blanche peut venir en b3 ou c2). On retrouve ensuite les schémas du cours avec e3 et Cf3."
+  "c": "c3 soutient d4 tout de suite. Si …cxd4, cxd4 garde un centre symétrique où ton fou f4 est bien mieux placé que le fou c8 noir, encore enfermé derrière e6."
  },
  "d4 f5 Bf4 Nf6 e3 d6 c4": {
   "c": "Contre la Hollandaise avec …d6, on prend l'espace au centre avant que les Noirs ne préparent …e5 : Cc3 et Cf3 suivent, et e4 devient possible."
@@ -351,5 +348,8 @@
    "d2c4"
   ],
   "c": "Les Noirs bloquent le centre : c'est la structure de la Benoni tchèque, mais sans ton pion en c4, et la case c4 reste libre pour un cavalier. e4 fixe tout ; ton plan se joue à l'aile dame (a4, Cd2-c4, la case b5), tandis que les Noirs n'ont qu'une rupture, …f5, longue à préparer."
+ },
+ "d4 Nf6 Bf4 e6 e3 c5 Nf3": {
+  "c": "Six réponses noires, mais deux idées seulement : …d5, qui ramène aux structures de la pyramide (c3, Cbd2, Fd3), et le fianchetto …b6/…Fb7, contre lequel Fd3, Cbd2 et h3 surveillent la case e4."
  }
 }

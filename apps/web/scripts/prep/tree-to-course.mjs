@@ -76,8 +76,10 @@ function levelOf(path, parent, parentLevel) {
   const rank = ranked.indexOf(path[path.length - 1]);
   const share = parent.total ? games(path[path.length - 1]) / parent.total : 0;
   let l;
-  if (ply <= 1) l = rank <= 3 ? 1 : 2;
-  else if (ply <= 9) l = rank <= 1 ? 1 : rank === 2 || share >= 0.15 ? 2 : share >= 0.06 ? 3 : 4;
+  // niveau 1 : tout ce qu'un joueur de club rencontre vraiment — tous les premiers coups adverses courants, puis les trois
+  // réponses les plus jouées jusqu'au 5e coup (sinon des schémas de base, comme la pyramide contre …e6, manqueraient)
+  if (ply <= 1) l = rank <= 6 ? 1 : 2;
+  else if (ply <= 9) l = rank <= 2 || share >= 0.15 ? 1 : share >= 0.08 ? 2 : share >= 0.04 ? 3 : 4;
   else l = rank === 0 ? 1 : rank === 1 || share >= 0.15 ? 2 : share >= 0.06 || rank === 2 ? 3 : 4;
   if (ply > 16) l = Math.max(l, 2);
   if (ply > 20) l = Math.max(l, 3);

@@ -51,7 +51,8 @@
   "c": "Contre la fermée, …e6 prépare …d5. Si les Blancs jouent g3 et Fg2 tranquillement, c'est ton centre qui frappe avant leur attaque à l'aile roi."
  },
  "e4 c5 f4": {
-  "t": "2.f4 (Grand Prix)"
+  "t": "2.f4 (Grand Prix)",
+  "c": "Contre le Grand Prix, deux philosophies. …d5 !?, le gambit Tal, très apprécié des maîtres (les Blancs n'ont gagné que 3 des 25 parties de la base), ou le développement calme …Cc6, …e6, le premier choix du moteur. Le cours suit la voie calme ; …d5 reste une arme surprise si tu veux du jeu tranchant."
  },
  "e4 c5 Nf3 e6 c3": {
   "t": "3.c3"
@@ -76,7 +77,7 @@
   "a": [
    "b6b2"
   ],
-  "c": "La dame frappe b2 avant que les Blancs n'aient pu jouer Cbd2 ou Db3. Chez les maîtres, 4.Cc3 n'a gagné aucune des 15 parties de la base : c'est exactement la position où le joueur de Londres en pilote automatique se trompe. Pas besoin de prendre b2 tout de suite : …g6 et …Fg7, le choix du moteur, gardent toute la pression."
+  "c": "La dame frappe b2 avant que les Blancs n'aient pu jouer Cbd2 ou Db3. Chez les maîtres, 4.Cc3 n'a gagné aucune des 15 parties de la base : c'est exactement la position où le joueur de Londres en pilote automatique se trompe."
  },
  "d4 Nf6 Bg5": {
   "t": "2.Fg5 (Trompowsky)"
@@ -92,5 +93,35 @@
  },
  "c4 Nf6 Nf3 c5": {
   "c": "Contre les débuts de flanc, …Cf6 et …c5 : l'Anglaise symétrique. Si les Blancs poussent d4, …cxd4 mène souvent au hérisson (…e6, …b6, …a6, …d6), la même structure que dans la Kan contre c4 : tu joues des positions que tu connais déjà."
+ },
+ "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Bd3 Bc5 Nb3 Ba7": {
+  "d": 1,
+  "a": [
+   "a7f2",
+   "g8e7"
+  ],
+  "h": {
+   "f2": "b"
+  },
+  "c": "Le schéma …Fc5-a7 en place : le fou vise f2 depuis une case où rien ne peut le déloger. La suite noire est toujours la même : …Ce7 plutôt que …Cf6 (qui recevrait e5 avec gain de temps), …Cbc6, …O-O, puis …d5 ou …b5 selon le roque blanc. Simple à retenir, et ton adversaire, lui, doit savoir quoi faire contre ce fou."
+ },
+ "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Nc3 b5 Bd3 Bb7": {
+  "c": "Le fou b7 met la pression sur e4. Plan : …Cc6 (pour échanger en d4), …Dc7 ou …Db8, …Fc5 et …Ce7. Un seul danger à garder en tête : le sacrifice thématique Cd5, quand le roi noir est encore au centre et que la colonne e peut s'ouvrir. Roque dès que possible dans ces lignes."
+ },
+ "d4 Nf6 Bf4 c5 e3 Qb6 Nc3 a6": {
+  "c": "Les maîtres prennent souvent b2 sans complexe, et les Blancs n'ont gagné aucune de ces parties. Le moteur préfère …a6 d'abord : il enlève la case b5 au cavalier (plus de Cb5 vers c7), et la menace sur b2 reste entière."
+ },
+ "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 c4 Nf6 Nc3 Bb4": {
+  "a": [
+   "b4c3",
+   "f6e4"
+  ],
+  "h": {
+   "e4": "b"
+  },
+  "c": "…Fb4 ! cloue le cavalier c3 et met e4 sous pression : c'est le premier choix de Stockfish comme de Leela. Les Blancs doivent défendre e4 avant de s'installer (Dd3, Fd3, Df3 ou f3), et chaque option leur coûte un peu d'harmonie."
+ },
+ "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 c4 Nf6 Nc3 Bb4 Qd3 d5": {
+  "c": "La rupture …d5, tout de suite. Après exd5 exd5, tu as un pion isolé, mais un développement rapide et un fou b4 très actif : c'est le coup thématique, le premier choix du moteur, et celui qui marque le plus de points chez les maîtres dans cette position."
  }
 }
