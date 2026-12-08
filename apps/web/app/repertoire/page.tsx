@@ -795,10 +795,30 @@ function BasesManager({ doc, onChange, onOpen }: { doc: BasesDoc | null; onChang
       window.location.href = `/repertoire/cours/base-${b.id}`;
     }
   };
-  const onFile = async (f: File | undefined) => {
-    if (!f) return;
-    const t = await f.text();
-    setForm((x) => ({ ...x, pgn: t, name: x.name || f.name.replace(/\.pgn$/i, "") }));
+  const onFile = async (list: FileList | null) => {
+    const all = Array.from(list ?? []);
+    if (!all.length) return;
+    const baseName = (n: string) => n.replace(/\.(pgn|cbv|cbh|cbg|cbp|cbt)$/i, "");
+    const { isChessbaseName, readChessbase } = await import("../../lib/chessbase");
+    const cb = all.filter((f) => isChessbaseName(f.name));
+    if (!cb.length) {
+      const t = await all[0].text();
+      setForm((x) => ({ ...x, pgn: t, name: x.name || baseName(all[0].name) }));
+      return;
+    }
+    setBusy(true); setErr("Lecture du fichier ChessBase…");
+    try {
+      const files = await Promise.all(cb.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })));
+      const r = readChessbase(files);
+      if (!r.games) { setErr("Aucune partie lisible dans ce fichier ChessBase."); return; }
+      const main = cb.find((f) => /\.(cbv|cbh)$/i.test(f.name)) ?? cb[0];
+      setForm((x) => ({ ...x, pgn: r.pgn, name: x.name || baseName(main.name) }));
+      setErr(`Fichier ChessBase lu : ${r.games} partie${r.games > 1 ? "s" : ""}${r.skipped ? ` (${r.skipped} ignorée${r.skipped > 1 ? "s" : ""} : Chess960 ou format non pris en charge)` : ""}. Vérifie le camp puis crée la base.`);
+    } catch (e) {
+      setErr(`${(e as Error).message} Tu peux aussi exporter la base en PGN depuis ChessBase.`);
+    } finally {
+      setBusy(false);
+    }
   };
   if (!doc) return <section className="panel p-3 text-sm text-muted">Chargement de tes bases…</section>;
   return (
@@ -816,14 +836,14 @@ function BasesManager({ doc, onChange, onOpen }: { doc: BasesDoc | null; onChang
           ))}
         </ul>
       )}
-      <p className="text-[13px] text-muted">Importe ta propre prépa telle que tu l'as construite (export PGN de ChessBase, Lichess, Chessable…). Toutes les variantes et sous-variantes sont gardées, avec tes commentaires, tes symboles, tes flèches et tes cases colorées. Tu la lis ensuite comme un cours, et le site t'entraîne à rejouer <b>toutes</b> les lignes, pas seulement la principale, en répétition espacée (jusqu'à {BASE_LIMITS.lines} lignes de {BASE_LIMITS.plies} demi-coups).</p>
+      <p className="text-[13px] text-muted">Importe ta propre prépa telle que tu l'as construite : base ChessBase directement (.cbv, ou .cbh + .cbg), ou PGN de ChessBase, Lichess, Chessable… Toutes les variantes et sous-variantes sont gardées (depuis un PGN, aussi tes commentaires, symboles et flèches). Tu la lis ensuite comme un cours, et le site t'entraîne à rejouer <b>toutes</b> les lignes, pas seulement la principale, en répétition espacée (jusqu'à {BASE_LIMITS.lines} lignes de {BASE_LIMITS.plies} demi-coups).</p>
       <div className="flex flex-wrap gap-2">
         <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nom (ex. Répertoire blancs)" maxLength={60} className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm" aria-label="Nom de la base" />
         <div className="flex gap-1" role="group" aria-label="Je joue">
           {(["w", "b"] as const).map((c) => <button key={c} type="button" aria-pressed={form.side === c} onClick={() => setForm({ ...form, side: c })} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${form.side === c ? "border-neon/60 bg-neon/10 text-neon" : "border-line text-muted"}`}>Je joue les {sideLabel(c)}</button>)}
         </div>
       </div>
-      <label className="text-xs text-muted">Fichier PGN <input type="file" accept=".pgn,text/plain" onChange={(e) => void onFile(e.target.files?.[0])} className="mt-1 block text-xs" /></label>
+      <label className="text-xs text-muted">Fichier PGN ou ChessBase (.cbv, ou .cbh + .cbg ensemble) <input type="file" multiple accept=".pgn,.cbv,.cbh,.cbg,.cbp,.cbt,text/plain" onChange={(e) => void onFile(e.target.files)} className="mt-1 block text-xs" /></label>
       <textarea value={form.pgn} onChange={(e) => setForm({ ...form, pgn: e.target.value })} rows={3} placeholder="…ou colle le PGN ici" className="rounded-lg border border-line bg-surface-2 p-2 font-mono text-xs" aria-label="PGN" />
       <button type="button" disabled={busy || !form.pgn.trim()} onClick={() => void create()} className="neon-btn self-start rounded-lg px-3 py-1.5 text-sm font-semibold disabled:opacity-50">Créer la base</button>
       {err && <p role="status" className="text-[13px]">{err}</p>}
