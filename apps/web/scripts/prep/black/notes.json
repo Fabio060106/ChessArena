@@ -144,5 +144,50 @@
  },
  "e4 c5 Nc3 e6 g3": {
   "c": "Contre le fianchetto, …Cc6 puis …g6 donne un schéma symétrique solide. On peut aussi frapper par …d5 tout de suite pour ouvrir le centre."
+ },
+ "e4 c5 Nf3 e6 Nc3": {
+  "c": "3.Cc3 retarde d4. 3…Cc6 reste souple : après 4.d4 cxd4 5.Cxd4, on est en Taimanov ; contre 4.Fb5, 4…Cd4 ! évite le doublement des pions."
+ },
+ "e4 c5 Nf3 e6 Nc3 Nc6 d4 cxd4 Nxd4": {
+  "c": "On arrive en Taimanov. 5…a6 garde l'esprit de la Kan : plus de Cdb5. Après 6.Cxc6 bxc6 7.e5, la case à surveiller est d6, où un cavalier blanc (Ce4-d6) serait très gênant."
+ },
+ "e4 c5 Nf3 e6 Nc3 Nc6 Bb5": {
+  "a": [
+   "c6d4"
+  ],
+  "c": "4…Cd4 ! Le cavalier évite le doublement des pions et menace …Cxb5. Les Blancs doivent reculer leur fou ou l'échanger contre le cavalier, et tu gardes la paire de fous."
+ },
+ "e4 c5 Nf3 e6 c3 Nf6 e5 Nd5": {
+  "c": "La structure de l'Alapin, avec …e6 déjà joué : le fou f8 sortira en e7. Le plan noir : …d6 pour attaquer e5, …Cc6, et l'échange cxd4 au bon moment."
+ },
+ "e4 c5 Nf3 e6 g3": {
+  "c": "Contre le fianchetto, …Cc6 puis …d5 : tu prends le centre avant que le fou g2 ne devienne gênant. Après exd5 exd5 et d4 cxd4, tu as souvent un pion d isolé, compensé par des pièces très actives."
+ },
+ "e4 c5 c3 Nf6 e5": {
+  "c": "3…Cd5, le seul bon coup. Le cavalier est solide en d5, car les Blancs ont déjà joué c3 : plus de Cc3 pour le chasser. Le plan noir : …d6 ou …e6, et le pion e5 devient une cible."
+ },
+ "Nf3 c5 c4 Nf6 Nc3": {
+  "c": "3…d5 ! frappe tout de suite au centre. Après 4.cxd5 Cxd5, tu obtiens une Semi-Tarrasch ou une Anglaise symétrique ouverte, où tes pièces jouent vite."
+ },
+ "d4 Nf6 Nc3 d5": {
+  "c": "Contre 2.Cc3, 2…d5 empêche e4. Si 3.Ff4, c'est la Jobava-Londres, très à la mode."
+ },
+ "d4 Nf6 Nc3 d5 Bf4": {
+  "a": [
+   "a7a6"
+  ],
+  "h": {
+   "b5": "r"
+  },
+  "c": "3…a6 ! enlève la case b5 au cavalier : l'idée Cb5, contre c7, est la seule vraie menace de ce système. Ensuite …e6, …c5 et …Cc6, sans précipitation."
+ },
+ "d4 Nf6 c4 c5 Nf3 cxd4 Nxd4 Nc6 Nc3": {
+  "c": "…e6 prépare …Fb4 et …d5 : les Noirs clouent le cavalier c3 et frappent au centre. C'est une Anglaise symétrique où tes pièces sont très actives."
+ },
+ "d4 Nf6 Nf3 c5 e3 d5 c4 e6 Nc3": {
+  "c": "5…dxc4 6.Fxc4 a6 : une structure de gambit dame accepté où tu as déjà joué …c5 et …e6. Le plan : …b5, …Fb7, et l'échange en d4 au bon moment pour isoler le pion d blanc."
+ },
+ "Nf3 c5 g3 g6 Bg2 Bg7 c4 Nc6 Nc3": {
+  "c": "La symétrie complète. 5…d6 garde toutes les options. Après 6.0-0, l'idée moderne est …Ch6 : le cavalier va en f5 sans boucher la diagonale du fou g7."
  }
 }
