@@ -123,5 +123,26 @@
  },
  "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 c4 Nf6 Nc3 Bb4 Qd3 d5": {
   "c": "La rupture …d5, tout de suite. Après exd5 exd5, tu as un pion isolé, mais un développement rapide et un fou b4 très actif : c'est le coup thématique, le premier choix du moteur, et celui qui marque le plus de points chez les maîtres dans cette position."
+ },
+ "d4 Nf6 c4 c5 d5 b5 cxb5 a6 bxa6 g6": {
+  "c": "L'ordre de coups le plus joué : …g6 d'abord, …Fxa6 au bon moment. Le plan noir ne change presque jamais : …Fg7, …O-O, …d6, …Cbd7 ou …Cxa6, …Da5, et les tours en a8 et b8, face aux pions a2 et b2."
+ },
+ "d4 Nf6 c4 c5 d5 b5 cxb5 a6 e3": {
+  "c": "5.e3 : la façon la plus sûre de décliner. Les Blancs rendent le pion contre un développement facile. Après 5…Da5+, puis …axb5, tu récupères le pion avec un jeu actif sur la colonne a."
+ },
+ "d4 Nf6 c4 c5 d5 b5 Nf3": {
+  "c": "4.Cf3 : les Blancs ne prennent pas. 4…b4 ! gagne de l'espace à l'aile dame et enlève la case c3 au cavalier. Cette structure Benoni avec un pion en b4 est agréable pour les Noirs, et les Blancs n'y marquent que 26 % chez les maîtres."
+ },
+ "e4 c5 c3 Nf6 e5 Nd5 Nf3 d6": {
+  "c": "On attaque e5 tout de suite : …d6 ouvre le jeu pendant que le cavalier d5 tient le centre. Si exd6, …e6 puis …Dxd6, et tu as un développement harmonieux."
+ },
+ "e4 c5 c3 Nf6 e5 Nd5 Bc4": {
+  "c": "Le fou attaque le cavalier d5. Après …Cb6, il doit reculer en b3, et …d6 ouvre le jeu contre le pion e5."
+ },
+ "e4 c5 Nc3 e6 f4": {
+  "c": "Le Grand Prix avec l'ordre Cc3 puis f4. 3…d5 ! frappe tout de suite au centre : c'est le premier choix du moteur, et les Blancs n'ont plus le temps de lancer leur attaque."
+ },
+ "e4 c5 Nc3 e6 g3": {
+  "c": "Contre le fianchetto, …Cc6 puis …g6 donne un schéma symétrique solide. On peut aussi frapper par …d5 tout de suite pour ouvrir le centre."
  }
 }
