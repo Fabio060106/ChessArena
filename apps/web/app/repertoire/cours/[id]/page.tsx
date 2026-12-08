@@ -32,6 +32,11 @@ function CourseView() {
   const personal = id.startsWith("base-");
   const [course, setCourse] = useState<Course | null | undefined>(undefined);
   const [tab, setTab] = useState<Tab>("cours");
+  // lien direct vers une rubrique : …#rejouer pour s'entraîner tout de suite
+  useEffect(() => {
+    const h = window.location.hash.slice(1);
+    if (h === "rejouer" || h === "parties" || h === "plans") setTab(h as Tab);
+  }, []);
   const [path, setPath] = useState<number[]>([]);
   const [chapter, setChapter] = useState<number[] | null>(null);
   const [settings] = useSettings();

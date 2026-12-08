@@ -836,7 +836,8 @@ function BasesManager({ doc, onChange, onOpen }: { doc: BasesDoc | null; onChang
           {doc.bases.map((b) => (
             <li key={b.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line/60 px-2.5 py-2 text-sm">
               <span className="min-w-0 flex-1 font-semibold">{b.name} <span className="text-xs font-normal text-muted">· {sideLabel(b.side)} · {b.lines.length} lignes</span></span>
-              <a href={`/repertoire/cours/base-${b.id}`} className="neon-btn rounded-lg px-2.5 py-1 text-xs font-semibold">Lire et rejouer toutes les lignes</a>
+              <a href={`/repertoire/cours/base-${b.id}#rejouer`} className="neon-btn rounded-lg px-2.5 py-1 text-xs font-semibold">S'entraîner sur toutes les lignes</a>
+              <a href={`/repertoire/cours/base-${b.id}`} className="rounded-lg border border-neon/50 px-2.5 py-1 text-xs font-semibold text-neon">Lire</a>
               <button type="button" onClick={() => onOpen(b.id)} className="rounded-lg border border-neon/50 px-2.5 py-1 text-xs font-semibold text-neon">Explorer</button>
               <button type="button" onClick={() => (confirmDel === b.id ? void save({ v: 1, bases: doc.bases.filter((x) => x.id !== b.id) }) : setConfirmDel(b.id))} className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:text-danger">{confirmDel === b.id ? "Confirmer la suppression" : "Supprimer"}</button>
             </li>
