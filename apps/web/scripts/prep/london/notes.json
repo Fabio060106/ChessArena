@@ -415,5 +415,11 @@
  },
  "d4 g6 e4 Bg7 Nf3": {
   "c": "Contre la Moderne, 3.Cf3 garde toutes les options. Contre …d6, on retrouve des positions de Pirc. Contre …c5, 4.dxc5 ! : après …Da5+ c3 Dxc5, les Noirs récupèrent le pion, mais leur dame a joué deux fois et tu développes avec gain de temps."
+ },
+ "d4 d6 e4 g6 Nf3 Bg7": {
+  "c": "4.Cc3, le développement le plus naturel. Après …Cf6, on retrouve la Pirc classique. Contre …a6 et l'idée …b5 de la Moderne, 5.Fc4 vise f7 ; si …b5, Fb3, et le fou reste sur sa diagonale."
+ },
+ "d4 d6 e4 g6 Nf3 Bg7 Nc3 c6": {
+  "c": "Contre …c6, qui prépare …b5 ou …Fg4, 5.h3 ! enlève la case g4 au fou c8 : ton cavalier f3 ne sera jamais cloué, et ton centre e4-d4 reste intact."
  }
 }
