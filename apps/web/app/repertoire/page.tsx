@@ -60,6 +60,13 @@ export default function RepertoirePage() {
   const [color, setColor] = useState<Color>("w");
   const [mode, setMode] = useState<"tree" | "train" | "drill">("tree");
   const [tab, setTab] = useState<Tab>("explorer");
+  // lien direct vers une rubrique : /repertoire#importer, /repertoire#entrainement…
+  useEffect(() => {
+    const pick = () => { const h = window.location.hash.slice(1); if (TABS.some((t) => t[0] === h)) setTab(h as Tab); };
+    pick();
+    window.addEventListener("hashchange", pick);
+    return () => window.removeEventListener("hashchange", pick);
+  }, []);
   const [source, setSource] = useState<string>("games");
   const [bases, setBases] = useState<BasesDoc | null>(null);
   const [goto, setGoto] = useState<{ sans: string[]; n: number }>({ sans: [], n: 0 });
