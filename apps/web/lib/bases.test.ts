@@ -1,3 +1,5 @@
+import { parseBasePgn, baseToCourse } from "./bases";
+import { chapters, courseLines, invalidMoves } from "./course";
 import { describe, expect, it } from "vitest";
 import { basePositions, linesFromPgn } from "./bases";
 
@@ -19,5 +21,40 @@ describe("bases d'ouvertures", () => {
     expect(start.total).toBe(2);
     expect(start.moves.map((m) => m.san)).toEqual(["e4"]);
     expect(pos.find((p) => p.ply === 1)!.moves.map((m) => m.san)).toEqual(["e5", "c5"]);
+  });
+});
+
+describe("fichier ChessBase importé : annotations et cours", () => {
+  const pgn = `[Event "Londres"]
+[White "Moi"]
+[Black "?"]
+
+{Mon répertoire contre 1...d5.} 1. d4 d5 2. Bf4! {Le fou sort avant e3. [%cal Gc1f4,Ge2e3] [%csl Re5]} 2... Nf6 (2... c5 3. e3 $14 {Pyramide.}) 3. e3 c5 (3... e6 4. Nf3) 4. c3?! *
+
+[Event "Londres 2"]
+
+1. d4 Nf6 2. Bf4 g6 $5 3. e3 *`;
+  it("garde commentaires, symboles, flèches et cases", () => {
+    const r = parseBasePgn(pgn);
+    expect(r.games).toBe(2);
+    expect(r.lines.length).toBe(4);
+    expect(r.notes["d4 d5 Bf4"]).toMatchObject({ n: "!", c: "Le fou sort avant e3.", a: ["Gc1f4", "Ge2e3"], h: { e5: "R" } });
+    expect(r.notes["d4 d5 Bf4 c5 e3"]).toMatchObject({ s: "+=", c: "Pyramide." });
+    expect(r.notes["d4 d5 Bf4 Nf6 e3 c5 c3"]).toMatchObject({ n: "?!" });
+    expect(r.notes["d4 Nf6 Bf4 g6"]).toMatchObject({ n: "!?" });
+    expect(r.notes[""]?.c).toContain("Mon répertoire");
+  });
+  it("devient un cours : chapitres au premier embranchement, flèches et diagramme", () => {
+    const r = parseBasePgn(pgn);
+    const c = baseToCourse({ id: "x1", name: "Ma prépa", side: "w", lines: r.lines.map((l) => l.join(" ")), createdAt: "2026-12-08", notes: r.notes });
+    expect(c.id).toBe("base-x1");
+    expect(c.intro).toContain("Mon répertoire");
+    expect(courseLines(c).length).toBe(4);
+    expect(chapters(c).map((x) => x.title)).toEqual(["Contre 1…d5", "Contre 1…Cf6"]);
+    const bf4 = c.tree.k![0]!.k![0]!.k![0]!;
+    expect(bf4.m).toBe("Bf4");
+    expect(bf4.a).toEqual(["c1f4", "e2e3"]);
+    expect(bf4.d).toBe(1);
+    expect(invalidMoves(c)).toEqual([]);
   });
 });

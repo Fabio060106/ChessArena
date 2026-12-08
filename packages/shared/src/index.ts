@@ -1109,5 +1109,19 @@ export interface UserBase {
   /** chaque ligne : coups SAN depuis la position initiale, séparés par des espaces */
   lines: string[];
   createdAt: string;
+  /** annotations du fichier, par position (clé : coups SAN depuis le départ séparés par des espaces, "" = départ) */
+  notes?: Record<string, BaseNote>;
+}
+/** Annotation d'un coup dans une base importée : commentaire, symboles, flèches et cases (export ChessBase [%cal]/[%csl]). */
+export interface BaseNote {
+  c?: string;
+  /** symbole du coup : !, ?, !!, ??, !?, ?! */
+  n?: string;
+  /** appréciation de la position : +-, +/-, +=, =, =+, -/+, -+, ∞ */
+  s?: string;
+  /** flèches (uci, ex. « d2d4 ») avec couleur ChessBase (G, R, Y, B) */
+  a?: string[];
+  /** cases colorées : { "d4": "G" } */
+  h?: Record<string, string>;
 }
 export interface BasesDoc { v: 1; bases: UserBase[] }

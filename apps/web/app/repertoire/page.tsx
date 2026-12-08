@@ -27,7 +27,7 @@ import { WeaknessPanel } from "../../components/WeaknessPanel";
 import { analysisLink } from "../../lib/bot";
 import { WeaponCard } from "../../components/WeaponCard";
 import { candidatePositions, findWeapon, type Line } from "../../lib/personalWeapons";
-import { asBases, basePgn, baseToTree, linesFromPgn, sideLabel, BASE_LIMITS } from "../../lib/bases";
+import { asBases, basePgn, baseToTree, parseBasePgn, sideLabel, BASE_LIMITS } from "../../lib/bases";
 import type { BasesDoc, UserBase } from "@chessarena/shared";
 import { epdOf } from "../../lib/openingBook";
 
@@ -531,6 +531,36 @@ function Training({ cardKey, doc, due, paths, engine, update, onNext, onDone }: 
   const [msg, setMsg] = useState<string | null>(null);
   const [hint, setHint] = useState(false);
   const [answer, setAnswer] = useState<string | null>(null);
+  // revoir les coups qui mènent à la position (clic, flèches du clavier, ou « Rejouer le début » animé)
+  const route = useMemo(() => (cardKey ? paths[doc.cards[cardKey]?.color ?? "w"].get(cardKey) ?? [] : []), [cardKey, paths, doc.cards]);
+  const steps = useMemo(() => {
+    const out: Array<{ fen: string; uci: string | null }> = [{ fen: START, uci: null }];
+    for (const san of route) { const r = playSan(out[out.length - 1]!.fen, san); if (!r) break; out.push({ fen: r.fen, uci: r.uci }); }
+    return out;
+  }, [route]);
+  const [view, setView] = useState<number | null>(null);
+  const [replaying, setReplaying] = useState(false);
+  useEffect(() => {
+    if (!replaying) return;
+    const t = setTimeout(() => {
+      const next = (view ?? -1) + 1;
+      if (next >= steps.length - 1) { setView(null); setReplaying(false); } else setView(next);
+    }, view === null ? 0 : 650);
+    return () => clearTimeout(t);
+  }, [replaying, view, steps.length]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
+      const end = steps.length - 1;
+      if (e.key === "ArrowLeft") { e.preventDefault(); setReplaying(false); setView((v) => Math.max(0, (v ?? end) - 1)); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); setReplaying(false); setView((v) => (v === null || v + 1 >= end ? null : v + 1)); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); setReplaying(false); setView(0); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); setReplaying(false); setView(null); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [steps.length]);
 
   if (!card) {
     return (
@@ -593,9 +623,25 @@ function Training({ cardKey, doc, due, paths, engine, update, onNext, onDone }: 
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start">
       <div className="min-w-0 max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:-mx-2 max-lg:border-b max-lg:border-line max-lg:bg-ink max-lg:px-2 max-lg:pb-1.5 max-lg:pt-1">
       <section data-board className="mx-auto flex w-full flex-col gap-1.5 max-w-[min(100%,42dvh)] sm:max-w-[min(100%,50dvh)] lg:max-w-[min(100%,max(320px,calc(100dvh_-_230px)))]">
-        <p className="text-sm text-muted">{lineLabel(p)} <span className="font-semibold text-text">{moveNo} ?</span></p>
-        <GameBoard fen={fen} serverFen={fen} orientation={card.color} myColor={card.color}
-          interactive={state === "ask" || state === "wrong"} myTurn lastMove={last} premoves={[]}
+        <p className="text-sm leading-relaxed text-muted">
+          {p.map((san, i) => (
+            <button key={i} type="button" onClick={() => { setReplaying(false); setView(i + 1 >= steps.length - 1 ? null : i + 1); }}
+              className={`mr-1 rounded px-0.5 hover:bg-surface-2 hover:text-text ${view === i + 1 ? "bg-neon/20 text-text" : ""}`}>
+              {i % 2 === 0 ? `${i / 2 + 1}.` : ""}{san}
+            </button>
+          ))}
+          <span className="font-semibold text-text">{moveNo} ?</span>
+        </p>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <button type="button" onClick={() => { setView(0); setReplaying(true); }} disabled={replaying} className="rounded-lg border border-line px-2.5 py-1 font-semibold hover:border-neon disabled:opacity-50">▶ Rejouer le début</button>
+          <button type="button" aria-label="Coup précédent" onClick={() => { setReplaying(false); setView((v) => Math.max(0, (v ?? steps.length - 1) - 1)); }} className="rounded-lg border border-line px-2 py-1 hover:border-neon">◀</button>
+          <button type="button" aria-label="Coup suivant" onClick={() => { setReplaying(false); setView((v) => (v === null || v + 1 >= steps.length - 1 ? null : v + 1)); }} className="rounded-lg border border-line px-2 py-1 hover:border-neon">▶</button>
+          {view !== null
+            ? <button type="button" onClick={() => { setReplaying(false); setView(null); }} className="rounded-lg border border-neon/60 bg-neon/10 px-2.5 py-1 font-semibold text-neon">Revenir à l'exercice</button>
+            : <span className="text-muted">Flèches ← → du clavier pour revoir les coups.</span>}
+        </div>
+        <GameBoard fen={view !== null ? steps[view]!.fen : fen} serverFen={view !== null ? steps[view]!.fen : fen} orientation={card.color} myColor={card.color}
+          interactive={view === null && (state === "ask" || state === "wrong")} myTurn lastMove={view !== null ? steps[view]!.uci : last} premoves={[]}
           theme={settings.boardTheme} pieceSet={settings.pieceSet} palette={settings.palette} coordinates={settings.coordinates}
           onMove={(f, t, pr) => onMove(f, t, pr)} onCancelPremoves={() => {}} />
       </section>
@@ -739,13 +785,14 @@ function BasesManager({ doc, onChange, onOpen }: { doc: BasesDoc | null; onChang
     onChange(next); return true;
   };
   const create = async () => {
-    const { lines, errors, games } = linesFromPgn(form.pgn);
+    const { lines, notes, errors, games } = parseBasePgn(form.pgn);
     if (!lines.length) { setErr("Aucune ligne lisible dans ce PGN (position de départ standard requise)."); return; }
-    const b: UserBase = { id: Math.random().toString(36).slice(2, 10), name: form.name.trim() || `Base ${sideLabel(form.side)}`, side: form.side, lines: lines.map((l) => l.join(" ")), createdAt: new Date().toISOString() };
+    const b: UserBase = { id: Math.random().toString(36).slice(2, 10), name: form.name.trim() || `Base ${sideLabel(form.side)}`, side: form.side, lines: lines.map((l) => l.join(" ")), createdAt: new Date().toISOString(), ...(Object.keys(notes).length ? { notes } : {}) };
     if (await save({ v: 1, bases: [...(doc?.bases ?? []), b] })) {
       setForm({ name: "", side: form.side, pgn: "" });
       setErr(`Base créée : ${lines.length} ligne${lines.length > 1 ? "s" : ""} tirée${lines.length > 1 ? "s" : ""} de ${games} partie${games > 1 ? "s" : ""}${errors ? ` (${errors} variante${errors > 1 ? "s" : ""} illisible${errors > 1 ? "s" : ""} ignorée${errors > 1 ? "s" : ""})` : ""}.`);
-      onOpen(b.id);
+      // on ouvre directement le fichier comme un cours : lecture, flèches et entraînement sur toutes les lignes
+      window.location.href = `/repertoire/cours/base-${b.id}`;
     }
   };
   const onFile = async (f: File | undefined) => {
@@ -762,13 +809,14 @@ function BasesManager({ doc, onChange, onOpen }: { doc: BasesDoc | null; onChang
           {doc.bases.map((b) => (
             <li key={b.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line/60 px-2.5 py-2 text-sm">
               <span className="min-w-0 flex-1 font-semibold">{b.name} <span className="text-xs font-normal text-muted">· {sideLabel(b.side)} · {b.lines.length} lignes</span></span>
-              <button type="button" onClick={() => onOpen(b.id)} className="rounded-lg border border-neon/50 px-2.5 py-1 text-xs font-semibold text-neon">Ouvrir</button>
+              <a href={`/repertoire/cours/base-${b.id}`} className="neon-btn rounded-lg px-2.5 py-1 text-xs font-semibold">Lire et rejouer toutes les lignes</a>
+              <button type="button" onClick={() => onOpen(b.id)} className="rounded-lg border border-neon/50 px-2.5 py-1 text-xs font-semibold text-neon">Explorer</button>
               <button type="button" onClick={() => (confirmDel === b.id ? void save({ v: 1, bases: doc.bases.filter((x) => x.id !== b.id) }) : setConfirmDel(b.id))} className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:text-danger">{confirmDel === b.id ? "Confirmer la suppression" : "Supprimer"}</button>
             </li>
           ))}
         </ul>
       )}
-      <p className="text-[13px] text-muted">Importe ton répertoire tel que tu l'as construit (fichier PGN, variantes comprises). Chaque fin de variante devient une ligne (jusqu'à {BASE_LIMITS.lines} lignes, {BASE_LIMITS.plies} demi-coups).</p>
+      <p className="text-[13px] text-muted">Importe ta propre prépa telle que tu l'as construite (export PGN de ChessBase, Lichess, Chessable…). Toutes les variantes et sous-variantes sont gardées, avec tes commentaires, tes symboles, tes flèches et tes cases colorées. Tu la lis ensuite comme un cours, et le site t'entraîne à rejouer <b>toutes</b> les lignes, pas seulement la principale, en répétition espacée (jusqu'à {BASE_LIMITS.lines} lignes de {BASE_LIMITS.plies} demi-coups).</p>
       <div className="flex flex-wrap gap-2">
         <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nom (ex. Répertoire blancs)" maxLength={60} className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm" aria-label="Nom de la base" />
         <div className="flex gap-1" role="group" aria-label="Je joue">

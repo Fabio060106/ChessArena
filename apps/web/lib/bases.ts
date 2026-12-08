@@ -1,6 +1,7 @@
 import { Chess } from "chess.js";
 import type { RepNode, Tree } from "./repertoire";
-import type { BasesDoc, Color, UserBase } from "@chessarena/shared";
+import type { BaseNote, BasesDoc, Color, UserBase } from "@chessarena/shared";
+import type { Course, CourseNode } from "./course";
 import type { RepertoireDef } from "./repertoireBook";
 
 /**
@@ -11,7 +12,39 @@ import type { RepertoireDef } from "./repertoireBook";
 export const BASE_LIMITS = { lines: 5000, plies: 40 } as const;
 
 /** Lignes (coups SAN) d'un PGN, variantes comprises ; parties à position de départ spéciale ignorées. */
-export function linesFromPgn(pgn: string, maxPly: number = BASE_LIMITS.plies): { lines: string[][]; errors: number; games: number } {
+const NAG_MOVE: Record<string, string> = { "1": "!", "2": "?", "3": "!!", "4": "??", "5": "!?", "6": "?!" };
+const NAG_POS: Record<string, string> = { "10": "=", "11": "=", "13": "∞", "14": "+=", "15": "=+", "16": "+/-", "17": "-/+", "18": "+-", "19": "-+" };
+
+/** Commentaire PGN : texte lisible, flèches [%cal] et cases [%csl] (format ChessBase / Lichess). */
+export function parseComment(raw: string): BaseNote {
+  const out: BaseNote = {};
+  const cal = [...raw.matchAll(/\[%cal\s+([^\]]+)\]/g)].flatMap((m) => m[1]!.split(",").map((x) => x.trim()).filter((x) => /^[GRYB][a-h][1-8][a-h][1-8]$/.test(x)));
+  const csl = [...raw.matchAll(/\[%csl\s+([^\]]+)\]/g)].flatMap((m) => m[1]!.split(",").map((x) => x.trim()).filter((x) => /^[GRYB][a-h][1-8]$/.test(x)));
+  if (cal.length) out.a = cal;
+  if (csl.length) out.h = Object.fromEntries(csl.map((x) => [x.slice(1), x[0]!]));
+  const text = raw.replace(/\[%[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+  if (text) out.c = text;
+  return out;
+}
+const mergeNote = (a: BaseNote | undefined, b: BaseNote): BaseNote => ({
+  ...a, ...b,
+  ...(a?.c && b.c && a.c !== b.c ? { c: `${a.c} ${b.c}` } : {}),
+  ...(a?.a || b.a ? { a: [...new Set([...(a?.a ?? []), ...(b.a ?? [])])] } : {}),
+  ...(a?.h || b.h ? { h: { ...a?.h, ...b.h } } : {}),
+});
+
+/** Lignes (coups SAN) d'un PGN, variantes comprises, avec ses annotations ; parties à position de départ spéciale ignorées. */
+export function parseBasePgn(pgn: string, maxPly: number = BASE_LIMITS.plies): { lines: string[][]; notes: Record<string, BaseNote>; errors: number; games: number } {
+  const notes: Record<string, BaseNote> = {};
+  const r = linesFromPgn(pgn, maxPly, notes);
+  // on ne garde que les annotations des positions qui restent dans la base
+  const keep = new Set<string>([""]);
+  for (const l of r.lines) for (let i = 1; i <= l.length; i++) keep.add(l.slice(0, i).join(" "));
+  for (const k of Object.keys(notes)) if (!keep.has(k) || !Object.keys(notes[k]!).length) delete notes[k];
+  return { ...r, notes };
+}
+
+export function linesFromPgn(pgn: string, maxPly: number = BASE_LIMITS.plies, notes?: Record<string, BaseNote>): { lines: string[][]; errors: number; games: number } {
   const chunks = pgn.split(/\n(?=\s*\[Event\s)/).filter((x) => x.trim());
   const lines: string[][] = [];
   let errors = 0, games = 0;
@@ -27,11 +60,16 @@ export function linesFromPgn(pgn: string, maxPly: number = BASE_LIMITS.plies): {
     let cur = 0;
     const stack: number[] = [];
     let broken = false;
+    const note = (n: BaseNote) => { if (!notes) return; const k = nodes[cur]!.sans.join(" "); notes[k] = mergeNote(notes[k], n); };
     for (const raw of tokens) {
       if (broken) { if (raw === "(") stack.push(-1); else if (raw === ")") { const b = stack.pop(); if (b !== undefined && b >= 0) { cur = b; broken = false; } } continue; }
-      if (/^[{;$*]/.test(raw) || /^(1-0|0-1|1\/2-1\/2|…)$/.test(raw) || /^\d+\.(\.\.)?$/.test(raw)) continue;
+      if (raw.startsWith("{")) { note(parseComment(raw.slice(1, -1))); continue; }
+      if (raw.startsWith(";")) { note(parseComment(raw.slice(1))); continue; }
+      if (raw.startsWith("$")) { const v = raw.slice(1); if (NAG_MOVE[v]) note({ n: NAG_MOVE[v] }); else if (NAG_POS[v]) note({ s: NAG_POS[v] }); continue; }
+      if (/^[*]/.test(raw) || /^(1-0|0-1|1\/2-1\/2|…)$/.test(raw) || /^\d+\.(\.\.)?$/.test(raw)) continue;
       if (raw === "(") { stack.push(cur); cur = nodes[cur]!.parent; if (cur < 0) { broken = true; } continue; }
       if (raw === ")") { const b = stack.pop(); if (b !== undefined && b >= 0) cur = b; continue; }
+      const sign = raw.match(/[!?]+$/)?.[0];
       const san = raw.replace(/^\d+\.+/, "").replace(/[!?]+$/, "").replace(/^0-0-0/, "O-O-O").replace(/^0-0/, "O-O");
       if (!san) continue;
       const n = nodes[cur]!;
@@ -42,6 +80,7 @@ export function linesFromPgn(pgn: string, maxPly: number = BASE_LIMITS.plies): {
       n.kids++;
       nodes.push({ sans: [...n.sans, m.san], fen: c.fen(), parent: cur, kids: 0 });
       cur = nodes.length - 1;
+      if (sign && ["!", "?", "!!", "??", "!?", "?!"].includes(sign)) note({ n: sign });
     }
     for (const n of nodes) if (n.kids === 0 && n.sans.length) lines.push(n.sans);
     if (lines.length >= BASE_LIMITS.lines) break;
@@ -129,3 +168,48 @@ export function asBases(x: unknown): BasesDoc {
   return d && d.v === 1 && Array.isArray(d.bases) ? { v: 1, bases: d.bases } : emptyBases();
 }
 export const sideLabel = (c: Color) => (c === "w" ? "Blancs" : "Noirs");
+
+const MARK_HEX: Record<string, string> = { G: "#22c55e", R: "#ef4444", Y: "#f59e0b", B: "#3b82f6" };
+
+/**
+ * Une base importée vue comme un cours : même lecteur, mêmes flèches, même entraînement (toutes les lignes en répétition
+ * espacée) et même suivi de tes parties. Les chapitres sont les réponses au premier embranchement du fichier.
+ */
+export function baseToCourse(b: UserBase): Course {
+  const root: CourseNode = { m: "" };
+  const at = new Map<string, CourseNode>([["", root]]);
+  for (const l of b.lines) {
+    let n = root; const sans = l.split(" "); let key = "";
+    for (const san of sans) {
+      key = key ? `${key} ${san}` : san;
+      let k = n.k?.find((x) => x.m === san);
+      if (!k) { k = { m: san }; (n.k ??= []).push(k); at.set(key, k); }
+      n = k;
+    }
+  }
+  for (const [key, note] of Object.entries(b.notes ?? {})) {
+    const n = at.get(key);
+    if (!n) continue;
+    if (note.c) n.c = note.c;
+    if (note.n) n.n = note.n;
+    if (note.s) n.s = note.s;
+    if (note.a?.length) n.a = note.a.map((x) => x.slice(1));
+    if (note.h && Object.keys(note.h).length) n.h = Object.entries(note.h).map(([square, c]) => ({ square, color: MARK_HEX[c] ?? c }));
+    if (key && (n.a?.length || n.h?.length)) n.d = 1;
+  }
+  // chapitres : les suites au premier embranchement
+  let fork: CourseNode = root; const forkPath: string[] = [];
+  while (fork.k?.length === 1) { forkPath.push(fork.k[0]!.m); fork = fork.k[0]!; }
+  if ((fork.k?.length ?? 0) > 1) {
+    const ply = forkPath.length;
+    const theirs = (ply % 2 === 0) !== (b.side === "w"); // le coup au premier embranchement est-il adverse ?
+    for (const k of fork.k!) if (!k.t) k.t = `${theirs ? "Contre" : "Avec"} ${Math.floor(ply / 2) + 1}${ply % 2 ? "…" : "."}${k.m.replace(/[NBRQK]/g, (c) => ({ N: "C", B: "F", R: "T", Q: "D", K: "R" })[c]!)}`;
+  }
+  const intro = b.notes?.[""]?.c;
+  return {
+    id: `base-${b.id}`, title: b.name, side: b.side,
+    intro: intro || `Ton fichier : ${b.lines.length} ligne${b.lines.length > 1 ? "s" : ""}, toutes rejouables en entraînement. Avec les ${b.side === "w" ? "Blancs" : "Noirs"}.`,
+    ideas: [], plans: [], tree: root,
+    source: "Importé de ton fichier PGN (variantes, commentaires, symboles, flèches et cases colorées conservés).",
+  };
+}

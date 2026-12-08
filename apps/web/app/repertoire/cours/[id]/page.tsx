@@ -13,6 +13,7 @@ import { Chess } from "chess.js";
 import { useSettings } from "../../../../lib/settings";
 import { asDoc, emptyDoc, type RepertoireDoc } from "../../../../lib/repertoire";
 import { baseGames, loadMasterMeta, masterEval, masterMoves, scoreFor, type BaseGame, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
+import { asBases, baseToCourse } from "../../../../lib/bases";
 import { arrowsAt, chapters, courseLines, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
 
 /**
@@ -28,6 +29,7 @@ export default function CoursePage() {
 
 function CourseView() {
   const { id } = useParams<{ id: string }>();
+  const personal = id.startsWith("base-");
   const [course, setCourse] = useState<Course | null | undefined>(undefined);
   const [tab, setTab] = useState<Tab>("cours");
   const [path, setPath] = useState<number[]>([]);
@@ -45,9 +47,19 @@ function CourseView() {
   const [level, setLevelState] = useState<number | null>(null);
   useEffect(() => { try { const v = Number(localStorage.getItem("arena.courseLevel")); if (v >= 1 && v <= 4) setLevelState(v); } catch { /* rien */ } }, []);
   const setLevel = (v: number) => { setLevelState(v); setPath([]); setChapter(null); try { localStorage.setItem("arena.courseLevel", String(v)); } catch { /* rien */ } };
-  const lv = level ?? 4;
+  const lv = personal ? 4 : level ?? 4;
 
-  useEffect(() => { fetch(`/courses/${id}.json`).then((r) => (r.ok ? r.json() : null)).then(setCourse).catch(() => setCourse(null)); }, [id]);
+  useEffect(() => {
+    if (personal) {
+      // une base importée par le joueur (son propre fichier PGN), lue depuis son compte
+      fetch("/api/bases", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+        const b = asBases(d?.data).bases.find((x) => `base-${x.id}` === id);
+        setCourse(b ? baseToCourse(b) : null);
+      }).catch(() => setCourse(null));
+      return;
+    }
+    fetch(`/courses/${id}.json`).then((r) => (r.ok ? r.json() : null)).then(setCourse).catch(() => setCourse(null));
+  }, [id, personal]);
   useEffect(() => { void loadMasterMeta().then(setMeta); }, []);
   const [games, setGames] = useState<RepertoireGame[]>([]);
   const loadRep = useCallback((withDoc: boolean) => {
@@ -142,13 +154,13 @@ function CourseView() {
           <p className="max-w-3xl text-sm text-muted">{course.intro}</p>
           <p className="text-xs text-muted">{lines.length} variantes · {learned} apprises</p>
         </div>
-        <div className={`mb-3 flex flex-wrap items-center gap-2 rounded-xl p-2 ${level == null ? "border border-gold/50 bg-gold/10" : "bg-surface-2/50"}`}>
+        {!personal && <div className={`mb-3 flex flex-wrap items-center gap-2 rounded-xl p-2 ${level == null ? "border border-gold/50 bg-gold/10" : "bg-surface-2/50"}`}>
           <span className="text-sm font-semibold">{level == null ? "Ton niveau ? Le cours s'adapte :" : "Niveau du cours :"}</span>
           {LEVELS.map((x) => <Chip key={x.v} on={level === x.v} onClick={() => setLevel(x.v)}>{x.label}</Chip>)}
           <span className="text-xs text-muted">{level == null ? "Tout l'arbre est affiché tant que tu n'as pas choisi." : `${LEVELS[lv - 1]!.hint} · ${lines.length} variantes. Monte de niveau quand tu progresses.`}</span>
-        </div>
+        </div>}
         <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1" role="tablist" aria-label="Rubriques du cours">
-          {([["cours", "Le cours"], ["plans", "Plans et idées"], ["rejouer", `Rejouer les variantes (${lines.length})`], ["parties", "Tes parties"], ...(gaps.length ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
+          {([["cours", personal ? "Ton fichier" : "Le cours"], ...(course.plans.length || course.ideas.length ? [["plans", "Plans et idées"] as const] : []), ["rejouer", `Rejouer les variantes (${lines.length})`], ["parties", "Tes parties"], ...(gaps.length ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setDrillOn(false); setDrillCustom(null); }}
               className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"}`}>{l}</button>
           ))}
