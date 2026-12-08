@@ -9,7 +9,7 @@ import type { RepertoireDef } from "./repertoireBook";
  * chaque fin de variante devient une ligne. L'outil ne range rien à sa place : il lit ce qu'il donne.
  */
 
-export const BASE_LIMITS = { lines: 5000, plies: 40 } as const;
+export const BASE_LIMITS = { lines: 5000, plies: 80 } as const;
 
 /** Lignes (coups SAN) d'un PGN, variantes comprises ; parties à position de départ spéciale ignorées. */
 const NAG_MOVE: Record<string, string> = { "1": "!", "2": "?", "3": "!!", "4": "??", "5": "!?", "6": "?!" };

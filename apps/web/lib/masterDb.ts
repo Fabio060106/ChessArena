@@ -226,18 +226,34 @@ export async function masterModels(repId: string): Promise<MasterModels | null> 
 /** Score du point de vue d'une couleur : gains + la moitié des nulles. */
 export const scoreFor = (m: Pick<MasterMove, "white" | "draw" | "black">, c: "w" | "b") => Math.round((c === "w" ? m.white : m.black) + m.draw / 2);
 
-/** Une partie de maîtres de la base : joueurs, Elo, année, résultat, tournoi, coups (SAN). */
-export interface BaseGame { id: number; white: string; black: string; whiteElo: number | null; blackElo: number | null; year: number | null; result: string; event: string; moves: string[] }
-/** Les meilleures parties de maîtres passées par cette position (les plus fortes et les plus récentes d'abord). */
-export async function baseGames(fen: string): Promise<BaseGame[]> {
+/** Une partie de maîtres de la base : joueurs, Elo, année, résultat, tournoi (les coups se chargent à part). */
+export interface BaseGame { id: number; white: string; black: string; whiteElo: number | null; blackElo: number | null; year: number | null; result: string; event: string }
+type Head = [string, string, number | null, number | null, number | null, string, string];
+
+/** Toutes les parties de la base passées par cette position, de la plus forte à la plus faible (numéros de partie). */
+export async function baseGameIds(fen: string): Promise<number[]> {
   if (!(await loadMasterMeta())) return [];
   const epd = epdOf(fen);
-  const ids = (await getGz<Record<string, number[]>>(`g/${shardOf(epd)}.json.gz`))?.[epd] ?? [];
-  const out: BaseGame[] = [];
-  for (const id of ids) {
-    const chunk = await getGz<Record<string, [string, string, number | null, number | null, number | null, string, string, string]>>(`games/${Math.floor(id / 1000)}.json.gz`);
-    const g = chunk?.[id];
-    if (g) out.push({ id, white: g[0], black: g[1], whiteElo: g[2], blackElo: g[3], year: g[4], result: g[5], event: g[6], moves: g[7].split(" ") });
-  }
-  return out;
+  const enc = (await getGz<Record<string, string>>(`p/${shardOf(epd)}.json.gz`))?.[epd];
+  if (!enc) return [];
+  let id = 0;
+  return enc.split(",").map((d) => (id += parseInt(d, 36)));
+}
+/** Joueurs, Elo, tournoi… d'une liste de parties (par paquets de 1000 : on ne charge que les paquets utiles). */
+export async function baseGameHeads(ids: readonly number[]): Promise<BaseGame[]> {
+  const chunks = await Promise.all([...new Set(ids.map((id) => Math.floor(id / 1000)))].map(async (k) => [k, await getGz<Head[]>(`h/${k}.json.gz`)] as const));
+  const by = new Map(chunks);
+  return ids.flatMap((id) => {
+    const g = by.get(Math.floor(id / 1000))?.[id % 1000];
+    return g ? [{ id, white: g[0], black: g[1], whiteElo: g[2], blackElo: g[3], year: g[4], result: g[5], event: g[6] }] : [];
+  });
+}
+/** Les coups (SAN) d'une partie, pour la rejouer. */
+export async function baseGameMoves(id: number): Promise<string[]> {
+  const chunk = await getGz<string[]>(`m/${Math.floor(id / 1000)}.json.gz`);
+  return chunk?.[id % 1000]?.split(" ") ?? [];
+}
+/** Les meilleures parties passées par cette position. */
+export async function baseGames(fen: string, limit = 8): Promise<BaseGame[]> {
+  return baseGameHeads((await baseGameIds(fen)).slice(0, limit));
 }

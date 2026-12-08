@@ -4,6 +4,7 @@ import { Chess } from "chess.js";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GameBoard } from "./GameBoard";
 import { FlipButton } from "./SiteNav";
+import { Leela, leelaCp, type LeelaInfo } from "../lib/leela";
 import { useSettings } from "../lib/settings";
 import { moveSound, sound } from "../lib/sound";
 import {
@@ -214,6 +215,7 @@ export function AnalysisBoard(p: Props) {
   const side = (
     <div className="flex w-full min-w-0 flex-col gap-3">
       <EnginePanel an={an} fen={fen} onPlayLine={playLine} />
+      <LeelaPanel fens={pathTo(tree, n.id).map((id) => tree.nodes[id]!.fen)} onPlayLine={playLine} />
 
       <div className="panel p-3">
         <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -466,6 +468,60 @@ function EnginePanel({ an, fen, onPlayLine }: { an: Analysis; fen: string; onPla
           Analyser tous les coups, variantes comprises ({an.unevaluated} position{an.unevaluated > 1 ? "s" : ""})
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * Leela Zero à côté de Stockfish : un réseau de neurones qui juge les positions « à l'humaine » (plans, compensation à
+ * long terme) là où Stockfish calcule. On montre ses suites, son score et ses chances gain / nulle / perte.
+ */
+function LeelaPanel({ fens, onPlayLine }: { fens: string[]; onPlayLine: (ucis: string[]) => void }) {
+  const [on, setOn] = useState(false);
+  const [info, setInfo] = useState<LeelaInfo | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const eng = useRef<Leela | null>(null);
+  const fen = fens[fens.length - 1] ?? "";
+  const key = fens.join("|");
+  useEffect(() => {
+    if (!on) return;
+    eng.current ??= new Leela();
+    eng.current.onError = (m) => setErr(m);
+    setInfo(null);
+    eng.current.analyse(fens, setInfo, 2500);
+  }, [on, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => eng.current?.terminate(), []);
+  if (!on) {
+    return (
+      <div className="panel flex flex-wrap items-center gap-2 p-3">
+        <button type="button" onClick={() => setOn(true)} className="rounded-lg border border-gold/60 px-3 py-2 text-sm font-semibold text-gold hover:bg-gold/10">Analyser aussi avec Leela Zero</button>
+        <span className="text-xs text-muted">Réseau de neurones : un autre regard que Stockfish, plus « humain » sur les plans. Premier lancement : environ 30 Mo à télécharger.</span>
+      </div>
+    );
+  }
+  const best = info?.lines[0];
+  return (
+    <div className="panel flex flex-col gap-2 p-3" aria-label="Leela Zero">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm font-semibold"><span className="text-gold">Leela Zero</span>
+          {best && <span className="tabular ml-2 font-display text-lg">{formatScore({ cp: leelaCp(best.q), mate: null })}</span>}
+        </p>
+        {best && <span className="tabular text-xs text-muted">Blancs {Math.round(best.wdl[0] * 100)} % · nulle {Math.round(best.wdl[1] * 100)} % · Noirs {Math.round(best.wdl[2] * 100)} %</span>}
+        <span className="tabular text-xs text-muted">{err ? "" : info ? `${info.nodes} positions${info.done ? "" : "…"}` : "chargement du réseau…"}</span>
+        <button type="button" onClick={() => { eng.current?.stop(); setOn(false); }} className="ml-auto rounded bg-surface-2 px-2 py-0.5 text-xs text-muted hover:text-text">Éteindre</button>
+      </div>
+      {err && <p className="text-sm text-danger">{err}</p>}
+      {best && (
+        <div className="flex h-1.5 overflow-hidden rounded" aria-hidden>
+          <div className="bg-[#e5e7eb]" style={{ width: `${best.wdl[0] * 100}%` }} /><div className="bg-[#6b7280]" style={{ width: `${best.wdl[1] * 100}%` }} /><div className="bg-[#111827]" style={{ width: `${best.wdl[2] * 100}%` }} />
+        </div>
+      )}
+      <ol className="flex flex-col gap-1" aria-label="Suites de Leela">
+        {info?.lines.slice(0, 3).map((l) => (
+          <PvLine key={l.uci} fen={fen} line={{ depth: 0, score: { cp: leelaCp(l.q), mate: null }, pv: l.pv }} onPlay={onPlayLine} />
+        ))}
+      </ol>
+      <p className="text-[11px] text-muted">Leela (lc0, GPLv3) tourne dans ton navigateur : rien n'est envoyé au serveur.</p>
     </div>
   );
 }
