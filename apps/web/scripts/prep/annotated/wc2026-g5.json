@@ -1,0 +1,182 @@
+{
+ "id": "wc2026-g5",
+ "white": "Javokhir Sindarov",
+ "black": "Gukesh D.",
+ "event": "Championnat du monde 2026, 5e partie",
+ "result": "1-0",
+ "side": "w",
+ "intro": "La 5e partie, la première victoire du match. Sindarov choisit une Attaque est-indienne tranquille, gagne de l'espace avec e5, puis plante un pion en h6 comme une épine dans le roque noir. Gukesh tient longtemps, jusqu'à un échange de dames au 31e coup, et la finale de tours qui suit est une leçon de technique.",
+ "moves": "Nf3 d5 g3 Nf6 Bg2 c5 O-O g6 d3 Bg7 Nbd2 O-O e4 Nc6 c3 dxe4 dxe4 Qc7 Qe2 Rd8 Nc4 b5 Bf4 Qb7 e5 Nd5 Ne3 Be6 Rfd1 Nxf4 gxf4 Bh6 Ng5 Bxg5 fxg5 Qb6 h4 c4 Nd5 Bxd5 Bxd5 e6 Bg2 Qc5 h5 Rac8 Bxc6 Qxc6 h6 Kf8 Kh2 Ke8 Qe3 a6 Kg3 Rd5 Rxd5 Qxd5 a4 Rd8 f3 Qd2 Qxd2 Rxd2 axb5 axb5 Ra8+ Ke7 Rh8 Rd8 Rxh7 Rb8 f4 Rd8 Rg7 Kf8 f5 gxf5 g6 fxg6 Rxg6 Kf7 Rf6+ Kg8 Rxe6 Rd2 Re7 Rxb2 e6 Re2 Rg7+ Kh8 e7",
+ "notes": {
+  "1": {
+   "t": "L'ouverture"
+  },
+  "13": {
+   "c": "Le schéma de l'Attaque est-indienne : fou en fianchetto, d3, Cbd2, puis e4. Sindarov joue une sorte de Grünfeld avec les couleurs inversées et un temps de plus, sans chercher d'avantage immédiat. Il veut une position qu'il connaît mieux que son adversaire."
+  },
+  "16": {
+   "c": "Les Noirs liquident le centre. 8…d4 ou 8…e5, qui gardent un pion au centre, étaient les choix du moteur, mais la position reste parfaitement équilibrée."
+  },
+  "18": {
+   "c": "La dame s'installe sur la diagonale b8-h2, mais elle sera une cible pour le fou c1. 9…e5 était plus solide : il prend le contrôle de d4 et ferme la porte au pion e4."
+  },
+  "20": {
+   "c": "Gukesh occupe la colonne d. Encore une fois, …e5 était plus précis : les Blancs vont pouvoir pousser leur pion e4 jusqu'en e5."
+  },
+  "22": {
+   "n": "?!",
+   "c": "Actif mais imprudent. Le pion chasse le cavalier, mais la dame c7 est toujours exposée au fou c1 : les Blancs vont gagner un temps précieux. 11…Fe6 était plus calme.",
+   "vars": [
+    {
+     "moves": "Be6 a4 Bxc4 Qxc4",
+     "c": "La position reste équilibrée."
+    }
+   ]
+  },
+  "23": {
+   "n": "!",
+   "c": "Le coup intermédiaire. Avant de reculer le cavalier, Sindarov attaque la dame. Le cavalier c4 ne peut pas être pris : après 12…bxc4 ?, 13.Fxc7 gagne la dame."
+  },
+  "24": {
+   "c": "Le seul bon refuge. Contre 12…e5 ?, les Blancs gagnent un pion par une petite combinaison.",
+   "vars": [
+    {
+     "moves": "e5 Ncxe5 Nxe5 Nxe5",
+     "c": "Le pion e5 tombe, et les Noirs sont nettement moins bien."
+    }
+   ]
+  },
+  "25": {
+   "d": 1,
+   "h": {
+    "e5": "g",
+    "f6": "r",
+    "d6": "r"
+   },
+   "a": [
+    "e3e5"
+   ],
+   "c": "Le pion arrive en e5 avec gain de temps sur le cavalier f6. Il prend les cases d6 et f6 aux pièces noires et coupe le fou g7 de son aile roi. Le cavalier c4 est toujours en prise, mais après 13…bxc4 14.exf6, les Blancs récupèrent aussitôt leur pièce."
+  },
+  "29": {
+   "c": "Les Blancs contestent la colonne d. Le moteur préférait 15.h4 !, qui lance tout de suite le pion vers le roque noir."
+  },
+  "30": {
+   "c": "Gukesh élimine le fou f4, mais il le paiera plus tard : les cases noires autour de son roi vont rester sans défenseur."
+  },
+  "33": {
+   "c": "Le cavalier saute en g5 pour échanger le dernier fou noir des cases sombres."
+  },
+  "35": {
+   "d": 1,
+   "t": "Le plan blanc",
+   "h": {
+    "f6": "g",
+    "h6": "g",
+    "e5": "g"
+   },
+   "a": [
+    "h2h4",
+    "h4h6"
+   ],
+   "c": "Une structure étrange, avec des pions doublés en g, mais très favorable aux Blancs. Le fou g7 a disparu : les cases f6 et h6 sont des trous dans le roque noir, et le pion g5 les tient. Le plan est simple : h4, h5, puis h6, pour planter un pion qui menacera un jour la case g7."
+  },
+  "38": {
+   "c": "Gukesh prend de l'espace à l'aile dame, où il a la majorité de pions."
+  },
+  "39": {
+   "n": "!",
+   "c": "Le cavalier vient en d5 pour être échangé contre le fou e6, le meilleur défenseur des cases blanches. Après l'échange, les Blancs ont un fou contre un cavalier."
+  },
+  "45": {
+   "c": "Le pion h continue sa route."
+  },
+  "47": {
+   "c": "Une décision fine. Sindarov échange son beau fou contre le cavalier c6, le seul défenseur noir capable de revenir vers l'aile roi par e7. Il ne reste plus que des tours et des dames, et le pion h6 sera une épine permanente."
+  },
+  "49": {
+   "n": "!",
+   "d": 1,
+   "h": {
+    "h6": "g",
+    "g7": "r",
+    "f8": "o"
+   },
+   "c": "L'épine est plantée. Le pion h6 enferme le roi noir : la case g7 est sous la menace d'une invasion, la case f8 est la seule issue, et chaque finale deviendra dangereuse pour les Noirs, car le pion h7 est désormais fixé. Gukesh va déplacer son roi vers le centre pour s'en éloigner."
+  },
+  "51": {
+   "c": "Le roi blanc s'abrite. Les Blancs n'ont aucune raison de se presser : c'est aux Noirs de trouver un plan."
+  },
+  "55": {
+   "c": "Le roi monte en g3 pour défendre ses pions f4 et g5."
+  },
+  "61": {
+   "t": "Le tournant",
+   "c": "La position est équilibrée selon les moteurs : avec les dames sur l'échiquier, le roi blanc reste exposé et les Noirs ont du contre-jeu."
+  },
+  "62": {
+   "n": "??",
+   "d": 1,
+   "h": {
+    "a8": "r",
+    "h7": "r"
+   },
+   "a": [
+    "a1a8"
+   ],
+   "c": "La faute du match. Gukesh propose l'échange des dames, mais la finale de tours est perdue. Après 32.Dxd2 Txd2 33.axb5 axb5, la tour blanche entre par la colonne a, puis vient manger le pion h7, que le pion h6 empêche de bouger. 31…bxa4 ! gardait l'équilibre.",
+   "vars": [
+    {
+     "moves": "bxa4 Rxa4 a5 Qd4 Qb5 Qxc4 Qxe5+",
+     "c": "Les Noirs récupèrent leur pion avec des échecs perpétuels en vue."
+    }
+   ]
+  },
+  "65": {
+   "c": "La colonne a s'ouvre."
+  },
+  "67": {
+   "t": "La finale"
+  },
+  "69": {
+   "n": "!",
+   "c": "La tour vise h7 : le pion h6 l'empêche de reculer, il est perdu."
+  },
+  "71": {
+   "c": "Les Blancs ont un pion de plus, et surtout le pion h6 soutenu par la tour sur la 7e rangée."
+  },
+  "73": {
+   "n": "!",
+   "c": "La percée se prépare : f5 viendra ouvrir le chemin des pions g et h."
+  },
+  "75": {
+   "c": "La tour s'installe en g7, sur le chemin du roi noir."
+  },
+  "77": {
+   "n": "!",
+   "d": 1,
+   "a": [
+    "f4f5",
+    "g5g6"
+   ],
+   "h": {
+    "g6": "g"
+   },
+   "c": "La percée. Si 39…exf5, le pion e5 file vers e8, et sur 39…gxf5, 40.g6 ! ouvre la route du pion h."
+  },
+  "79": {
+   "n": "!",
+   "c": "Le pion se sacrifie pour libérer le pion h : après 40…fxg6 41.Txg6, le pion h6 n'a plus d'obstacle, et le pion e5 avance lui aussi."
+  },
+  "85": {
+   "c": "La tour mange le pion e6 : les Blancs ont maintenant deux pions passés, e5 et h6, contre lesquels la tour noire ne peut rien."
+  },
+  "89": {
+   "c": "Le pion e avance, soutenu par la tour sur la 7e rangée."
+  },
+  "93": {
+   "s": "+-",
+   "c": "Les Noirs abandonnent : 48.Tf7, puis Tf8+ et e8=D, est imparable. Une victoire de patience : le pion planté en h6 au 25e coup a décidé de la finale vingt coups plus tard."
+  }
+ }
+}
