@@ -360,5 +360,60 @@
  },
  "d4 d6 e4 Nf6 Nc3 Nbd7": {
   "c": "Contre …Cbd7, qui prépare …e5, 4.f4 ! prend tout le centre. C'est nettement le premier choix du moteur : les Noirs n'auront jamais le temps d'installer leur pion en e5."
+ },
+ "d4 d6 e4 Nf6 Nc3": {
+  "c": "Les Noirs choisissent maintenant leur structure : …e5 (la Philidor, de loin la plus jouée), …g6 (la Pirc) ou …c6 suivi de …e5 (le système tchèque). Dans tous les cas, tu as le grand centre e4-d4 : ton travail est de le garder, avec un développement rapide, sans te précipiter."
+ },
+ "d4 d6 e4 Nf6 Nc3 e5 Nf3": {
+  "c": "Les Noirs tiennent e5 par …Cbd7, le schéma « Lion », le plus solide. Après 4…exd4 5.Cxd4, tu obtiens une Philidor ouverte : développement rapide (Ff4 ou Fe3, Dd2, grand roque) et une belle avance d'espace."
+ },
+ "d4 d6 e4 Nf6 Nc3 e5 Nf3 Nbd7 Bc4 Be7": {
+  "c": "Deux ordres de coups pour la même idée : 6.0-0 (le plus joué) ou 6.a4 tout de suite. a4 empêche …b5, qui chasserait ton fou c4 ; les deux chemins se rejoignent presque toujours après 0-0 et a4."
+ },
+ "d4 d6 e4 Nf6 Nc3 e5 Nf3 Nbd7 Bc4 Be7 O-O O-O": {
+  "c": "7.a4 ! est le coup thématique : il empêche …b5 et gagne de l'espace à l'aile dame. Ensuite viennent Te1, h3 et souvent Fa2, pour garder le fou sur la diagonale a2-g8 même après …Cb6 ou …c6 et …b5."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3": {
+  "c": "La position clé de la Londres contre …c5. Les Noirs jouent presque toujours …Cc6 ; ton schéma ne change pas : Cbd2, c3, puis Fd3 ou Fe2 et le roque. Contre …Db6, qui attaque b2, réponds c4 ! : tu ouvres le jeu au moment où la dame noire s'est avancée."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 e6 Nbd2": {
+  "c": "Contre …Db6, Tb1 suffit : b2 est défendu et ta tour sera utile si l'aile dame s'ouvre. Contre …Fd6, dxc5 ! oblige le fou noir à rejouer, et tu gagnes un temps pour Fd3 et c4."
+ },
+ "d4 Nf6 Bf4 d5 e3 e6 Nf3": {
+  "c": "Deux plans noirs : …c5, et l'on retrouve les lignes avec Cbd2 et c3, ou …Fd6, qui propose l'échange de ton fou f4."
+ },
+ "d4 Nf6 Bf4 d5 e3 e6 Nf3 Bd6": {
+  "a": [
+   "f4g3"
+  ],
+  "c": "Fg3 ! garde ton fou. Si …Fxg3, hxg3 : ta tour h1 travaille déjà sur la colonne h entrouverte, et tu gardes le contrôle de e5. Fxd6 Dxd6 est jouable, mais développe la dame noire."
+ },
+ "d4 e6 Bf4 c5 c3 Nf6 Nf3 d5 e3": {
+  "c": "On retrouve la pyramide c3-d4-e3 : Cbd2, Fd3 et 0-0 suivent. Tout l'intérêt de l'ordre de coups de la Londres est là : ton fou f4 est sorti avant e3, alors que le fou c8 noir reste enfermé derrière e6."
+ },
+ "d4 d5 Bf4 c5 e3 cxd4 exd4 Nc6 c3 Nf6 Bd3": {
+  "c": "La structure de la Caro-Kann d'échange, mais avec les Blancs, donc avec un temps de plus. Ton fou d3 vise h7, ton fou f4 contrôle e5 ; le plan : Cf3, 0-0, Te1 et Ce5. Les Noirs, eux, cherchent l'attaque de minorité …b5-b4 contre ton pion c3."
+ },
+ "d4 d5 Bf4 c5 e3 cxd4 exd4 Nc6 c3 Nf6 Bd3 Bg4": {
+  "a": [
+   "d1b3"
+  ],
+  "c": "Le fou sort, mais b7 perd son défenseur. 8.Db3 ! en profite : la dame attaque b7 et d5 à la fois."
+ },
+ "d4 d5 Bf4 c5 e3 cxd4 exd4 Nc6 c3 Nf6 Bd3 Bg4 Qb3": {
+  "h": {
+   "b7": "r",
+   "d5": "o"
+  },
+  "c": "Les Noirs défendent b7 par …Dd7 (le plus courant) ou …Dc8. Le sacrifice 8…e5 !? existe : après 9.Dxb7 Tb8 10.Dxc6+ Fd7, la partie devient très tactique, mais les Blancs restent un peu mieux."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 e6 c3 cxd4": {
+  "c": "Reprends du pion e : exd4 ! Ta structure c3-d4 reste solide, la colonne e s'entrouvre et ton fou f4 garde la case e5. Après cxd4, la position serait plus symétrique et moins prometteuse."
+ },
+ "d4 Nf6 Bf4 d5 e3 c5 Nf3 Nc6 Nbd2 Bg4 c3 e6": {
+  "c": "Même idée qu'ailleurs : 7.Db3 attaque b7, que le fou g4 ne protège plus. h3, pour poser tout de suite la question au fou, est l'autre bon choix."
+ },
+ "d4 g6 e4 Bg7 Nf3": {
+  "c": "Contre la Moderne, 3.Cf3 garde toutes les options. Contre …d6, on retrouve des positions de Pirc. Contre …c5, 4.dxc5 ! : après …Da5+ c3 Dxc5, les Noirs récupèrent le pion, mais leur dame a joué deux fois et tu développes avec gain de temps."
  }
 }
