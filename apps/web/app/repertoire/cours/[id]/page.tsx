@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import type { Color, RepertoireGame } from "@chessarena/shared";
 import { PageHeader } from "../../../../components/PageHeader";
@@ -46,7 +46,8 @@ function CourseView() {
   const [level, setLevelState] = useState<number | null>(null);
   useEffect(() => { try { const v = Number(localStorage.getItem("arena.courseLevel")); if (v >= 1 && v <= 4) setLevelState(v); } catch { /* rien */ } }, []);
   const setLevel = (v: number) => { setLevelState(v); setPath([]); setChapter(null); try { localStorage.setItem("arena.courseLevel", String(v)); } catch { /* rien */ } };
-  const lv = personal ? 4 : level ?? 4;
+  const game = course?.kind === "game";
+  const lv = personal || game ? 4 : level ?? 4;
 
   useEffect(() => {
     if (personal) {
@@ -153,12 +154,12 @@ function CourseView() {
           <p className="max-w-3xl text-sm text-muted">{course.intro}</p>
           <p className="text-xs text-muted">{lines.length} variantes · {learned} apprises</p>
         </div>
-        {!personal && <div className={`mb-3 flex flex-wrap items-center gap-2 rounded-xl p-2 ${level == null ? "border border-gold/50 bg-gold/10" : "bg-surface-2/50"}`}>
+        {!personal && !game && <div className={`mb-3 flex flex-wrap items-center gap-2 rounded-xl p-2 ${level == null ? "border border-gold/50 bg-gold/10" : "bg-surface-2/50"}`}>
           <span className="text-sm font-semibold">{level == null ? "Ton niveau ? Le cours s'adapte :" : "Niveau du cours :"}</span>
           {LEVELS.map((x) => <Chip key={x.v} on={level === x.v} onClick={() => setLevel(x.v)}>{x.label}</Chip>)}
           <span className="text-xs text-muted">{level == null ? "Tout l'arbre est affiché tant que tu n'as pas choisi." : `${LEVELS[lv - 1]!.hint} · ${lines.length} variantes. Monte de niveau quand tu progresses.`}</span>
         </div>}
-        <div className="mb-3 flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1" role="tablist" aria-label="Rubriques du cours">
+        <div className={`mb-3 flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1 ${game ? "hidden" : ""}`} role="tablist" aria-label="Rubriques du cours">
           {([["cours", personal ? "Ton fichier" : "Le cours"], ...(course.plans.length || course.ideas.length ? [["plans", "Plans et idées"] as const] : []), ["rejouer", `Rejouer les variantes (${lines.length})`], ["parties", "Tes parties"], ...(gaps.length ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setDrillOn(false); setDrillCustom(null); }}
               className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"}`}>{l}</button>
@@ -183,12 +184,18 @@ function CourseView() {
                   <NavBtn label="Coup suivant" onClick={() => setPath((p) => { const k = visibleKids(nodeAt(course.tree, p), lv)[0]; return k ? [...p, k.i] : p; })}>▶</NavBtn>
                   <NavBtn label="Fin de la variante" onClick={() => setPath((p) => { let q = [...p]; for (let k = visibleKids(nodeAt(course.tree, q), lv)[0]; k; k = visibleKids(nodeAt(course.tree, q), lv)[0]) q = [...q, k.i]; return q; })}>⏭</NavBtn>
                 </div>
-                <p className="text-center text-xs text-muted"><span className="text-win">vert</span> : la suite du cours · <span className="text-muted">gris</span> : les autres variantes · <span style={{ color: "#3b82f6" }}>bleu</span> : le plan · <span className="text-gold">orange</span> : l'idée du coach · cases encadrées : avant-postes (vert), faiblesses (rouge), roi exposé (orange)</p>
+                <p className="text-center text-xs text-muted"><span className="text-win">vert</span> : {game ? "le coup de la partie" : "la suite du cours"} · <span className="text-muted">gris</span> : {game ? "les variantes d'analyse" : "les autres variantes"} · <span style={{ color: "#3b82f6" }}>bleu</span> : le plan · <span className="text-gold">orange</span> : l'idée du coach · cases encadrées : avant-postes (vert), faiblesses (rouge), roi exposé (orange)</p>
                 <p className="hidden text-center text-xs text-muted lg:block">Clavier : ← → pour avancer ou reculer · ↑ ↓ pour changer de variante · molette sur l'échiquier pour faire défiler</p>
               </section>
             </div>
             <div className="flex min-w-0 flex-col gap-3">
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chapitres">
+              {game && course.game && (
+                <div className="panel p-3">
+                  <p className="font-display text-lg font-semibold">{course.game.white} – {course.game.black} <span className="tabular ml-1 text-gold">{course.game.result.replace("1/2-1/2", "½-½")}</span></p>
+                  <p className="text-xs text-muted">{course.game.event}{course.game.date ? ` · ${course.game.date}` : ""}</p>
+                </div>
+              )}
+              <div className={`flex flex-wrap gap-1.5 ${game ? "hidden" : ""}`} role="group" aria-label="Chapitres">
                 <Chip on={!chapter} onClick={() => { setChapter(null); setPath([]); }}>Tout le cours</Chip>
                 {chaps.map((c) => <Chip key={c.title} on={chapter?.join() === c.path.join()} onClick={() => { setChapter(c.path); setPath(c.path); }}>{c.title} <span className="font-normal opacity-70">{c.lines}</span></Chip>)}
               </div>
@@ -200,7 +207,9 @@ function CourseView() {
               )}
               <section className="panel max-h-[70dvh] overflow-y-auto p-3 font-serif text-[15px] leading-relaxed lg:max-h-[calc(100dvh_-_260px)]" aria-label="Texte du cours">
                 {rootPath.length > 0 && <p className="mb-2 text-sm text-muted">{sansAt(course.tree, rootPath).map((s, i) => `${moveNumber(i, i === 0)}${frSan(s)}`).join(" ")}</p>}
-                <Block n={shown} path={rootPath} current={path} onPick={setPath} depth={0} level={lv} root={course.tree} side={side} />
+                {game
+                  ? <div><GameText parent={course.tree} path={[]} start={0} current={path} onPick={setPath} root={course.tree} side={side} depth={0} /></div>
+                  : <Block n={shown} path={rootPath} current={path} onPick={setPath} depth={0} level={lv} root={course.tree} side={side} />}
               </section>
               <section className="panel p-3 empty:hidden">
                 <RefGames fen={fen} hint="Clique sur une partie pour la rejouer dans l’analyse." onPick={(_, moves) => {
@@ -288,6 +297,54 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
  * Une variante : les coups s'enchaînent sur une ligne tant qu'il n'y a qu'une suite ; à un embranchement, la ligne
  * principale continue et les autres suites s'ouvrent en dessous, en retrait, comme dans un livre.
  */
+/**
+ * Partie commentée, à la manière d'un livre : la partie se lit d'un trait, et chaque variante s'insère juste après le coup
+ * qu'elle remplace (en retrait), avant que la partie ne reprenne.
+ */
+function GameText({ parent, path, start, current, onPick, root, side, depth }: { parent: CourseNode; path: number[]; start: number; current: number[]; onPick: (p: number[]) => void; root: CourseNode; side: Color; depth: number }) {
+  const isCur = (q: number[]) => q.length === current.length && q.every((v, i) => v === current[i]);
+  const out: ReactNode[] = [];
+  let par = parent, pp = path, idx = start, fresh = true;
+  for (let guard = 0; guard < 400; guard++) {
+    const node = par.k?.[idx];
+    if (!node) break;
+    const np = [...pp, idx];
+    const key = np.join(".");
+    out.push(
+      <Fragment key={key}>
+        {node.t && depth === 0 && <span className="mt-2 block font-sans text-xs font-bold uppercase tracking-wide text-neon">{node.t}</span>}
+        <button type="button" data-current={isCur(np)} onClick={() => onPick(np)}
+          className={`rounded px-0.5 font-sans text-[14px] ${depth ? "font-medium" : "font-semibold"} ${isCur(np) ? "bg-neon/20 text-neon" : "hover:bg-surface-2"}`}>
+          {moveNumber(np.length - 1, fresh || !!node.t)}{frSan(node.m)}{node.n ?? ""}
+        </button>
+        {node.s && <span className="ml-0.5 font-sans text-[13px] text-gold" title={SYMBOL_TEXT[node.s]}>{node.s}</span>}
+        {node.c && <span className="text-muted"> {node.c}</span>}{" "}
+        {node.d && (
+          <button type="button" onClick={() => onPick(np)} className="my-2 block w-[min(280px,80%)]" aria-label="Aller à cette position">
+            <StaticBoard fen={fenAfter(sansAt(root, np)).fen} orientation={side} arrows={(node.a ?? []).map((u) => ({ uci: u, color: "#f59e0b" }))} marks={node.h ?? []} label={`Diagramme après ${frSan(node.m)}`} />
+          </button>
+        )}
+      </Fragment>,
+    );
+    fresh = !!node.c || !!node.d;
+    // les variantes qui remplacent ce coup, juste après lui
+    if (idx === 0 && (par.k?.length ?? 0) > 1) {
+      out.push(
+        <span key={`${key}-v`} className="my-1 block border-l border-gold/40 pl-3 text-[14px]">
+          {par.k!.slice(1).map((_, j) => (
+            <span key={j} className="block">
+              <GameText parent={par} path={pp} start={j + 1} current={current} onPick={onPick} root={root} side={side} depth={depth + 1} />
+            </span>
+          ))}
+        </span>,
+      );
+      fresh = true;
+    }
+    par = node; pp = np; idx = 0;
+  }
+  return <>{out}</>;
+}
+
 function Block({ n, path, current, onPick, depth, level, root, side }: { n: CourseNode; path: number[]; current: number[]; onPick: (p: number[]) => void; depth: number; level: number; root: CourseNode; side: Color }) {
   const items: Array<{ node: CourseNode; path: number[] }> = [];
   let cur = n, p = path;

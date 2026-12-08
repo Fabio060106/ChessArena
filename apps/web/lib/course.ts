@@ -42,6 +42,9 @@ export interface Course {
   plans: CoursePlan[];
   tree: CourseNode;
   source: string;
+  /** « game » : une partie commentée (la ligne principale est la partie, les variantes sont les analyses) */
+  kind?: "game";
+  game?: { white: string; black: string; event: string; result: string; date?: string };
 }
 
 /** Notation française des pièces (C, F, T, D, R) pour l'affichage. */

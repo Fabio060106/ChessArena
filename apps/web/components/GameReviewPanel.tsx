@@ -17,9 +17,15 @@ const LINES = 3;
 const MARK_CLS: Record<string, string> = { "??": "text-danger", "?": "text-[#fb923c]", "?!": "text-gold", "!": "text-win" };
 
 /** Analyses approfondies publiées avec le site (calculées hors ligne) : retrouvées par les coups de la partie. */
-let staticIndex: Promise<Array<{ dir: string; id: string; moves: string }>> | null = null;
+let staticIndex: Promise<Array<{ dir: string; id: string; moves: string; annotated?: string }>> | null = null;
+/** Partie commentée à la main par le coach (page /parties/<id>), s'il y en a une pour ces coups. */
+async function annotatedFor(sans: readonly string[]): Promise<string | null> {
+  staticIndex ??= fetch("/reviews/index.json").then(async (r) => (r.ok ? ((await r.json()) as { games: Array<{ dir: string; id: string; moves: string; annotated?: string }> }).games : [])).catch(() => []);
+  const key = sans.join(" ");
+  return (await staticIndex).find((g) => g.moves === key || (g.annotated && key.startsWith(g.moves)))?.annotated ?? null;
+}
 async function staticReview(sans: readonly string[]): Promise<(TeachingReview & { gm?: { depth: string; engine: string } }) | null> {
-  staticIndex ??= fetch("/reviews/index.json").then(async (r) => (r.ok ? ((await r.json()) as { games: Array<{ dir: string; id: string; moves: string }> }).games : [])).catch(() => []);
+  staticIndex ??= fetch("/reviews/index.json").then(async (r) => (r.ok ? ((await r.json()) as { games: Array<{ dir: string; id: string; moves: string; annotated?: string }> }).games : [])).catch(() => []);
   const key = sans.join(" ");
   const hit = (await staticIndex).find((g) => g.moves === key);
   if (!hit) return null;
@@ -55,6 +61,8 @@ export function GameReviewPanel({ relayId, round = 0, index = 0, cacheId, sans, 
   const [review, setReview] = useState<(TeachingReview & { gm?: { depth: string; engine: string } }) | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [annotated, setAnnotated] = useState<string | null>(null);
+  useEffect(() => { let off = false; void annotatedFor(sans).then((a) => { if (!off) setAnnotated(a); }); return () => { off = true; }; }, [sans]);
   const [tab, setTab] = useState<"lesson" | "opening" | "summary" | "moves" | "quiz">("lesson");
   const localKey = relayId ? `arena.teach${TEACHING_VERSION}.${relayId}.${round}.${index}.${sans.length}` : `arena.teach${TEACHING_VERSION}.own.${cacheId ?? sans.join("").slice(0, 80)}.${sans.length}`;
 
@@ -98,6 +106,12 @@ export function GameReviewPanel({ relayId, round = 0, index = 0, cacheId, sans, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [localKey]);
 
+  const coachLink = annotated && (
+    <a href={`/parties/${annotated}`} className="panel flex items-center justify-between gap-3 border-gold/50 bg-gold/10 p-3 hover:bg-gold/15">
+      <span><b className="font-display">La partie commentée par le coach</b><span className="block text-xs text-muted">Le récit de la partie, les plans, les moments clés avec variantes et diagrammes.</span></span>
+      <span className="shrink-0 text-sm font-semibold text-gold">Lire →</span>
+    </a>
+  );
   if (failed) return <p className="panel p-3 text-sm text-muted">L'analyse n'a pas pu se lancer sur cet appareil. Utilise « Analyser cette position ».</p>;
   if (!review) {
     const pct = progress && progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
@@ -110,6 +124,8 @@ export function GameReviewPanel({ relayId, round = 0, index = 0, cacheId, sans, 
     );
   }
   return (
+    <>
+    {coachLink}
     <section className="panel flex flex-col gap-3 p-3" aria-label="Analyse Stockfish de la partie">
       <div className="flex gap-1 rounded-lg bg-surface-2 p-0.5" role="tablist" aria-label="Vues de l'analyse">
         {([["lesson", "Partie"], ...(review.book ? [["opening", "Ouverture"] as const] : []), ["summary", "Résumé"], ["moves", "Coups"], ["quiz", "Quiz"]] as const).map(([k, label]) => (
@@ -126,6 +142,7 @@ export function GameReviewPanel({ relayId, round = 0, index = 0, cacheId, sans, 
         ? <>Analyse approfondie calculée hors ligne : {review.gm.engine}, profondeur {review.gm.depth}, 3 suites par position. Seuls les moments qui comptent sont commentés.</>
         : <>{ENGINE_NAME}, profondeur {DEPTH}, {LINES} suites par position. Explications générées automatiquement à partir de l'analyse.</>}</p>
     </section>
+    </>
   );
 }
 
