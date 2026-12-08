@@ -114,7 +114,7 @@ export function courseLines(course: Course, level = 4): CourseLine[] {
     const kids = visibleKids(n, level).filter((x) => !x.node.e);
     if (!kids.length) {
       if (n.x) return; // transposition : la ligne est déjà dans le cours
-      const tail = sans.slice(-2).map((s, i, a) => { const ply = sans.length - a.length + i; return `${moveNumber(ply, i === 0)}${s}`; }).join(" ");
+      const tail = sans.slice(-2).map((s, i, a) => { const ply = sans.length - a.length + i; return `${moveNumber(ply, i === 0)}${frSan(s)}`; }).join(" ");
       out.push({ key: `${course.id}:${sans.join(" ")}`, name: `${t.slice(-2).join(" · ") || course.title} — ${tail}`, moves: sans.join(" "), note: c.slice(-2).join(" ") || course.intro, path });
       return;
     }

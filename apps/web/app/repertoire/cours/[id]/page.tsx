@@ -83,7 +83,7 @@ function CourseView() {
   const sans = useMemo(() => (course ? sansAt(course.tree, path) : []), [course, path]);
   const { fen, lastUci } = useMemo(() => fenAfter(sans), [sans]);
   const node = course ? nodeAt(course.tree, path) : null;
-  useEffect(() => { let off = false; void masterMoves(fen).then((m) => { if (!off) setMasters(m); }); return () => { off = true; }; }, [fen]);
+  useEffect(() => { if (personal) return; let off = false; void masterMoves(fen).then((m) => { if (!off) setMasters(m); }); return () => { off = true; }; }, [fen, personal]);
 
   // clavier : ← → dans la ligne, ↑ ↓ d'une variante à l'autre (au dernier embranchement)
   useEffect(() => {
@@ -118,13 +118,13 @@ function CourseView() {
   const chaps = useMemo(() => (course ? chapters(course, lv) : []), [course, lv]);
   const drillLines = useMemo(() => {
     const chosen = drillCustom ? drillCustom.lines : drillChapter === "all" ? lines : drillChapter === "erreurs" ? lines.filter((l) => { const d = doc.drills?.[l.key]; return !!d && d.streak === 0 && d.fail > 0; }) : lines.filter((l) => { const c = chaps.find((x) => x.title === drillChapter); return c && c.path.every((v, i) => l.path[i] === v); });
-    return chosen.map((l) => ({ key: l.key, rep: course?.id ?? "", name: l.name, moves: l.moves, note: l.note }));
+    return chosen.map((l) => ({ key: l.key, rep: course?.id ?? "", name: l.name, moves: l.moves, note: personal ? "" : l.note }));
   }, [lines, chaps, drillChapter, course, drillCustom]); // eslint-disable-line react-hooks/exhaustive-deps
   const missed = useMemo(() => lines.filter((l) => { const d = doc.drills?.[l.key]; return !!d && d.streak === 0 && d.fail > 0; }).length, [lines, doc.drills]);
 
   // « pas encore couvert » : seulement les coups adverses qui valent d'être préparés — joués par les maîtres
   // (au moins 8 parties) et pas clairement mauvais selon l'évaluation précalculée quand elle existe
-  const rawGaps = useMemo<Uncovered[]>(() => (course && games.length ? uncovered(course, games, lv) : []), [course, games, lv]);
+  const rawGaps = useMemo<Uncovered[]>(() => (course && games.length && !personal ? uncovered(course, games, lv) : []), [course, games, lv, personal]);
   const [gaps, setGaps] = useState<Uncovered[]>([]);
   useEffect(() => {
     let live = true;
@@ -166,7 +166,7 @@ function CourseView() {
           <span className="text-xs text-muted">{level == null ? "Tout l'arbre est affiché tant que tu n'as pas choisi." : `${LEVELS[lv - 1]!.hint} · ${lines.length} variantes. Monte de niveau quand tu progresses.`}</span>
         </div>}
         <div className={`mb-3 flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1 ${game ? "hidden" : ""}`} role="tablist" aria-label="Rubriques du cours">
-          {([["cours", personal ? "Ton fichier" : "Le cours"], ...(course.plans.length || course.ideas.length ? [["plans", "Plans et idées"] as const] : []), ["rejouer", `Rejouer les variantes (${lines.length})`], ["parties", "Tes parties"], ...(gaps.length ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
+          {([["cours", personal ? "Ton fichier" : "Le cours"], ...(course.plans.length || course.ideas.length ? [["plans", "Plans et idées"] as const] : []), ["rejouer", `Rejouer les variantes (${lines.length})`], ...(personal ? [] : [["parties", "Tes parties"] as const]), ...(gaps.length && !personal ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setDrillOn(false); setDrillCustom(null); }}
               className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"}`}>{l}</button>
           ))}
@@ -190,7 +190,7 @@ function CourseView() {
                   <NavBtn label="Coup suivant" onClick={() => setPath((p) => { const k = visibleKids(nodeAt(course.tree, p), lv)[0]; return k ? [...p, k.i] : p; })}>▶</NavBtn>
                   <NavBtn label="Fin de la variante" onClick={() => setPath((p) => { let q = [...p]; for (let k = visibleKids(nodeAt(course.tree, q), lv)[0]; k; k = visibleKids(nodeAt(course.tree, q), lv)[0]) q = [...q, k.i]; return q; })}>⏭</NavBtn>
                 </div>
-                <p className="text-center text-xs text-muted"><span className="text-win">vert</span> : {game ? "le coup de la partie" : "la suite du cours"} · <span className="text-muted">gris</span> : {game ? "les variantes d'analyse" : "les autres variantes"} · <span style={{ color: "#3b82f6" }}>bleu</span> : le plan · <span className="text-gold">orange</span> : l'idée du coach · cases encadrées : avant-postes (vert), faiblesses (rouge), roi exposé (orange)</p>
+                {!personal && <p className="text-center text-xs text-muted"><span className="text-win">vert</span> : {game ? "le coup de la partie" : "la suite du cours"} · <span className="text-muted">gris</span> : {game ? "les variantes d'analyse" : "les autres variantes"} · <span style={{ color: "#3b82f6" }}>bleu</span> : le plan · <span className="text-gold">orange</span> : l'idée du coach · cases encadrées : avant-postes (vert), faiblesses (rouge), roi exposé (orange)</p>}
                 <p className="hidden text-center text-xs text-muted lg:block">Clavier : ← → pour avancer ou reculer · ↑ ↓ pour changer de variante · molette sur l'échiquier pour faire défiler</p>
               </section>
             </div>
@@ -217,14 +217,14 @@ function CourseView() {
                   ? <div><GameText parent={course.tree} path={[]} start={0} current={path} onPick={setPath} root={course.tree} side={side} depth={0} /></div>
                   : <Block n={shown} path={rootPath} current={path} onPick={setPath} depth={0} level={lv} root={course.tree} side={side} />}
               </section>
-              <section className="panel p-3 empty:hidden">
+              {!personal && <section className="panel p-3 empty:hidden">
                 <RefGames fen={fen} hint="Clique sur une partie pour la rejouer dans l’analyse." onPick={(_, moves) => {
                   const c = new Chess(); const ucis: string[] = [];
                   for (const s of moves) { try { const m = c.move(s); ucis.push(m.from + m.to + (m.promotion ?? "")); } catch { break; } }
                   window.location.href = `/analyse?m=${ucis.join(",")}`;
                 }} />
-              </section>
-              {meta && masters.length > 0 && (
+              </section>}
+              {!personal && meta && masters.length > 0 && (
                 <details className="panel p-3 text-sm">
                   <summary className="cursor-pointer font-semibold">Ce que jouent les maîtres dans cette position</summary>
                   <div className="mt-2"><MasterTable meta={meta} moves={masters} side={side} highlight={new Set((node?.k ?? []).map((k) => k.m))} onPlay={(uci) => {

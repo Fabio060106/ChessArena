@@ -1,7 +1,7 @@
 import { parseBasePgn, baseToCourse } from "./bases";
 import { chapters, courseLines, invalidMoves } from "./course";
 import { describe, expect, it } from "vitest";
-import { basePositions, linesFromPgn } from "./bases";
+import { basePositions, guessSide, linesFromPgn } from "./bases";
 
 describe("bases d'ouvertures", () => {
   it("chaque fin de variante devient une ligne (variantes imbriquées, commentaires, plusieurs parties)", () => {
@@ -56,5 +56,16 @@ describe("fichier ChessBase importé : annotations et cours", () => {
     expect(bf4.a).toEqual(["c1f4", "e2e3"]);
     expect(bf4.d).toBe(1);
     expect(invalidMoves(c)).toEqual([]);
+  });
+});
+
+describe("fichier importé : ordre et camp", () => {
+  const pgn = '[Event "?"]\n\n1. e4 c5 2. Nf3 d6 (2... e6 3. d4) (2... Nc6 3. Bb5) 3. d4 *';
+  it("garde la ligne principale en premier", () => {
+    expect(linesFromPgn(pgn).lines.map((l) => l.join(" "))).toEqual(["e4 c5 Nf3 d6 d4", "e4 c5 Nf3 e6 d4", "e4 c5 Nf3 Nc6 Bb5"]);
+  });
+  it("devine le camp du répertoire", () => {
+    expect(guessSide(linesFromPgn(pgn).lines)).toBe("w");
+    expect(guessSide([["e4", "c5", "Nf3", "e6"], ["d4", "Nf6", "c4", "c5"], ["c4", "Nf6"]])).toBe("b");
   });
 });

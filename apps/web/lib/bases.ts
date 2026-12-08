@@ -55,8 +55,8 @@ export function linesFromPgn(pgn: string, maxPly: number = BASE_LIMITS.plies, no
     if (!tokens.some((t) => /^[a-hKQRBNO]/.test(t))) continue;
     games++;
     // nœuds : coups depuis le départ, position, parent, a-t-il des enfants ?
-    type N = { sans: string[]; fen: string; parent: number; kids: number };
-    const nodes: N[] = [{ sans: [], fen: new Chess().fen(), parent: -1, kids: 0 }];
+    type N = { sans: string[]; fen: string; parent: number; kids: number; order: number[] };
+    const nodes: N[] = [{ sans: [], fen: new Chess().fen(), parent: -1, kids: 0, order: [] }];
     let cur = 0;
     const stack: number[] = [];
     let broken = false;
@@ -78,11 +78,13 @@ export function linesFromPgn(pgn: string, maxPly: number = BASE_LIMITS.plies, no
       let m;
       try { m = c.move(san, { strict: false }); } catch { errors++; broken = true; continue; }
       n.kids++;
-      nodes.push({ sans: [...n.sans, m.san], fen: c.fen(), parent: cur, kids: 0 });
+      nodes.push({ sans: [...n.sans, m.san], fen: c.fen(), parent: cur, kids: 0, order: [...n.order, n.kids - 1] });
       cur = nodes.length - 1;
       if (sign && ["!", "?", "!!", "??", "!?", "?!"].includes(sign)) note({ n: sign });
     }
-    for (const n of nodes) if (n.kids === 0 && n.sans.length) lines.push(n.sans);
+    // dans l'ordre du fichier : la ligne principale d'abord, puis les variantes dans l'ordre où elles sont écrites
+    const cmp = (x: number[], y: number[]) => { for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i]! - y[i]!; return x.length - y.length; };
+    for (const n of nodes.filter((x) => x.kids === 0 && x.sans.length).sort((x, y) => cmp(x.order, y.order))) lines.push(n.sans);
     if (lines.length >= BASE_LIMITS.lines) break;
   }
   // doublons et lignes contenues dans une autre
@@ -175,6 +177,19 @@ const MARK_HEX: Record<string, string> = { G: "#22c55e", R: "#ef4444", Y: "#f59e
  * Une base importée vue comme un cours : même lecteur, mêmes flèches, même entraînement (toutes les lignes en répétition
  * espacée) et même suivi de tes parties. Les chapitres sont les réponses au premier embranchement du fichier.
  */
+/** Le camp du répertoire : celui qui a le moins de choix à ses propres coups (l'adversaire, lui, a toutes les variantes). */
+export function guessSide(lines: string[][]): Color {
+  const kids = new Map<string, Set<string>>();
+  for (const l of lines) for (let i = 0; i < l.length; i++) {
+    const k = l.slice(0, i).join(" ");
+    if (!kids.has(k)) kids.set(k, new Set());
+    kids.get(k)!.add(l[i]!);
+  }
+  let w = 0, b = 0;
+  for (const [k, s] of kids) if (s.size > 1) { if ((k ? k.split(" ").length : 0) % 2 === 0) w += s.size - 1; else b += s.size - 1; }
+  return b >= w ? "w" : "b";
+}
+
 export function baseToCourse(b: UserBase): Course {
   const root: CourseNode = { m: "" };
   const at = new Map<string, CourseNode>([["", root]]);
@@ -210,6 +225,6 @@ export function baseToCourse(b: UserBase): Course {
     id: `base-${b.id}`, title: b.name, side: b.side,
     intro: intro || `Ton fichier : ${b.lines.length} ligne${b.lines.length > 1 ? "s" : ""}, toutes rejouables en entraînement. Avec les ${b.side === "w" ? "Blancs" : "Noirs"}.`,
     ideas: [], plans: [], tree: root,
-    source: "Importé de ton fichier PGN (variantes, commentaires, symboles, flèches et cases colorées conservés).",
+    source: "Importé de ton fichier : tes coups et toutes tes variantes, rien d'autre.",
   };
 }

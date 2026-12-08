@@ -27,7 +27,7 @@ import { WeaknessPanel } from "../../components/WeaknessPanel";
 import { analysisLink } from "../../lib/bot";
 import { WeaponCard } from "../../components/WeaponCard";
 import { candidatePositions, findWeapon, type Line } from "../../lib/personalWeapons";
-import { asBases, basePgn, baseToTree, parseBasePgn, sideLabel, BASE_LIMITS } from "../../lib/bases";
+import { asBases, basePgn, baseToTree, guessSide, parseBasePgn, sideLabel, BASE_LIMITS } from "../../lib/bases";
 import type { BasesDoc, UserBase } from "@chessarena/shared";
 import { epdOf } from "../../lib/openingBook";
 
@@ -808,9 +808,13 @@ function BasesManager({ doc, onChange, onOpen }: { doc: BasesDoc | null; onChang
     const baseName = (n: string) => n.replace(/\.(pgn|cbv|cbh|cbg|cbp|cbt)$/i, "");
     const { isChessbaseName, readChessbase } = await import("../../lib/chessbase");
     const cb = all.filter((f) => isChessbaseName(f.name));
+    // le camp se devine tout seul : c'est celui qui a un seul coup prévu là où l'adversaire a toutes les variantes
+    const detect = (pgn: string) => { const ls = parseBasePgn(pgn).lines; return ls.length > 1 ? guessSide(ls) : null; };
     if (!cb.length) {
       const t = await all[0].text();
-      setForm((x) => ({ ...x, pgn: t, name: x.name || baseName(all[0].name) }));
+      const side = detect(t);
+      setForm((x) => ({ ...x, pgn: t, name: x.name || baseName(all[0].name), side: side ?? x.side }));
+      if (side) setErr(`Camp détecté : tu joues les ${sideLabel(side)} (change-le si besoin), puis crée la base.`);
       return;
     }
     setBusy(true); setErr("Lecture du fichier ChessBase…");
@@ -819,8 +823,9 @@ function BasesManager({ doc, onChange, onOpen }: { doc: BasesDoc | null; onChang
       const r = readChessbase(files, BASE_LIMITS.lines, BASE_LIMITS.plies);
       if (!r.games) { setErr("Aucune partie lisible dans ce fichier ChessBase."); return; }
       const main = cb.find((f) => /\.(cbv|cbh)$/i.test(f.name)) ?? cb[0];
-      setForm((x) => ({ ...x, pgn: r.pgn, name: x.name || baseName(main.name) }));
-      setErr(`Fichier ChessBase lu : ${r.games} partie${r.games > 1 ? "s" : ""}${r.skipped ? ` (${r.skipped} ignorée${r.skipped > 1 ? "s" : ""} : Chess960 ou format non pris en charge)` : ""}. Vérifie le camp puis crée la base.`);
+      const side = detect(r.pgn);
+      setForm((x) => ({ ...x, pgn: r.pgn, name: x.name || baseName(main.name), side: side ?? x.side }));
+      setErr(`Fichier ChessBase lu : ${r.games} partie${r.games > 1 ? "s" : ""}${r.skipped ? ` (${r.skipped} ignorée${r.skipped > 1 ? "s" : ""} : Chess960 ou format non pris en charge)` : ""}.${side ? ` Camp détecté : tu joues les ${sideLabel(side)} (change-le si besoin).` : ""} Crée ensuite la base.`);
     } catch (e) {
       setErr(`${(e as Error).message} Tu peux aussi exporter la base en PGN depuis ChessBase.`);
     } finally {
@@ -838,6 +843,7 @@ function BasesManager({ doc, onChange, onOpen }: { doc: BasesDoc | null; onChang
               <span className="min-w-0 flex-1 font-semibold">{b.name} <span className="text-xs font-normal text-muted">· {sideLabel(b.side)} · {b.lines.length} lignes</span></span>
               <a href={`/repertoire/cours/base-${b.id}#rejouer`} className="neon-btn rounded-lg px-2.5 py-1 text-xs font-semibold">S'entraîner sur toutes les lignes</a>
               <a href={`/repertoire/cours/base-${b.id}`} className="rounded-lg border border-neon/50 px-2.5 py-1 text-xs font-semibold text-neon">Lire</a>
+              <button type="button" onClick={() => void save({ v: 1, bases: doc.bases.map((x) => (x.id === b.id ? { ...x, side: x.side === "w" ? "b" : "w" } : x)) })} className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:text-text">Je joue les {sideLabel(b.side === "w" ? "b" : "w")}</button>
               <button type="button" onClick={() => onOpen(b.id)} className="rounded-lg border border-neon/50 px-2.5 py-1 text-xs font-semibold text-neon">Explorer</button>
               <button type="button" onClick={() => (confirmDel === b.id ? void save({ v: 1, bases: doc.bases.filter((x) => x.id !== b.id) }) : setConfirmDel(b.id))} className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:text-danger">{confirmDel === b.id ? "Confirmer la suppression" : "Supprimer"}</button>
             </li>
