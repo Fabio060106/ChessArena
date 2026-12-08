@@ -351,5 +351,14 @@
  },
  "d4 Nf6 Bf4 e6 e3 c5 Nf3": {
   "c": "Six réponses noires, mais deux idées seulement : …d5, qui ramène aux structures de la pyramide (c3, Cbd2, Fd3), et le fianchetto …b6/…Fb7, contre lequel Fd3, Cbd2 et h3 surveillent la case e4."
+ },
+ "d4 d6 e4 Nf6 Nc3 e5": {
+  "c": "Les Noirs passent en Philidor. 4.Cf3 développe simplement ; le plan blanc est connu : Fc4, O-O, a4 pour l'espace à l'aile dame, puis Te1. Le moteur aime aussi une idée plus tranchante : Tg1 et g4, une attaque à la baïonnette contre le cavalier f6."
+ },
+ "d4 d6 e4 Nf6 Nc3 g6 Be3": {
+  "c": "Contre la Pirc, le schéma Fe3-Dd2 : Dd2, Fh6 pour échanger le fou g7, puis f3, le grand roque et h4-h5. Tu connais ces positions avec 1.e4 : ici, tu y arrives par un autre ordre de coups."
+ },
+ "d4 d6 e4 Nf6 Nc3 Nbd7": {
+  "c": "Contre …Cbd7, qui prépare …e5, 4.f4 ! prend tout le centre. C'est nettement le premier choix du moteur : les Noirs n'auront jamais le temps d'installer leur pion en e5."
  }
 }
