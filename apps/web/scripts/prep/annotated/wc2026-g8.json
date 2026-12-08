@@ -1,0 +1,30 @@
+{
+ "id": "wc2026-g8",
+ "white": "Gukesh D.",
+ "black": "Javokhir Sindarov",
+ "event": "Championnat du monde 2026, 8e partie",
+ "result": "1/2-1/2",
+ "side": "w",
+ "intro": "Une anglaise symétrique avec double fianchetto. Tout s'échange sur d4. Après 14.0-0-0, une petite imprécision, Sindarov aurait pu prendre l'initiative, mais il simplifie vers une finale de fous de couleurs opposées, nulle.",
+ "moves": "c4 c5 b3 b6 Bb2 Bb7 Nf3 Nf6 g3 Bxf3 exf3 Nc6 Bg2 g6 Na3 Bg7 Nc2 O-O d4 cxd4 Nxd4 Nxd4 Qxd4 d5 cxd5 Qxd5 O-O-O Rac8+ Kb1 Rfd8 Qxd5 Nxd5 f4 Nc3+ Bxc3 Bxc3 Bb7 Rb8 Bf3 e6 Kc2 Bd4 Rd2 Rbc8+ Kb1 Bc3 Rxd8+ Rxd8 Rc1 Bb4 Rc2 Ba3 Re2 Rc8 Rc2 Rc5 h3 Kg7 g4 f5 Rxc5 Bxc5 gxf5 exf5 Kc2 Bxf2 Kd3 Bc5 Bd5 b5 a4 b4 Ke2 Bd6 Kf3 Kf6 Bg8 a5 Bc4 Bc7 Bg8",
+ "notes": {
+  "1": { "t": "L'ouverture" },
+  "6": { "c": "Une anglaise symétrique où les deux camps placent leur fou dame sur la grande diagonale." },
+  "10": { "n": "!?", "c": "Sindarov donne la paire de fous pour abîmer la structure blanche." },
+  "11": { "d": 1, "h": { "f2": "o", "f3": "o" }, "c": "Les pions f sont doublés, et le pion f3 gênera le fou g2. En échange, les Blancs ont la paire de fous et la colonne e entrouverte." },
+  "15": { "c": "Le cavalier passe par a3 pour aller en c2, d'où il soutiendra d4 sans boucher la grande diagonale du fou b2." },
+  "19": { "c": "Gukesh ouvre le centre. Tout va s'échanger sur d4, et la position se simplifie vite." },
+  "24": { "c": "Les Noirs se libèrent à leur tour." },
+  "27": { "n": "?!", "t": "Le milieu de partie", "c": "Le roi blanc s'installe sur la colonne c, qui est ouverte. 14.0-0, ou l'échange immédiat des dames, gardait l'équilibre.", "vars": [ { "moves": "O-O Qxd4 Bxd4", "c": "Position égale." } ] },
+  "28": { "c": "Avec gain de temps : le roi doit encore bouger." },
+  "30": { "c": "Sindarov préfère simplifier. 15…Da8 !, en gardant les dames, laissait le roi blanc sous la pression de la colonne c.", "vars": [ { "moves": "Qa8 Rhe1 Rfd8", "c": "Les Noirs ont l'initiative." } ] },
+  "31": { "c": "Gukesh échange les dames : sans elles, son roi ne risque plus rien." },
+  "36": { "d": 1, "h": { "g2": "b", "c3": "o" }, "c": "Fous de couleurs opposées, le grand facteur de nulle. Mais avec les tours sur l'échiquier, le camp le plus actif peut encore créer des problèmes." },
+  "39": { "n": "?!", "c": "Le fou quitte b7, et la tour d1 reste face à la tour d8. 20.Txd8+ simplifiait." },
+  "40": { "n": "?!", "d": 1, "a": ["c3d2"], "c": "Sindarov manque 20…Fd2 !, protégé par la tour d8 : le fou coupe les tours blanches et prépare …Tbc8+.", "vars": [ { "moves": "Bd2 Kc2 Rbc8+ Kb1 b5", "c": "Les tours noires prennent la colonne c, et les Blancs devraient souffrir pour annuler." } ] },
+  "47": { "c": "Une paire de tours disparaît. Il ne reste qu'une tour chacun." },
+  "61": { "t": "La finale de fous de couleurs opposées", "c": "Gukesh échange la dernière tour. Avec des fous de couleurs opposées seuls, même deux pions de plus suffisent rarement pour gagner." },
+  "66": { "c": "Sindarov gagne un pion, mais le fou blanc tient les cases blanches, et le roi noir ne peut pas percer." },
+  "81": { "s": "=", "c": "Nulle. Les échanges sur d4 ont mené à une position sans vrai déséquilibre. La seule occasion de la partie était 20…Fd2 pour les Noirs." }
+ }
+}
