@@ -6,6 +6,7 @@ import { PageHeader } from "../../components/PageHeader";
 import { BasesManager } from "../../components/BasesManager";
 import { asBases, sideLabel } from "../../lib/bases";
 import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
+import { getJson } from "../../lib/fetchRetry";
 
 /** Une arme : un cours d'ouverture complet (toutes les variantes analysées et commentées), pour un camp. */
 type Weapon = { id: string; title: string; side: Color; lines: number; pitch: string };
@@ -31,6 +32,8 @@ export default function RepertoirePage() {
   const router = useRouter();
   const [me, setMe] = useState<string | null>(null);
   const [bases, setBases] = useState<BasesDoc | null>(null);
+  const [basesErr, setBasesErr] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
   const [doc, setDoc] = useState<RepertoireDoc | null>(null);
   const [catalog, setCatalog] = useState<Weapon[]>([]);
   const [picks, setPicks] = useState<Partial<Record<Color, string>>>({});
@@ -43,9 +46,13 @@ export default function RepertoirePage() {
   }, [router]);
   useEffect(() => {
     if (!me) return;
-    void fetch("/api/bases", { cache: "no-store" }).then(async (r) => setBases(asBases(r.ok ? ((await r.json()) as { data: unknown }).data : null))).catch(() => setBases(asBases(null)));
-    void fetch("/api/repertoire", { cache: "no-store" }).then(async (r) => setDoc(asDoc(r.ok ? ((await r.json()) as { data: unknown }).data : null))).catch(() => setDoc(asDoc(null)));
-  }, [me]);
+    // le serveur peut dormir : on réessaie, et on n'affiche jamais une liste vide par erreur (un import l'écraserait)
+    setBasesErr(null);
+    void getJson<{ data: unknown }>("/api/bases", () => setBasesErr("Le serveur se réveille, tes fichiers arrivent (jusqu'à une minute)…")).then((r) => {
+      if (r.ok) { setBases(asBases(r.data.data)); setBasesErr(null); } else setBasesErr("fail");
+    });
+    void getJson<{ data: unknown }>("/api/repertoire").then((r) => { if (r.ok) setDoc(asDoc(r.data.data)); });
+  }, [me, retry]);
   useEffect(() => {
     void fetch("/courses/index.json").then((r) => (r.ok ? r.json() : { courses: [] })).then((d: { courses: Weapon[] }) => setCatalog(d.courses)).catch(() => {});
     try { setPicks(JSON.parse(localStorage.getItem(PICK_KEY) ?? "{}")); } catch { /* rien */ }
@@ -102,7 +109,17 @@ export default function RepertoirePage() {
 
         <section aria-labelledby="fichiers">
           <h2 id="fichiers" className="mb-2 font-display text-lg font-semibold">Tes fichiers à mémoriser</h2>
-          <BasesManager doc={bases} onChange={setBases} progress={(id) => progressOf(doc, `base-${id}`)} />
+          {basesErr === "fail" ? (
+            <div className="panel flex flex-col items-start gap-2 p-4 text-sm">
+              <p>Impossible de charger tes fichiers pour l'instant. Ils sont bien gardés dans ton compte : réessaie dans un instant.</p>
+              <button type="button" onClick={() => setRetry((n) => n + 1)} className="neon-btn rounded-lg px-3 py-1.5 font-semibold">Réessayer</button>
+            </div>
+          ) : (
+            <>
+              {basesErr && !bases && <p className="mb-2 text-sm text-muted">{basesErr}</p>}
+              <BasesManager doc={bases} onChange={setBases} progress={(id) => progressOf(doc, `base-${id}`)} />
+            </>
+          )}
         </section>
 
         <section aria-labelledby="parties">

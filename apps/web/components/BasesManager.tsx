@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { BasesDoc, Color, UserBase } from "@chessarena/shared";
 import { guessSide, parseBasePgn, pgnInfo, sideLabel, BASE_LIMITS } from "../lib/bases";
 import { fetchStudy, saveBases, syncBase, syncStale } from "../lib/lichessSync";
+import { putJson } from "../lib/fetchRetry";
 
 /**
  * Tes fichiers : ta prépa ChessBase (.cbv, .cbh + .cbg) ou PGN, lue telle quelle. Seuls les coups et les variantes
@@ -16,9 +17,9 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
   const [picked, setPicked] = useState<string | null>(null);
   const save = async (next: BasesDoc) => {
     setBusy(true); setErr(null);
-    const r = await fetch("/api/bases", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: next }) }).catch(() => null);
+    const r = await putJson("/api/bases", next, () => setErr("Le serveur se réveille, enregistrement en cours (jusqu'à une minute)…"));
     setBusy(false);
-    if (!r?.ok) { setErr(r?.status === 413 ? "Bases trop volumineuses : supprime une base ou importe moins de lignes." : "Enregistrement impossible pour l'instant. Garde ton fichier PGN et réessaie."); return false; }
+    if (!r.ok) { setErr(r.status === 413 ? "Bases trop volumineuses : supprime une base ou importe moins de lignes." : "Enregistrement impossible pour l'instant. Garde ton fichier PGN et réessaie."); return false; }
     onChange(next); return true;
   };
   const create = async () => {

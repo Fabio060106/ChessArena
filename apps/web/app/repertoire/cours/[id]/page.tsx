@@ -15,6 +15,7 @@ import { asDoc, compareStudyOrder, emptyDoc, pickNewLines, type RepertoireDoc } 
 import { loadMasterMeta, masterEval, masterMoves, scoreFor, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
 import { asBases, baseToCourse } from "../../../../lib/bases";
 import { isStale, saveBases, syncBase } from "../../../../lib/lichessSync";
+import { getJson, putJson } from "../../../../lib/fetchRetry";
 import { arrowsAt, chapters, courseLines, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
 
 /**
@@ -68,10 +69,16 @@ function CourseView() {
   const game = course?.kind === "game";
   const lv = personal || game ? 4 : level ?? 4;
 
+  const [loadTry, setLoadTry] = useState(0);
+  const [loadMsg, setLoadMsg] = useState<string | null>(null);
   useEffect(() => {
     if (personal) {
-      // une base importée par le joueur (son propre fichier PGN), lue depuis son compte
-      fetch("/api/bases", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      // une base importée par le joueur (son propre fichier), lue depuis son compte ; si le serveur dort, on attend
+      setLoadMsg(null);
+      void getJson<{ data: unknown }>("/api/bases", () => setLoadMsg("Le serveur se réveille, ça peut prendre jusqu'à une minute…")).then((res) => {
+        if (!res.ok) { setLoadMsg(res.status === 401 ? "Connecte-toi pour retrouver tes fichiers." : "Impossible de charger ton fichier pour l'instant."); setCourse(null); return; }
+        setLoadMsg(null);
+        const d = res.data;
         const all = asBases(d?.data);
         const b = all.bases.find((x) => `base-${x.id}` === id);
         setCourse(b ? baseToCourse(b) : null);
@@ -82,25 +89,47 @@ function CourseView() {
           if (!(await saveBases(next))) return;
           if (r.added || r.removed) { setCourse(baseToCourse(r.base)); setSynced(`Ton étude Lichess a changé : ${r.added} ligne${r.added > 1 ? "s" : ""} ajoutée${r.added > 1 ? "s" : ""}, ${r.removed} retirée${r.removed > 1 ? "s" : ""}.`); }
         });
-      }).catch(() => setCourse(null));
+      });
       return;
     }
     fetch(`/courses/${id}.json`).then((r) => (r.ok ? r.json() : null)).then(setCourse).catch(() => setCourse(null));
-  }, [id, personal]);
+  }, [id, personal, loadTry]);
   useEffect(() => { void loadMasterMeta().then(setMeta); }, []);
   const [games, setGames] = useState<RepertoireGame[]>([]);
+  // la progression ne compte comme chargée que si elle l'a vraiment été : sinon on réessaie, et on n'enregistre rien
+  // (un document vide enregistré par-dessus effacerait tout ce que le joueur a appris)
+  const [docError, setDocError] = useState(false);
+  const [waking, setWaking] = useState(false);
   const loadRep = useCallback((withDoc: boolean) => {
-    fetch("/api/repertoire", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { if (withDoc) setDoc(asDoc(d.data)); setGames(d.games ?? []); } }).catch(() => {}).finally(() => { if (withDoc) setDocReady(true); });
+    if (withDoc) setDocError(false);
+    void getJson<{ data: unknown; games?: RepertoireGame[] }>("/api/repertoire", () => setWaking(true)).then((r) => {
+      setWaking(false);
+      if (r.ok) { if (withDoc) { setDoc(asDoc(r.data.data)); setDocReady(true); } setGames(r.data.games ?? []); }
+      else if (withDoc && r.status !== 401) setDocError(true);
+    });
   }, []);
   useEffect(() => { loadRep(true); }, [loadRep]);
   // révision ciblée (tes oublis) : des lignes choisies hors chapitres
   const [drillCustom, setDrillCustom] = useState<{ title: string; lines: CourseLine[] } | null>(null);
   const update = useCallback((f: (d: RepertoireDoc) => RepertoireDoc) => { dirty.current = true; setDoc(f); }, []);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   useEffect(() => {
-    if (!dirty.current) return;
-    const t = setTimeout(() => { dirty.current = false; void fetch("/api/repertoire", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: doc }) }).catch(() => {}); }, 800);
+    if (!dirty.current || !docReady) return;
+    const t = setTimeout(() => {
+      dirty.current = false;
+      setSaveState("saving");
+      void putJson("/api/repertoire", doc).then((r) => { if (!r.ok) dirty.current = true; setSaveState(r.ok ? "saved" : "error"); });
+    }, 800);
     return () => clearTimeout(t);
-  }, [doc]);
+  }, [doc, docReady]);
+  // si l'onglet se ferme avec une séance pas encore enregistrée, on tente un dernier envoi
+  useEffect(() => {
+    const flush = () => { if (dirty.current && docReady) void fetch("/api/repertoire", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: doc }), keepalive: true }).catch(() => {}); };
+    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", flush);
+    return () => { document.removeEventListener("visibilitychange", onHide); window.removeEventListener("pagehide", flush); };
+  }, [doc, docReady]);
 
   const sans = useMemo(() => (course ? sansAt(course.tree, path) : []), [course, path]);
   const { fen, lastUci } = useMemo(() => fenAfter(sans), [sans]);
@@ -204,8 +233,16 @@ function CourseView() {
     return () => { live = false; };
   }, [rawGaps, course]);
 
-  if (course === undefined) return <main className="arena-app"><PageHeader title="Cours" active="/repertoire" /><p className="p-6 text-sm text-muted">Chargement du cours…</p></main>;
-  if (!course) return <main className="arena-app"><PageHeader title="Cours" active="/repertoire" /><p className="p-6 text-sm text-muted">Ce cours n'existe pas.</p></main>;
+  if (course === undefined) return <main className="arena-app"><PageHeader title="Cours" active="/repertoire" /><p className="p-6 text-sm text-muted">{loadMsg ?? (personal ? "Chargement de ton fichier…" : "Chargement du cours…")}</p></main>;
+  if (!course) return (
+    <main className="arena-app"><PageHeader title="Cours" active="/repertoire" />
+      <div className="flex flex-col items-start gap-2 p-6 text-sm text-muted">
+        <p>{loadMsg ?? (personal ? "Ce fichier n'est plus dans ton compte." : "Ce cours n'existe pas.")}</p>
+        {loadMsg && <button type="button" onClick={() => { setCourse(undefined); setLoadTry((n) => n + 1); }} className="neon-btn rounded-lg px-3 py-1.5 font-semibold">Réessayer</button>}
+        <a href="/repertoire" className="text-neon hover:underline">Retour au répertoire</a>
+      </div>
+    </main>
+  );
   const side: Color = course.side;
   const rootPath = chapter ?? [];
   const shown = nodeAt(course.tree, rootPath)!;
@@ -217,7 +254,7 @@ function CourseView() {
       <div className="mx-auto max-w-[1280px] px-3 sm:px-5">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <p className="max-w-3xl text-sm text-muted">{synced ? <b className="text-neon">{synced}</b> : tab === "cours" ? course.intro : ""}</p>
-          <p className="text-xs text-muted">{lines.length} variantes · {learned} apprises</p>
+          <p className="text-xs text-muted">{lines.length} variantes · {learned} apprises{saveState === "saving" ? " · enregistrement…" : saveState === "saved" ? " · progression enregistrée ✓" : ""}{saveState === "error" && <b className="text-danger"> · progression pas encore enregistrée, nouvel essai à la prochaine ligne</b>}</p>
         </div>
         {!personal && !game && <div className={`mb-3 flex flex-wrap items-center gap-2 rounded-xl p-2 ${level == null ? "border border-gold/50 bg-gold/10" : "bg-surface-2/50"}`}>
           <span className="text-sm font-semibold">{level == null ? "Ton niveau ? Le cours s'adapte :" : "Niveau du cours :"}</span>
@@ -328,7 +365,12 @@ function CourseView() {
         {tab === "rejouer" && !drillOn && (
           <section className="panel flex flex-col gap-3 p-4 sm:p-5">
             <h2 className="font-display text-xl font-semibold">Ta séance du jour</h2>
-            {!docReady ? <p className="text-sm text-muted">Chargement de ta progression…</p> : today.due.length + today.fresh.length > 0 ? (
+            {!docReady ? (docError ? (
+              <div className="flex flex-col items-start gap-2 text-sm">
+                <p className="text-danger">Impossible de charger ta progression pour l'instant. Pour ne rien effacer, l'entraînement attend qu'elle soit chargée.</p>
+                <button type="button" onClick={() => loadRep(true)} className="neon-btn rounded-lg px-3 py-1.5 font-semibold">Réessayer</button>
+              </div>
+            ) : <p className="text-sm text-muted">{waking ? "Le serveur se réveille, ça peut prendre jusqu'à une minute…" : "Chargement de ta progression…"}</p>) : today.due.length + today.fresh.length > 0 ? (
               <>
                 <div className="flex flex-wrap gap-2 text-sm">
                   {today.due.length > 0 && <span className="rounded-lg bg-gold/10 px-3 py-1.5"><b className="text-gold">{today.due.length}</b> ligne{today.due.length > 1 ? "s" : ""} à revoir</span>}
@@ -368,7 +410,7 @@ function CourseView() {
                 {missed > 0 && <Chip on={drillChapter === "erreurs"} onClick={() => setDrillChapter("erreurs")}>Mes erreurs ({missed})</Chip>}
                 {chaps.map((c) => <Chip key={c.title} on={drillChapter === c.title} onClick={() => setDrillChapter(c.title)}>{c.title} ({c.lines})</Chip>)}
               </div>
-              <button type="button" onClick={() => { setDrillCustom(null); setDrillOn(true); }} className="mt-2 rounded-lg border border-neon/50 px-4 py-1.5 text-sm font-semibold text-neon">Rejouer ces lignes ({drillLines.length})</button>
+              <button type="button" disabled={!docReady} onClick={() => { setDrillCustom(null); setDrillOn(true); }} className="mt-2 rounded-lg border border-neon/50 px-4 py-1.5 text-sm font-semibold text-neon disabled:opacity-50">Rejouer ces lignes ({drillLines.length})</button>
             </details>
           </section>
         )}

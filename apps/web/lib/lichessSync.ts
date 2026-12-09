@@ -1,5 +1,6 @@
 import type { BasesDoc, UserBase } from "@chessarena/shared";
 import { parseBasePgn } from "./bases";
+import { putJson } from "./fetchRetry";
 
 /** Une base connectée à Lichess se remet à jour au plus toutes les 30 minutes, quand on l'ouvre. */
 const STALE_MS = 30 * 60 * 1000;
@@ -45,6 +46,5 @@ export async function syncStale(doc: BasesDoc): Promise<{ doc: BasesDoc; summary
 }
 
 export async function saveBases(doc: BasesDoc): Promise<boolean> {
-  const r = await fetch("/api/bases", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: doc }) }).catch(() => null);
-  return !!r?.ok;
+  return (await putJson("/api/bases", doc)).ok;
 }
