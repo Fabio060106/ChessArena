@@ -1111,6 +1111,8 @@ export interface UserBase {
   createdAt: string;
   /** annotations du fichier, par position (clé : coups SAN depuis le départ séparés par des espaces, "" = départ) */
   notes?: Record<string, BaseNote>;
+  /** base connectée à une étude Lichess : elle se met à jour quand l'étude change */
+  source?: { lichess: string; syncedAt: string };
 }
 /** Annotation d'un coup dans une base importée : commentaire, symboles, flèches et cases (export ChessBase [%cal]/[%csl]). */
 export interface BaseNote {

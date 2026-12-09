@@ -173,10 +173,6 @@ export const sideLabel = (c: Color) => (c === "w" ? "Blancs" : "Noirs");
 
 const MARK_HEX: Record<string, string> = { G: "#22c55e", R: "#ef4444", Y: "#f59e0b", B: "#3b82f6" };
 
-/**
- * Une base importée vue comme un cours : même lecteur, mêmes flèches, même entraînement (toutes les lignes en répétition
- * espacée) et même suivi de tes parties. Les chapitres sont les réponses au premier embranchement du fichier.
- */
 /** Ce que le fichier dit de lui-même : nom de l'étude Lichess, camp (en-tête Orientation), chapitres qui partent d'une position particulière. */
 export function pgnInfo(pgn: string): { name: string | null; side: Color | null; fromPosition: number } {
   const name = pgn.match(/\[StudyName\s+"([^"]+)"\]/)?.[1] ?? null;
@@ -198,6 +194,10 @@ export function guessSide(lines: string[][]): Color {
   return b >= w ? "w" : "b";
 }
 
+/**
+ * Une base importée vue comme un cours : même lecteur, mêmes flèches, même entraînement (toutes les lignes en répétition
+ * espacée) et même suivi de tes parties. Les chapitres sont les réponses au premier embranchement du fichier.
+ */
 export function baseToCourse(b: UserBase): Course {
   const root: CourseNode = { m: "" };
   const at = new Map<string, CourseNode>([["", root]]);

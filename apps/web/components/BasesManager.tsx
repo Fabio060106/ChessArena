@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BasesDoc, Color, UserBase } from "@chessarena/shared";
 import { guessSide, parseBasePgn, pgnInfo, sideLabel, BASE_LIMITS } from "../lib/bases";
+import { fetchStudy, saveBases, syncBase, syncStale } from "../lib/lichessSync";
 
 /**
  * Tes fichiers : ta prépa ChessBase (.cbv, .cbh + .cbg) ou PGN, lue telle quelle. Seuls les coups et les variantes
@@ -23,7 +24,7 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
   const create = async () => {
     const { lines, notes, errors, games } = parseBasePgn(form.pgn);
     if (!lines.length) { setErr("Aucune ligne lisible dans ce PGN (position de départ standard requise)."); return; }
-    const b: UserBase = { id: Math.random().toString(36).slice(2, 10), name: form.name.trim() || `Base ${sideLabel(form.side)}`, side: form.side, lines: lines.map((l) => l.join(" ")), createdAt: new Date().toISOString(), ...(Object.keys(notes).length ? { notes } : {}) };
+    const b: UserBase = { id: Math.random().toString(36).slice(2, 10), name: form.name.trim() || `Base ${sideLabel(form.side)}`, side: form.side, lines: lines.map((l) => l.join(" ")), createdAt: new Date().toISOString(), ...(Object.keys(notes).length ? { notes } : {}), ...(linked ? { source: { lichess: linked, syncedAt: new Date().toISOString() } } : {}) };
     if (await save({ v: 1, bases: [...(doc?.bases ?? []), b] })) {
       setForm({ name: "", side: form.side, pgn: "" });
       setErr(`Fichier importé : ${lines.length} ligne${lines.length > 1 ? "s" : ""} tirée${lines.length > 1 ? "s" : ""} de ${games} partie${games > 1 ? "s" : ""}${errors ? ` (${errors} variante${errors > 1 ? "s" : ""} illisible${errors > 1 ? "s" : ""} ignorée${errors > 1 ? "s" : ""})` : ""}.`);
@@ -43,14 +44,37 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
     setErr(`${source} : ${r.lines.length} ligne${r.lines.length > 1 ? "s" : ""}${r.games > 1 ? ` dans ${r.games} chapitres ou parties` : ""}.${info.fromPosition ? ` ${info.fromPosition} chapitre${info.fromPosition > 1 ? "s partent" : " part"} d'une position particulière et ${info.fromPosition > 1 ? "sont ignorés" : "est ignoré"}.` : ""}${side ? ` Camp détecté : tu joues les ${sideLabel(side)} (change-le si besoin).` : ""} Clique sur « Importer et s'entraîner ».`);
   };
   const [lichessUrl, setLichessUrl] = useState("");
+  // le lien de l'étude dont vient le PGN en cours : la base créée restera connectée à cette étude
+  const [linked, setLinked] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState<string | null>(null);
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
+  const [connectFor, setConnectFor] = useState<string | null>(null);
+  const [connectUrl, setConnectUrl] = useState("");
+  // les bases connectées se remettent à jour toutes seules quand on ouvre la page (au plus toutes les 30 minutes)
+  const autoSynced = useRef(false);
+  useEffect(() => {
+    if (!doc || autoSynced.current) return;
+    autoSynced.current = true;
+    void syncStale(doc).then(async (r) => { if (r && (await saveBases(r.doc))) { onChange(r.doc); if (r.summary) setSyncMsg(r.summary); } });
+  }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps
+  const syncNow = async (b: UserBase) => {
+    if (!doc) return;
+    setSyncing(b.id); setSyncMsg(null);
+    const r = await syncBase(b);
+    setSyncing(null);
+    if ("error" in r) { setSyncMsg(r.error); return; }
+    const next: BasesDoc = { v: 1, bases: doc.bases.map((x) => (x.id === b.id ? r.base : x)) };
+    if (await saveBases(next)) { onChange(next); setSyncMsg(r.added || r.removed ? `${b.name} : ${r.added} ligne${r.added > 1 ? "s" : ""} ajoutée${r.added > 1 ? "s" : ""}, ${r.removed} retirée${r.removed > 1 ? "s" : ""}. Ta progression sur les autres lignes est gardée.` : `${b.name} est déjà à jour.`); }
+  };
   const fromLichess = async () => {
     const url = lichessUrl.trim();
     if (!url) return;
     setBusy(true); setErr("Lecture de l'étude Lichess…");
     try {
-      const r = await fetch(`/api/lichess-study?url=${encodeURIComponent(url)}`, { cache: "no-store" });
-      if (!r.ok) { setErr(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? "Impossible de lire cette étude."); return; }
-      loadPgn(await r.text(), "Étude Lichess", "Étude Lichess lue");
+      const r = await fetchStudy(url);
+      if ("error" in r) { setErr(r.error); return; }
+      loadPgn(r.pgn, "Étude Lichess", "Étude Lichess lue");
+      setLinked(url);
     } catch {
       setErr("Impossible de joindre Lichess. Réessaie, ou télécharge le PGN de l'étude et importe le fichier.");
     } finally {
@@ -63,6 +87,7 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
     const baseName = (n: string) => n.replace(/\.(pgn|cbv|cbh|cbg|cbp|cbt)$/i, "");
     const { isChessbaseName, readChessbase } = await import("../lib/chessbase");
     const cb = all.filter((f) => isChessbaseName(f.name));
+    setLinked(null);
     if (!cb.length) {
       const t = await all[0].text();
       loadPgn(t, baseName(all[0].name));
@@ -86,7 +111,7 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
   if (!doc) return <section className="panel p-3 text-sm text-muted">Chargement de tes fichiers…</section>;
   return (
     <section className="panel flex flex-col gap-3 p-4" aria-label="Tes fichiers">
-      {doc.bases.length > 0 && (
+      {doc.bases.length > 0 && (<>
         <ul className="flex flex-col gap-1">
           {doc.bases.map((b) => (
             <li key={b.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line/60 px-2.5 py-2 text-sm">
@@ -95,10 +120,29 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
               <a href={`/repertoire/cours/base-${b.id}`} className="rounded-lg border border-neon/50 px-2.5 py-1 text-xs font-semibold text-neon">Lire</a>
               <button type="button" onClick={() => void save({ v: 1, bases: doc.bases.map((x) => (x.id === b.id ? { ...x, side: x.side === "w" ? "b" : "w" } : x)) })} className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:text-text">Je joue les {sideLabel(b.side === "w" ? "b" : "w")}</button>
               <button type="button" onClick={() => (confirmDel === b.id ? void save({ v: 1, bases: doc.bases.filter((x) => x.id !== b.id) }) : setConfirmDel(b.id))} className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:text-danger">{confirmDel === b.id ? "Confirmer la suppression" : "Supprimer"}</button>
+              <span className="flex basis-full flex-wrap items-center gap-2 text-xs text-muted">
+                {b.source?.lichess ? (
+                  <>
+                    <span>Connectée à <a href={b.source.lichess.startsWith("http") ? b.source.lichess : `https://${b.source.lichess}`} target="_blank" rel="noreferrer" className="text-neon hover:underline">son étude Lichess</a> · mise à jour {ago(b.source.syncedAt)} : chaque changement de l'étude arrive ici tout seul.</span>
+                    <button type="button" disabled={syncing === b.id} onClick={() => void syncNow(b)} className="rounded-lg border border-line px-2 py-0.5 hover:text-text disabled:opacity-50">{syncing === b.id ? "Mise à jour…" : "Mettre à jour maintenant"}</button>
+                    <button type="button" onClick={() => void save({ v: 1, bases: doc.bases.map((x) => { if (x.id !== b.id) return x; const { source: _s, ...rest } = x; return rest; }) })} className="hover:text-text hover:underline">Déconnecter</button>
+                  </>
+                ) : connectFor === b.id ? (
+                  <>
+                    <input value={connectUrl} onChange={(e) => setConnectUrl(e.target.value)} placeholder="lichess.org/study/…" aria-label={`Étude Lichess à connecter à ${b.name}`} className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1 text-xs" />
+                    <button type="button" disabled={syncing === b.id || !connectUrl.trim()} onClick={() => void syncNow({ ...b, source: { lichess: connectUrl.trim(), syncedAt: "" } }).then(() => setConnectFor(null))} className="rounded-lg border border-neon/50 px-2 py-0.5 font-semibold text-neon disabled:opacity-50">{syncing === b.id ? "Connexion…" : "Connecter"}</button>
+                    <button type="button" onClick={() => setConnectFor(null)} className="hover:text-text">Annuler</button>
+                    <span className="basis-full">Les lignes de cette base seront remplacées par celles de l'étude (étude publique). Ta progression est gardée sur les lignes communes.</span>
+                  </>
+                ) : (
+                  <button type="button" onClick={() => { setConnectFor(b.id); setConnectUrl(""); }} className="hover:text-text hover:underline">Connecter à une étude Lichess</button>
+                )}
+              </span>
             </li>
           ))}
         </ul>
-      )}
+        {syncMsg && <p role="status" className="text-[13px] text-muted">{syncMsg}</p>}
+      </>)}
       <p className="text-[13px] text-muted">{doc.bases.length ? "Ajouter un fichier" : "Importe ta prépa telle que tu l'as construite"} : une base ChessBase (.cbv, ou .cbh et .cbg ensemble), une étude Lichess (le lien suffit) ou n'importe quel PGN. Toutes les variantes et sous-variantes sont gardées, et le site te fait rejouer <b>toutes</b> les lignes, pas seulement la principale, en répétition espacée (jusqu'à {BASE_LIMITS.lines} lignes de {BASE_LIMITS.plies} demi-coups). Ton camp est détecté tout seul.</p>
       <div className="flex flex-wrap gap-2">
         <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nom (ex. Najdorf 6.Df3)" maxLength={60} className="min-w-0 basis-full rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm sm:flex-1 sm:basis-auto" aria-label="Nom du fichier" />
@@ -121,4 +165,12 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
       {err && <p role="status" className="text-[13px]">{err}</p>}
     </section>
   );
+}
+
+function ago(iso: string): string {
+  const min = Math.round((Date.now() - (Date.parse(iso) || 0)) / 60_000);
+  if (min < 2) return "à l'instant";
+  if (min < 60) return `il y a ${min} min`;
+  const h = Math.round(min / 60);
+  return h < 48 ? `il y a ${h} h` : `il y a ${Math.round(h / 24)} jours`;
 }

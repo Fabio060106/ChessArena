@@ -14,6 +14,7 @@ import { useSettings } from "../../../../lib/settings";
 import { asDoc, compareStudyOrder, emptyDoc, pickNewLines, type RepertoireDoc } from "../../../../lib/repertoire";
 import { loadMasterMeta, masterEval, masterMoves, scoreFor, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
 import { asBases, baseToCourse } from "../../../../lib/bases";
+import { isStale, saveBases, syncBase } from "../../../../lib/lichessSync";
 import { arrowsAt, chapters, courseLines, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
 
 /**
@@ -31,6 +32,7 @@ function CourseView() {
   const { id } = useParams<{ id: string }>();
   const personal = id.startsWith("base-");
   const [course, setCourse] = useState<Course | null | undefined>(undefined);
+  const [synced, setSynced] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("cours");
   // lien direct vers une rubrique : …#rejouer pour s'entraîner tout de suite
   const [autoSession, setAutoSession] = useState(false);
@@ -70,8 +72,16 @@ function CourseView() {
     if (personal) {
       // une base importée par le joueur (son propre fichier PGN), lue depuis son compte
       fetch("/api/bases", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
-        const b = asBases(d?.data).bases.find((x) => `base-${x.id}` === id);
+        const all = asBases(d?.data);
+        const b = all.bases.find((x) => `base-${x.id}` === id);
         setCourse(b ? baseToCourse(b) : null);
+        // base connectée à une étude Lichess : on va chercher ses changements en arrière-plan
+        if (b && isStale(b)) void syncBase(b).then(async (r) => {
+          if ("error" in r) return;
+          const next = { v: 1 as const, bases: all.bases.map((x) => (x.id === b.id ? r.base : x)) };
+          if (!(await saveBases(next))) return;
+          if (r.added || r.removed) { setCourse(baseToCourse(r.base)); setSynced(`Ton étude Lichess a changé : ${r.added} ligne${r.added > 1 ? "s" : ""} ajoutée${r.added > 1 ? "s" : ""}, ${r.removed} retirée${r.removed > 1 ? "s" : ""}.`); }
+        });
       }).catch(() => setCourse(null));
       return;
     }
@@ -206,7 +216,7 @@ function CourseView() {
       <PageHeader title={course.title} active="/repertoire" />
       <div className="mx-auto max-w-[1280px] px-3 sm:px-5">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-          <p className="max-w-3xl text-sm text-muted">{tab === "cours" ? course.intro : ""}</p>
+          <p className="max-w-3xl text-sm text-muted">{synced ? <b className="text-neon">{synced}</b> : tab === "cours" ? course.intro : ""}</p>
           <p className="text-xs text-muted">{lines.length} variantes · {learned} apprises</p>
         </div>
         {!personal && !game && <div className={`mb-3 flex flex-wrap items-center gap-2 rounded-xl p-2 ${level == null ? "border border-gold/50 bg-gold/10" : "bg-surface-2/50"}`}>
