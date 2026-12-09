@@ -362,28 +362,20 @@ export function drillStart(line: { key: string; moves: string }, lines: Readonly
 }
 
 /**
- * Les lignes nouvelles d'une séance : d'abord les plus importantes (rang le plus bas), et à rang égal celles qui
- * s'écartent le plus tôt de ce qui est déjà su ou déjà choisi. Ainsi chaque réponse adverse d'un embranchement arrive
- * vite dans les séances, au lieu de finir toute la ligne principale avant de voir la moindre variante.
+ * L'ordre d'étude d'un arbre, comme on travaille un livre : à chaque embranchement, on voit d'abord les sous-lignes
+ * (les réponses secondaires, dans l'ordre du fichier), puis on revient au coup principal et on enchaîne jusqu'au
+ * prochain embranchement. `path` : les numéros des coups choisis à chaque nœud (0 = coup principal).
  */
-export function pickNewLines<T extends { key: string; moves: string }>(fresh: readonly T[], known: readonly string[], n: number, rank?: ReadonlyMap<string, number>): T[] {
-  const seen = new Set<string>();
-  const add = (moves: string) => { let p = ""; for (const m of moves.split(" ")) { p = p ? `${p} ${m}` : m; seen.add(p); } };
-  for (const k of known) add(k);
-  const depth = (moves: string) => { let p = "", d = 0; for (const m of moves.split(" ")) { p = p ? `${p} ${m}` : m; if (!seen.has(p)) break; d++; } return d; };
-  const pool = fresh.map((l, i) => ({ l, i, r: rank?.get(l.key) ?? 0 }));
-  const out: T[] = [];
-  while (out.length < n && pool.length) {
-    let best = 0, bd = Infinity;
-    for (let j = 0; j < pool.length; j++) {
-      const c = pool[j]!, b = pool[best]!;
-      if (c.r > b.r) continue;
-      const d = depth(c.l.moves);
-      if (c.r < b.r || d < bd) { best = j; bd = d; }
-    }
-    const [x] = pool.splice(best, 1);
-    out.push(x!.l);
-    add(x!.l.moves);
+export function compareStudyOrder(a: readonly number[], b: readonly number[]): number {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] === b[i]) continue;
+    const x = a[i] === 0 ? Infinity : a[i]!, y = b[i] === 0 ? Infinity : b[i]!;
+    return x - y;
   }
-  return out;
+  return a.length - b.length;
+}
+
+/** Les lignes nouvelles d'une séance : les plus importantes d'abord (rang le plus bas), puis dans l'ordre d'étude. */
+export function pickNewLines<T extends { key: string; path: readonly number[] }>(fresh: readonly T[], n: number, rank?: ReadonlyMap<string, number>): T[] {
+  return [...fresh].sort((a, b) => (rank?.get(a.key) ?? 0) - (rank?.get(b.key) ?? 0) || compareStudyOrder(a.path, b.path)).slice(0, n);
 }

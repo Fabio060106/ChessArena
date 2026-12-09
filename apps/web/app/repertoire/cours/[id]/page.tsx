@@ -11,7 +11,7 @@ import { MasterTable } from "../../../../components/MasterTable";
 import { RefGames } from "../../../../components/MasterExplorer";
 import { Chess } from "chess.js";
 import { useSettings } from "../../../../lib/settings";
-import { asDoc, emptyDoc, pickNewLines, type RepertoireDoc } from "../../../../lib/repertoire";
+import { asDoc, compareStudyOrder, emptyDoc, pickNewLines, type RepertoireDoc } from "../../../../lib/repertoire";
 import { loadMasterMeta, masterEval, masterMoves, scoreFor, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
 import { asBases, baseToCourse } from "../../../../lib/bases";
 import { arrowsAt, chapters, courseLines, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
@@ -145,10 +145,20 @@ function CourseView() {
     const due = lines.filter((l) => { const d = doc.drills?.[l.key]; return !!d && Date.parse(d.due) <= now; })
       .sort((a, b) => Date.parse(doc.drills![a.key]!.due) - Date.parse(doc.drills![b.key]!.due));
     const freshAll = lines.filter((l) => !doc.drills?.[l.key]);
-    const fresh = pickNewLines(freshAll, lines.filter((l) => doc.drills?.[l.key]).map((l) => l.moves), perSession, rank);
+    // les sous-lignes d'abord, puis retour au coup principal et on enchaîne : c'est le site qui gère l'ordre
+    const fresh = pickNewLines(freshAll, perSession, rank);
     const next = lines.map((l) => doc.drills?.[l.key]?.due).filter((d): d is string => !!d && Date.parse(d) > now).sort()[0];
     return { due: due.slice(0, SESSION_DUE), dueAll: due.length, fresh, freshAll: freshAll.length, next };
   }, [lines, doc.drills, rank, perSession]);
+  // le parcours : les chapitres dans l'ordre où le site les fait travailler (sous-lignes d'abord, ligne principale ensuite)
+  const route = useMemo(() => {
+    const nextKey = today.fresh[0]?.key;
+    return [...chaps].sort((a, b) => compareStudyOrder(a.path, b.path)).map((c) => {
+      const own = lines.filter((l) => c.path.every((v, i) => l.path[i] === v));
+      const done = own.filter((l) => doc.drills?.[l.key]).length;
+      return { title: c.title, total: own.length, done, current: own.some((l) => l.key === nextKey) };
+    });
+  }, [chaps, lines, doc.drills, today.fresh]);
   const startSession = useCallback(() => {
     const ls = [...today.due, ...today.fresh];
     if (!ls.length) return;
@@ -327,6 +337,18 @@ function CourseView() {
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                 <span>{today.freshAll - today.fresh.length > 0 ? `Encore ${today.freshAll - today.fresh.length} ligne${today.freshAll - today.fresh.length > 1 ? "s" : ""} à découvrir après cette séance.` : "Toutes les lignes restantes sont dans cette séance."} Nouvelles lignes par séance :</span>
                 {[5, 10, 20].map((v) => <Chip key={v} on={perSession === v} onClick={() => setPerSession(v)}>{v}</Chip>)}
+              </div>
+            )}
+            {docReady && route.length > 1 && (
+              <div className="text-sm">
+                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted">Ton parcours : les sous-lignes d'abord, la ligne principale ensuite</p>
+                <ol className="flex flex-wrap gap-1.5">
+                  {route.map((r) => (
+                    <li key={r.title} className={`rounded-full border px-2.5 py-1 text-xs ${r.done === r.total ? "border-win/40 text-win" : r.current ? "border-neon/60 bg-neon/10 font-semibold text-neon" : "border-line text-muted"}`}>
+                      {r.done === r.total ? "✓ " : r.current ? "▶ " : ""}{r.title} <span className="tabular opacity-70">{r.done}/{r.total}</span>
+                    </li>
+                  ))}
+                </ol>
               </div>
             )}
             <details className="rounded-lg border border-line p-3 text-sm">

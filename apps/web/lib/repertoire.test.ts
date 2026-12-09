@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import type { RepertoireGame } from "@chessarena/shared";
-import { pickNewLines, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
+import { compareStudyOrder, pickNewLines, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
 
 const g = (pgn: string, color: "w" | "b", outcome: RepertoireGame["outcome"], i = 0): RepertoireGame => ({
   gameId: `g${i}-${pgn.length}`, endedAt: new Date(2026, 10, 1 + i).toISOString(), color, opponent: "papa", outcome, timeControl: "blitz_3_0", pgn,
@@ -122,14 +122,15 @@ describe("mémorisation : tronc commun et dernière erreur", () => {
 });
 
 describe("lignes nouvelles d'une séance", () => {
-  const L = (moves: string) => ({ key: moves, moves });
-  const lines = [L("e4 c5 Nf3 d6 d4 g6 h3"), L("e4 c5 Nf3 d6 d4 g6 Be3"), L("e4 c5 Nf3 d6 d4 e6 g4"), L("e4 c5 Nf3 d6 d4 e5 Bb5"), L("e4 c5 Nf3 d6 d4 g6 h3 Bg7 Be3")];
-  it("fait passer chaque réponse adverse avant les sous-variantes de la ligne principale", () => {
-    expect(pickNewLines(lines, [], 3).map((l) => l.moves)).toEqual(["e4 c5 Nf3 d6 d4 g6 h3", "e4 c5 Nf3 d6 d4 e6 g4", "e4 c5 Nf3 d6 d4 e5 Bb5"]);
+  // arbre : 6…g6 (principal, chemin 0) avec à 8… : Fd7 (0), O-O (1), Cc6 (2) ; et 6…e6 (1), 6…e5 (2)
+  const L = (name: string, path: number[]) => ({ key: name, path });
+  const lines = [L("g6 Fd7", [0, 0]), L("g6 O-O", [0, 1]), L("g6 Cc6", [0, 2]), L("e6", [1]), L("e5", [2])];
+  it("travaille les sous-lignes avant de revenir au coup principal", () => {
+    expect(pickNewLines(lines, 5).map((l) => l.key)).toEqual(["e6", "e5", "g6 O-O", "g6 Cc6", "g6 Fd7"]);
+    expect(compareStudyOrder([0, 1, 0], [0, 1, 2])).toBeGreaterThan(0);
   });
-  it("tient compte des lignes déjà sues et du rang", () => {
-    expect(pickNewLines(lines.slice(1), ["e4 c5 Nf3 d6 d4 g6 h3"], 1)[0]!.moves).toBe("e4 c5 Nf3 d6 d4 e6 g4");
-    const rank = new Map(lines.map((l) => [l.key, l.moves.includes("e5") ? 1 : 2]));
-    expect(pickNewLines(lines, [], 2, rank).map((l) => l.moves)).toEqual(["e4 c5 Nf3 d6 d4 e5 Bb5", "e4 c5 Nf3 d6 d4 g6 h3"]);
+  it("passe d'abord les lignes les plus importantes", () => {
+    const rank = new Map([["g6 Fd7", 1], ["g6 O-O", 2], ["g6 Cc6", 2], ["e6", 2], ["e5", 1]]);
+    expect(pickNewLines(lines, 2, rank).map((l) => l.key)).toEqual(["e5", "g6 Fd7"]);
   });
 });
