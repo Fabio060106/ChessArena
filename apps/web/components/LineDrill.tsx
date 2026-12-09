@@ -16,8 +16,10 @@ function playSan(fen: string, san: string): { fen: string; uci: string } | null 
 
 /** Révision d'une liste de lignes : lecture la première fois, puis on rejoue nos coups de mémoire (répétition espacée). */
 export type DrillLine = { key: string; rep: string; name: string; moves: string; note: string };
-export function LineDrill({ lines, color, doc, update, onDone, fmt = (s: string) => s }: {
+export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s: string) => s }: {
   lines: DrillLine[]; color: Color; doc: RepertoireDoc; update: (f: (d: RepertoireDoc) => RepertoireDoc) => void; onDone: () => void;
+  /** toutes les lignes du cours : le début déjà su par d'autres lignes se joue tout seul */
+  context?: ReadonlyArray<{ key: string; moves: string }>;
   /** affichage des coups (ex. notation française) */
   fmt?: (san: string) => string;
 }) {
@@ -37,7 +39,7 @@ export function LineDrill({ lines, color, doc, update, onDone, fmt = (s: string)
   const [errors, setErrors] = useState(0);
   const [firstMiss, setFirstMiss] = useState<number | null>(null);
   // le tronc commun avec les lignes déjà sues se joue tout seul ; on reprend avant la dernière erreur de la ligne
-  const skip = useMemo(() => (cur ? drillStart(cur, lines, doc, color) : 0), [cur?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const skip = useMemo(() => (cur ? drillStart(cur, context ?? lines, doc, color) : 0), [cur?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [wrong, setWrong] = useState<string | null>(null);
   const status = cur ? (doc.drills?.[cur.key] ? "révision" : "nouvelle ligne") : "";
   // première fois : on lit la ligne ; ensuite on la joue de mémoire
@@ -123,9 +125,10 @@ export function LineDrill({ lines, color, doc, update, onDone, fmt = (s: string)
             <>
               <p className={`mt-2 text-sm font-semibold ${errors === 0 ? "text-win" : "text-gold"}`}>{errors === 0 ? "Ligne jouée sans faute ✓ : prochaine révision plus tard." : `${errors} erreur${errors > 1 ? "s" : ""} : la ligne reviendra demain.`}</p>
               {cur.note && <p className="mt-2 border-l-2 border-gold/50 pl-2 font-serif text-[14px] leading-relaxed">{cur.note}</p>}
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 {idx + 1 < order.length && <button type="button" onClick={() => setIdx(idx + 1)} className="neon-btn flex-1 rounded-lg px-3 py-2 text-sm font-semibold">Ligne suivante</button>}
-                <button type="button" onClick={onDone} className="rounded-lg border border-line px-3 py-2 text-sm text-muted">Terminer</button>
+                {idx + 1 >= order.length && <p className="w-full text-sm font-semibold text-win">Séance terminée : {order.length} ligne{order.length > 1 ? "s" : ""} travaillée{order.length > 1 ? "s" : ""}. Reviens demain, le site te redemandera ce qu'il faut revoir.</p>}
+                <button type="button" onClick={onDone} className={`rounded-lg px-3 py-2 text-sm ${idx + 1 >= order.length ? "neon-btn font-semibold" : "border border-line text-muted"}`}>{idx + 1 >= order.length ? "Retour" : "Arrêter là"}</button>
               </div>
             </>
           )}

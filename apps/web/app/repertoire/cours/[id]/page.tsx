@@ -33,8 +33,13 @@ function CourseView() {
   const [course, setCourse] = useState<Course | null | undefined>(undefined);
   const [tab, setTab] = useState<Tab>("cours");
   // lien direct vers une rubrique : …#rejouer pour s'entraîner tout de suite
+  const [autoSession, setAutoSession] = useState(false);
   useEffect(() => {
-    const pick = () => { const h = window.location.hash.slice(1); if (h === "rejouer" || h === "parties" || h === "plans") setTab(h as Tab); };
+    const pick = () => {
+      const h = window.location.hash.slice(1);
+      if (h === "seance") { setTab("rejouer"); setAutoSession(true); }
+      else if (h === "rejouer" || h === "parties" || h === "plans") setTab(h as Tab);
+    };
     pick();
     window.addEventListener("hashchange", pick);
     return () => window.removeEventListener("hashchange", pick);
@@ -45,6 +50,11 @@ function CourseView() {
   const [meta, setMeta] = useState<MasterMeta | null>(null);
   const [masters, setMasters] = useState<MasterMove[]>([]);
   const [doc, setDoc] = useState<RepertoireDoc>(emptyDoc);
+  const [docReady, setDocReady] = useState(false);
+  // nombre de lignes nouvelles par séance, gardé sur cet appareil
+  const [perSession, setPerSessionState] = useState(5);
+  useEffect(() => { try { const v = Number(localStorage.getItem("arena.newPerSession")); if ([5, 10, 20].includes(v)) setPerSessionState(v); } catch { /* rien */ } }, []);
+  const setPerSession = (v: number) => { setPerSessionState(v); try { localStorage.setItem("arena.newPerSession", String(v)); } catch { /* rien */ } };
   const [drillOn, setDrillOn] = useState(false);
   const [drillChapter, setDrillChapter] = useState<string>("all");
   const dirty = useRef(false);
@@ -70,7 +80,7 @@ function CourseView() {
   useEffect(() => { void loadMasterMeta().then(setMeta); }, []);
   const [games, setGames] = useState<RepertoireGame[]>([]);
   const loadRep = useCallback((withDoc: boolean) => {
-    fetch("/api/repertoire", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { if (withDoc) setDoc(asDoc(d.data)); setGames(d.games ?? []); } }).catch(() => {});
+    fetch("/api/repertoire", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { if (withDoc) setDoc(asDoc(d.data)); setGames(d.games ?? []); } }).catch(() => {}).finally(() => { if (withDoc) setDocReady(true); });
   }, []);
   useEffect(() => { loadRep(true); }, [loadRep]);
   // révision ciblée (tes oublis) : des lignes choisies hors chapitres
@@ -123,6 +133,32 @@ function CourseView() {
     return chosen.map((l) => ({ key: l.key, rep: course?.id ?? "", name: l.name, moves: l.moves, note: personal ? "" : l.note }));
   }, [lines, chaps, drillChapter, course, drillCustom]); // eslint-disable-line react-hooks/exhaustive-deps
   const missed = useMemo(() => lines.filter((l) => { const d = doc.drills?.[l.key]; return !!d && d.streak === 0 && d.fail > 0; }).length, [lines, doc.drills]);
+  // les lignes nouvelles arrivent des plus importantes (niveau 1) aux plus pointues
+  const rank = useMemo(() => {
+    const m = new Map<string, number>();
+    if (course && !personal && !game) for (let v = lv; v >= 1; v--) for (const l of courseLines(course, v)) m.set(l.key, v);
+    return m;
+  }, [course, lv, personal, game]);
+  // la séance du jour : les lignes à revoir (les plus en retard d'abord), puis quelques lignes nouvelles, dans l'ordre du cours
+  const today = useMemo(() => {
+    const now = Date.now();
+    const due = lines.filter((l) => { const d = doc.drills?.[l.key]; return !!d && Date.parse(d.due) <= now; })
+      .sort((a, b) => Date.parse(doc.drills![a.key]!.due) - Date.parse(doc.drills![b.key]!.due));
+    const fresh = lines.filter((l) => !doc.drills?.[l.key]).map((l, i) => ({ l, i, r: rank.get(l.key) ?? 4 })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.l);
+    const next = lines.map((l) => doc.drills?.[l.key]?.due).filter((d): d is string => !!d && Date.parse(d) > now).sort()[0];
+    return { due: due.slice(0, SESSION_DUE), dueAll: due.length, fresh: fresh.slice(0, perSession), freshAll: fresh.length, next };
+  }, [lines, doc.drills, rank, perSession]);
+  const startSession = useCallback(() => {
+    const ls = [...today.due, ...today.fresh];
+    if (!ls.length) return;
+    setDrillCustom({ title: "Séance du jour", lines: ls });
+    setDrillOn(true);
+  }, [today]);
+  useEffect(() => {
+    if (!autoSession || !docReady || !lines.length) return;
+    setAutoSession(false);
+    startSession();
+  }, [autoSession, docReady, lines.length, startSession]);
 
   // « pas encore couvert » : seulement les coups adverses qui valent d'être préparés — joués par les maîtres
   // (au moins 8 parties) et pas clairement mauvais selon l'évaluation précalculée quand elle existe
@@ -159,7 +195,7 @@ function CourseView() {
       <PageHeader title={course.title} active="/repertoire" />
       <div className="mx-auto max-w-[1280px] px-3 sm:px-5">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-          <p className="max-w-3xl text-sm text-muted">{course.intro}</p>
+          <p className="max-w-3xl text-sm text-muted">{tab === "cours" ? course.intro : ""}</p>
           <p className="text-xs text-muted">{lines.length} variantes · {learned} apprises</p>
         </div>
         {!personal && !game && <div className={`mb-3 flex flex-wrap items-center gap-2 rounded-xl p-2 ${level == null ? "border border-gold/50 bg-gold/10" : "bg-surface-2/50"}`}>
@@ -168,7 +204,7 @@ function CourseView() {
           <span className="text-xs text-muted">{level == null ? "Tout l'arbre est affiché tant que tu n'as pas choisi." : `${LEVELS[lv - 1]!.hint} · ${lines.length} variantes. Monte de niveau quand tu progresses.`}</span>
         </div>}
         <div className={`mb-3 flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1 ${game ? "hidden" : ""}`} role="tablist" aria-label="Rubriques du cours">
-          {([["cours", personal ? "Ton fichier" : "Le cours"], ...(course.plans.length || course.ideas.length ? [["plans", "Plans et idées"] as const] : []), ["rejouer", `Rejouer les variantes (${lines.length})`], ...(personal ? [] : [["parties", "Tes parties"] as const]), ...(gaps.length && !personal ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
+          {([["cours", "Lire"], ["rejouer", "S'entraîner"], ...(course.plans.length || course.ideas.length ? [["plans", "Plans et idées"] as const] : []), ...(personal ? [] : [["parties", "Tes parties"] as const]), ...(gaps.length && !personal ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setDrillOn(false); setDrillCustom(null); }}
               className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"}`}>{l}</button>
           ))}
@@ -269,15 +305,38 @@ function CourseView() {
         )}
 
         {tab === "rejouer" && !drillOn && (
-          <section className="panel flex flex-col gap-3 p-4">
-            <h2 className="font-display text-lg font-semibold">Rejouer les variantes</h2>
-            <p className="text-sm text-muted">L'échiquier joue les coups adverses ; tu joues les tiens de mémoire. Une ligne nouvelle se lit d'abord une fois. Les lignes sans faute reviennent plus tard (répétition espacée), les autres dès demain. Le début que tu connais déjà par tes autres lignes se joue tout seul, et une ligne ratée reprend juste avant ton erreur.</p>
-            <div className="flex flex-wrap gap-1.5">
-              <Chip on={drillChapter === "all"} onClick={() => setDrillChapter("all")}>Tout ({lines.length})</Chip>
-              {missed > 0 && <Chip on={drillChapter === "erreurs"} onClick={() => setDrillChapter("erreurs")}>Mes erreurs ({missed})</Chip>}
-              {chaps.map((c) => <Chip key={c.title} on={drillChapter === c.title} onClick={() => setDrillChapter(c.title)}>{c.title} ({c.lines})</Chip>)}
-            </div>
-            <button type="button" onClick={() => setDrillOn(true)} className="neon-btn self-start rounded-lg px-4 py-2 text-sm font-semibold">Commencer ({drillLines.length} variantes)</button>
+          <section className="panel flex flex-col gap-3 p-4 sm:p-5">
+            <h2 className="font-display text-xl font-semibold">Ta séance du jour</h2>
+            {!docReady ? <p className="text-sm text-muted">Chargement de ta progression…</p> : today.due.length + today.fresh.length > 0 ? (
+              <>
+                <div className="flex flex-wrap gap-2 text-sm">
+                  {today.due.length > 0 && <span className="rounded-lg bg-gold/10 px-3 py-1.5"><b className="text-gold">{today.due.length}</b> ligne{today.due.length > 1 ? "s" : ""} à revoir</span>}
+                  {today.fresh.length > 0 && <span className="rounded-lg bg-neon/10 px-3 py-1.5"><b className="text-neon">{today.fresh.length}</b> nouvelle{today.fresh.length > 1 ? "s" : ""} ligne{today.fresh.length > 1 ? "s" : ""} à apprendre</span>}
+                </div>
+                <button type="button" onClick={() => startSession()} className="neon-btn self-start rounded-xl px-6 py-3 text-base font-semibold">Lancer la séance ({today.due.length + today.fresh.length} ligne{today.due.length + today.fresh.length > 1 ? "s" : ""})</button>
+                <p className="text-sm text-muted">Une ligne nouvelle se lit d'abord une fois, puis tu la rejoues de mémoire : l'échiquier joue les coups adverses. Le site te la redemande au bon moment : plus tard si tu la sais, dès demain si tu t'es trompé.{today.dueAll > today.due.length ? ` Il te reste ${today.dueAll - today.due.length} lignes à revoir : relance une séance après celle-ci.` : ""}</p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm"><b className="text-win">Tout est à jour.</b> {today.next ? `Prochaine révision ${dueLabel(today.next)}.` : ""} {lines.length ? `Tu connais les ${lines.length} lignes.` : ""}</p>
+                {missed > 0 && <button type="button" onClick={() => { setDrillChapter("erreurs"); setDrillCustom(null); setDrillOn(true); }} className="neon-btn self-start rounded-xl px-5 py-2.5 text-sm font-semibold">Revoir mes erreurs ({missed})</button>}
+              </>
+            )}
+            {docReady && today.freshAll > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                <span>{today.freshAll - today.fresh.length > 0 ? `Encore ${today.freshAll - today.fresh.length} ligne${today.freshAll - today.fresh.length > 1 ? "s" : ""} à découvrir après cette séance.` : "Toutes les lignes restantes sont dans cette séance."} Nouvelles lignes par séance :</span>
+                {[5, 10, 20].map((v) => <Chip key={v} on={perSession === v} onClick={() => setPerSession(v)}>{v}</Chip>)}
+              </div>
+            )}
+            <details className="rounded-lg border border-line p-3 text-sm">
+              <summary className="cursor-pointer font-semibold text-muted">Choisir d'autres lignes</summary>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Chip on={drillChapter === "all"} onClick={() => setDrillChapter("all")}>Tout ({lines.length})</Chip>
+                {missed > 0 && <Chip on={drillChapter === "erreurs"} onClick={() => setDrillChapter("erreurs")}>Mes erreurs ({missed})</Chip>}
+                {chaps.map((c) => <Chip key={c.title} on={drillChapter === c.title} onClick={() => setDrillChapter(c.title)}>{c.title} ({c.lines})</Chip>)}
+              </div>
+              <button type="button" onClick={() => { setDrillCustom(null); setDrillOn(true); }} className="mt-2 rounded-lg border border-neon/50 px-4 py-1.5 text-sm font-semibold text-neon">Rejouer ces lignes ({drillLines.length})</button>
+            </details>
           </section>
         )}
         {tab === "parties" && (
@@ -286,13 +345,19 @@ function CourseView() {
             onDrill={(ls, title) => { setDrillCustom({ title, lines: ls }); setTab("rejouer"); setDrillOn(true); }}
             onSynced={() => loadRep(false)} />
         )}
-        {tab === "rejouer" && drillOn && drillCustom && <p className="mb-2 text-sm text-muted">Révision ciblée : <b className="text-text">{drillCustom.title}</b> ({drillCustom.lines.length} lignes)</p>}
-        {tab === "rejouer" && drillOn && <LineDrill key={drillCustom?.title ?? drillChapter} lines={drillLines} color={side} doc={doc} update={update} onDone={() => { setDrillOn(false); setDrillCustom(null); }} fmt={frSan} />}
+        {tab === "rejouer" && drillOn && drillCustom && <p className="mb-2 text-sm text-muted"><b className="text-text">{drillCustom.title}</b> · {drillCustom.lines.length} ligne{drillCustom.lines.length > 1 ? "s" : ""}</p>}
+        {tab === "rejouer" && drillOn && <LineDrill key={drillCustom?.title ?? drillChapter} lines={drillLines} context={lines} color={side} doc={doc} update={update} onDone={() => { setDrillOn(false); setDrillCustom(null); }} fmt={frSan} />}
 
         <p className="mt-6 text-xs text-muted">{course.source}</p>
       </div>
     </main>
   );
+}
+
+const SESSION_DUE = 25;
+function dueLabel(iso: string): string {
+  const days = Math.ceil((Date.parse(iso) - Date.now()) / 86_400_000);
+  return days <= 1 ? "demain" : `dans ${days} jours`;
 }
 
 function NavBtn({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {

@@ -28,7 +28,7 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
       setForm({ name: "", side: form.side, pgn: "" });
       setErr(`Fichier importé : ${lines.length} ligne${lines.length > 1 ? "s" : ""} tirée${lines.length > 1 ? "s" : ""} de ${games} partie${games > 1 ? "s" : ""}${errors ? ` (${errors} variante${errors > 1 ? "s" : ""} illisible${errors > 1 ? "s" : ""} ignorée${errors > 1 ? "s" : ""})` : ""}.`);
       // on passe directement à l'entraînement : chaque ligne nouvelle se lit une fois, puis se rejoue de mémoire
-      window.location.href = `/repertoire/cours/base-${b.id}#rejouer`;
+      window.location.href = `/repertoire/cours/base-${b.id}#seance`;
     }
   };
   const onFile = async (list: FileList | null) => {
@@ -69,7 +69,7 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
           {doc.bases.map((b) => (
             <li key={b.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line/60 px-2.5 py-2 text-sm">
               <span className="min-w-0 basis-full font-semibold sm:flex-1 sm:basis-auto">{b.name} <span className="tabular text-xs font-normal text-muted">· {sideLabel(b.side)} · {b.lines.length} lignes · {progress(b.id).learned} apprises{progress(b.id).due ? ` · ${progress(b.id).due} à revoir` : ""}</span></span>
-              <a href={`/repertoire/cours/base-${b.id}#rejouer`} className="neon-btn rounded-lg px-2.5 py-1 text-xs font-semibold">S'entraîner</a>
+              <a href={`/repertoire/cours/base-${b.id}#seance`} className="neon-btn rounded-lg px-2.5 py-1 text-xs font-semibold">Séance du jour</a>
               <a href={`/repertoire/cours/base-${b.id}`} className="rounded-lg border border-neon/50 px-2.5 py-1 text-xs font-semibold text-neon">Lire</a>
               <button type="button" onClick={() => void save({ v: 1, bases: doc.bases.map((x) => (x.id === b.id ? { ...x, side: x.side === "w" ? "b" : "w" } : x)) })} className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:text-text">Je joue les {sideLabel(b.side === "w" ? "b" : "w")}</button>
               <button type="button" onClick={() => (confirmDel === b.id ? void save({ v: 1, bases: doc.bases.filter((x) => x.id !== b.id) }) : setConfirmDel(b.id))} className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:text-danger">{confirmDel === b.id ? "Confirmer la suppression" : "Supprimer"}</button>

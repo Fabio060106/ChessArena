@@ -64,7 +64,11 @@ export default function RepertoirePage() {
     <main className="arena-app pb-16">
       <PageHeader title="Répertoire" active="/repertoire" />
       <div className="mx-auto flex max-w-[1100px] flex-col gap-6 px-3 sm:px-5">
-        <p className="max-w-3xl text-sm text-muted">Deux outils. <b className="text-text">Tes armes</b> : un répertoire complet avec les Blancs et un avec les Noirs, toutes les variantes analysées et commentées comme par un coach. <b className="text-text">Tes fichiers</b> : ta propre prépa ChessBase ou PGN, que le site te fait rejouer ligne par ligne pour la mémoriser.</p>
+        <ol className="grid gap-2 text-sm sm:grid-cols-3" aria-label="Comment ça marche">
+          {[["1", "Choisis", "ton arme (Blancs ou Noirs), ou importe ton propre fichier ChessBase ou PGN."], ["2", "Lis puis rejoue", "chaque ligne : tu la lis une fois, puis tu joues tes coups de mémoire, l'échiquier répond."], ["3", "Reviens chaque jour", "le site te redemande les lignes au bon moment, jusqu'à ce que tu les saches par cœur."]].map(([n, t, d]) => (
+            <li key={n} className="flex gap-2 rounded-xl bg-surface-2/60 p-3"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-neon/15 text-xs font-bold text-neon">{n}</span><span><b>{t}</b> <span className="text-muted">{d}</span></span></li>
+          ))}
+        </ol>
 
         <section aria-labelledby="armes">
           <h2 id="armes" className="mb-2 font-display text-lg font-semibold">Tes armes</h2>
@@ -82,7 +86,7 @@ export default function RepertoirePage() {
                   <p className="text-sm text-muted">{current.pitch}</p>
                   <p className="tabular text-sm"><b>{current.lines}</b> variantes · <b className="text-win">{p.learned}</b> apprises{p.due ? <> · <b className="text-gold">{p.due}</b> à revoir aujourd'hui</> : null}</p>
                   <div className="mt-1 flex flex-wrap gap-2">
-                    <a href={`/repertoire/cours/${current.id}#rejouer`} className="neon-btn rounded-lg px-3 py-1.5 text-sm font-semibold">S'entraîner</a>
+                    <a href={`/repertoire/cours/${current.id}#seance`} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">{p.learned || p.due ? "Séance du jour" : "Commencer"}</a>
                     <a href={`/repertoire/cours/${current.id}`} className="rounded-lg border border-neon/50 px-3 py-1.5 text-sm font-semibold text-neon">Lire le cours</a>
                     {choices.length > 1 && (
                       <select value={current.id} onChange={(e) => pick(side, e.target.value)} aria-label={`Arme avec les ${sideLabel(side)}`} className="rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm">
