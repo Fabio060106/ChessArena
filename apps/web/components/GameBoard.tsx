@@ -219,7 +219,8 @@ export const GameBoard = memo(function GameBoard(p: Props) {
     if (el) el.style.transform = sqTransform(to, p.orientation);
     const ok = attempt(d.from, to);
     setSelected(null);
-    requestAnimationFrame(() => (ok ? el && (el.style.transition = "") : restore(d.from)));
+    // si le parent a déjà joué le coup (il rend false mais met la position à jour), la pièce reste sur sa nouvelle case
+    requestAnimationFrame(() => (ok ? el && (el.style.transition = "") : restore(el?.dataset.sq ?? d.from)));
   };
 
   const onContextMenu = (e: React.MouseEvent) => {

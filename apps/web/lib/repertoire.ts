@@ -360,3 +360,30 @@ export function drillStart(line: { key: string; moves: string }, lines: Readonly
   if (start > 0 && (start % 2 === 0) === (color === "w")) start--;
   return start;
 }
+
+/**
+ * Les lignes nouvelles d'une séance : d'abord les plus importantes (rang le plus bas), et à rang égal celles qui
+ * s'écartent le plus tôt de ce qui est déjà su ou déjà choisi. Ainsi chaque réponse adverse d'un embranchement arrive
+ * vite dans les séances, au lieu de finir toute la ligne principale avant de voir la moindre variante.
+ */
+export function pickNewLines<T extends { key: string; moves: string }>(fresh: readonly T[], known: readonly string[], n: number, rank?: ReadonlyMap<string, number>): T[] {
+  const seen = new Set<string>();
+  const add = (moves: string) => { let p = ""; for (const m of moves.split(" ")) { p = p ? `${p} ${m}` : m; seen.add(p); } };
+  for (const k of known) add(k);
+  const depth = (moves: string) => { let p = "", d = 0; for (const m of moves.split(" ")) { p = p ? `${p} ${m}` : m; if (!seen.has(p)) break; d++; } return d; };
+  const pool = fresh.map((l, i) => ({ l, i, r: rank?.get(l.key) ?? 0 }));
+  const out: T[] = [];
+  while (out.length < n && pool.length) {
+    let best = 0, bd = Infinity;
+    for (let j = 0; j < pool.length; j++) {
+      const c = pool[j]!, b = pool[best]!;
+      if (c.r > b.r) continue;
+      const d = depth(c.l.moves);
+      if (c.r < b.r || d < bd) { best = j; bd = d; }
+    }
+    const [x] = pool.splice(best, 1);
+    out.push(x!.l);
+    add(x!.l.moves);
+  }
+  return out;
+}

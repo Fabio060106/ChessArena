@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import type { RepertoireGame } from "@chessarena/shared";
-import { buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
+import { pickNewLines, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
 
 const g = (pgn: string, color: "w" | "b", outcome: RepertoireGame["outcome"], i = 0): RepertoireGame => ({
   gameId: `g${i}-${pgn.length}`, endedAt: new Date(2026, 10, 1 + i).toISOString(), color, opponent: "papa", outcome, timeControl: "blitz_3_0", pgn,
@@ -118,5 +118,18 @@ describe("mémorisation : tronc commun et dernière erreur", () => {
     const s = drillStart(y, [x, y], doc, "b");
     expect(s % 2).toBe(0); // position où les Blancs ont le trait : leur coup se rejoue, puis à nous
     expect(s).toBe(8);
+  });
+});
+
+describe("lignes nouvelles d'une séance", () => {
+  const L = (moves: string) => ({ key: moves, moves });
+  const lines = [L("e4 c5 Nf3 d6 d4 g6 h3"), L("e4 c5 Nf3 d6 d4 g6 Be3"), L("e4 c5 Nf3 d6 d4 e6 g4"), L("e4 c5 Nf3 d6 d4 e5 Bb5"), L("e4 c5 Nf3 d6 d4 g6 h3 Bg7 Be3")];
+  it("fait passer chaque réponse adverse avant les sous-variantes de la ligne principale", () => {
+    expect(pickNewLines(lines, [], 3).map((l) => l.moves)).toEqual(["e4 c5 Nf3 d6 d4 g6 h3", "e4 c5 Nf3 d6 d4 e6 g4", "e4 c5 Nf3 d6 d4 e5 Bb5"]);
+  });
+  it("tient compte des lignes déjà sues et du rang", () => {
+    expect(pickNewLines(lines.slice(1), ["e4 c5 Nf3 d6 d4 g6 h3"], 1)[0]!.moves).toBe("e4 c5 Nf3 d6 d4 e6 g4");
+    const rank = new Map(lines.map((l) => [l.key, l.moves.includes("e5") ? 1 : 2]));
+    expect(pickNewLines(lines, [], 2, rank).map((l) => l.moves)).toEqual(["e4 c5 Nf3 d6 d4 e5 Bb5", "e4 c5 Nf3 d6 d4 g6 h3"]);
   });
 });

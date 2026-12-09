@@ -41,6 +41,23 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
   // le tronc commun avec les lignes déjà sues se joue tout seul ; on reprend avant la dernière erreur de la ligne
   const skip = useMemo(() => (cur ? drillStart(cur, context ?? lines, doc, color) : 0), [cur?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [wrong, setWrong] = useState<string | null>(null);
+  // les embranchements : là où l'adversaire a plusieurs réponses dans le répertoire (on doit toutes les travailler)
+  const pool = context ?? lines;
+  const branches = useMemo(() => {
+    const out = new Map<number, string[]>();
+    for (let i = 0; i < sans.length; i++) {
+      if ((i % 2 === 0) === (color === "w")) continue; // nos coups
+      const prefix = i ? sans.slice(0, i).join(" ") + " " : "";
+      const alts = new Set<string>();
+      for (const l of pool) if (l.moves.startsWith(prefix)) { const m = l.moves.slice(prefix.length).split(" ", 1)[0]; if (m) alts.add(m); }
+      if (alts.size > 1) out.set(i, [sans[i]!, ...[...alts].filter((m) => m !== sans[i])]);
+    }
+    return out;
+  }, [cur?.key, pool]); // eslint-disable-line react-hooks/exhaustive-deps
+  // une réponse adverse est « travaillée » dès qu'une ligne qui passe par elle a été rejouée au moins une fois
+  const worked = (i: number, m: string) => { const pre = [...sans.slice(0, i), m].join(" "); return pool.some((l) => (l.moves === pre || l.moves.startsWith(pre + " ")) && !!doc.drills?.[l.key]); };
+  const moveLabel = (i: number, m: string) => (i % 2 === 0 ? `${i / 2 + 1}.${fmt(m)}` : `${Math.floor(i / 2) + 1}…${fmt(m)}`);
+  const lastBranch = phase === "play" && ply > 0 && branches.has(ply - 1) ? ply - 1 : null;
   const status = cur ? (doc.drills?.[cur.key] ? "révision" : "nouvelle ligne") : "";
   // première fois : on lit la ligne ; ensuite on la joue de mémoire
   useEffect(() => { const read = !!cur && !doc.drills?.[cur.key]; setPhase(read ? "read" : "play"); setPly(read ? 0 : skip); setErrors(0); setFirstMiss(null); setWrong(null); }, [idx]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -63,7 +80,7 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
   const expected = at === ply ? steps[ply + 1] : undefined;
   const onMove = (from: string, to: string) => {
     if (phase !== "play" || wrong || !expected) return false;
-    if (expected.uci!.slice(0, 4) === from + to) { setPly((p) => p + 1); return false; }
+    if (expected.uci!.slice(0, 4) === from + to) { setPly((p) => p + 1); return true; }
     setErrors((e) => e + 1);
     setFirstMiss((m) => m ?? ply);
     setWrong(expected.san);
@@ -94,8 +111,20 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
             <>
               <p className="mt-1 text-sm">Lis la ligne et rejoue-la sur l'échiquier (◀ ▶) ; ensuite, tu la joueras de mémoire.</p>
               <p className="mt-2 flex flex-wrap gap-x-1 text-[13px]">{numbered.map((m, i) => (
-                <button key={i} type="button" onClick={() => setPly(i + 1)} className={`rounded px-0.5 ${ply === i + 1 ? "bg-neon/20 text-neon" : "hover:bg-surface-2"}`}>{m}</button>
+                <button key={i} type="button" onClick={() => setPly(i + 1)} title={branches.has(i) ? `${branches.get(i)!.length} réponses possibles ici : ${branches.get(i)!.map(fmt).join(", ")}` : undefined}
+                  className={`rounded px-0.5 ${ply === i + 1 ? "bg-neon/20 text-neon" : "hover:bg-surface-2"} ${branches.has(i) ? "font-semibold text-gold" : ""}`}>{m}{branches.has(i) && <sup className="ml-px text-[10px]">{branches.get(i)!.length}</sup>}</button>
               ))}</p>
+              {branches.size > 0 && (
+                <div className="mt-2 rounded-lg bg-gold/10 p-2 text-[13px]">
+                  <p className="font-semibold text-gold">{color === "w" ? "Les Noirs" : "Les Blancs"} ont plusieurs réponses à {branches.size} endroit{branches.size > 1 ? "s" : ""} de cette ligne :</p>
+                  <ul className="mt-1 flex flex-col gap-0.5">
+                    {[...branches].map(([i, alts]) => (
+                      <li key={i}><b>{moveLabel(i, alts[0]!)}</b> (cette ligne), puis {alts.slice(1).map((m) => moveLabel(i, m)).join(", ")}</li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-muted">Chaque réponse a sa propre ligne : elles arrivent dans tes prochaines séances.</p>
+                </div>
+              )}
               {cur.note && <p className="mt-2 border-l-2 border-gold/50 pl-2 font-serif text-[14px] leading-relaxed">{cur.note}</p>}
               <button type="button" onClick={() => { setPly(skip); setPhase("play"); }} className="neon-btn mt-3 w-full rounded-lg px-3 py-2 text-sm font-semibold">Je l'ai lue : à moi de la jouer</button>
             </>
@@ -104,6 +133,15 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
             <>
               <p className="mt-1 text-sm">Joue les coups {color === "w" ? "blancs" : "noirs"} de la ligne ; l'adversaire répond tout seul.</p>
               <p className="mt-1 text-xs text-muted">Coup {Math.ceil((ply + 1) / 2)} · {errors} erreur{errors > 1 ? "s" : ""}</p>
+              {lastBranch !== null && (
+                <div role="status" className="mt-2 rounded-lg border border-gold/40 bg-gold/10 p-2 text-[13px]">
+                  <b className="text-gold">Embranchement.</b> Ici, {color === "w" ? "les Noirs" : "les Blancs"} ont {branches.get(lastBranch)!.length} réponses dans ton répertoire :{" "}
+                  {branches.get(lastBranch)!.map((m, j) => (
+                    <span key={m} className={j === 0 ? "font-semibold text-text" : worked(lastBranch, m) ? "text-win" : "text-muted"}>{moveLabel(lastBranch, m)}{j === 0 ? " (cette ligne)" : worked(lastBranch, m) ? " ✓" : ""}{j < branches.get(lastBranch)!.length - 1 ? ", " : "."}</span>
+                  ))}
+                  {" "}Les autres viendront dans leurs propres lignes.
+                </div>
+              )}
               {skip > 0 && ply <= skip + 1 && (
                 <p className="mt-1 text-xs text-muted">Début joué pour toi jusqu'au {Math.floor(skip / 2) + 1}<sup>e</sup> coup : tu le sais déjà par tes autres lignes{doc.drills?.[cur.key]?.miss !== undefined ? ", et on reprend juste avant ta dernière erreur" : ""}.{" "}
                   <button type="button" onClick={() => { setPly(0); setErrors(0); setFirstMiss(null); setWrong(null); }} className="font-semibold text-neon hover:underline">Rejouer depuis le début</button>

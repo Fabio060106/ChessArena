@@ -11,7 +11,7 @@ import { MasterTable } from "../../../../components/MasterTable";
 import { RefGames } from "../../../../components/MasterExplorer";
 import { Chess } from "chess.js";
 import { useSettings } from "../../../../lib/settings";
-import { asDoc, emptyDoc, type RepertoireDoc } from "../../../../lib/repertoire";
+import { asDoc, emptyDoc, pickNewLines, type RepertoireDoc } from "../../../../lib/repertoire";
 import { loadMasterMeta, masterEval, masterMoves, scoreFor, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
 import { asBases, baseToCourse } from "../../../../lib/bases";
 import { arrowsAt, chapters, courseLines, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
@@ -144,9 +144,10 @@ function CourseView() {
     const now = Date.now();
     const due = lines.filter((l) => { const d = doc.drills?.[l.key]; return !!d && Date.parse(d.due) <= now; })
       .sort((a, b) => Date.parse(doc.drills![a.key]!.due) - Date.parse(doc.drills![b.key]!.due));
-    const fresh = lines.filter((l) => !doc.drills?.[l.key]).map((l, i) => ({ l, i, r: rank.get(l.key) ?? 4 })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.l);
+    const freshAll = lines.filter((l) => !doc.drills?.[l.key]);
+    const fresh = pickNewLines(freshAll, lines.filter((l) => doc.drills?.[l.key]).map((l) => l.moves), perSession, rank);
     const next = lines.map((l) => doc.drills?.[l.key]?.due).filter((d): d is string => !!d && Date.parse(d) > now).sort()[0];
-    return { due: due.slice(0, SESSION_DUE), dueAll: due.length, fresh: fresh.slice(0, perSession), freshAll: fresh.length, next };
+    return { due: due.slice(0, SESSION_DUE), dueAll: due.length, fresh, freshAll: freshAll.length, next };
   }, [lines, doc.drills, rank, perSession]);
   const startSession = useCallback(() => {
     const ls = [...today.due, ...today.fresh];
