@@ -101,7 +101,6 @@ function Profile({ p, mine }: { p: PlayerProfile; mine: boolean }) {
           <div className="flex flex-wrap items-start gap-2">
             <AddFriendButton userId={p.userId} />
             {!p.liveGameId && <ChallengeButton to={p.userId} />}
-            <a href={`/preparation/${encodeURIComponent(p.userId)}`} className="rounded-lg border border-gold/50 px-3 py-2 text-sm font-semibold text-gold hover:bg-gold/10">🎯 Préparer ce joueur</a>
           </div>
         )}
         {p.liveGameId && mine && <a href="/play" className="neon-btn rounded-lg px-3 py-2 text-sm font-semibold">Reprendre ma partie</a>}

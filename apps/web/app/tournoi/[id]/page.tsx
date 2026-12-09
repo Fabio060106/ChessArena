@@ -88,19 +88,6 @@ function Live({ initial, userId }: { initial: SngSnapshot; userId: string }) {
           {t.status === "running" ? "Aller jouer ma partie →" : "Page de jeu (tes parties démarreront là) →"}
         </a>
       )}
-      {mine && t.status !== "finished" && t.status !== "cancelled" && (() => {
-        // préparer ses adversaires : les inscrits (hors soi), les mieux classés d'abord
-        const rivals = t.players.filter((p) => p.userId !== userId && p.status !== "unregistered" && p.status !== "refunded").sort((a, b) => b.rating - a.rating).slice(0, 12);
-        return rivals.length > 0 && (
-          <details className="panel p-3 text-sm">
-            <summary className="cursor-pointer font-semibold">🎯 Préparer tes adversaires <span className="font-normal text-muted">({rivals.length})</span></summary>
-            <p className="mt-1 text-xs text-muted">Leur ouverture probable contre ton répertoire, leurs points faibles, tes armes à leur niveau.</p>
-            <ul className="mt-1.5 flex flex-wrap gap-1.5">
-              {rivals.map((p) => <li key={p.userId}><a href={`/preparation/${encodeURIComponent(p.userId)}`} className="inline-block rounded-md border border-line px-2 py-1 text-xs hover:border-gold/60 hover:text-gold">{p.userId} <span className="tabular text-muted">{p.rating}</span></a></li>)}
-            </ul>
-          </details>
-        );
-      })()}
       <TournamentTV t={t} userId={userId} />
       <TournamentHUD userId={userId} current={t} lobby={[]} busy={sng.busy} error={sng.error}
         onRegister={() => {}} onUnregister={sng.unregister} onCreate={() => {}} onJoin={sng.join} onStart={sng.start} onPause={sng.pause} onWithdraw={sng.withdraw} onKick={sng.kick} invite={null} pageLink={false} chat={tchat} />

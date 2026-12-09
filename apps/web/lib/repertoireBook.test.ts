@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import { REPERTOIRES, repertoireById } from "./repertoireBook";
-import { CATALOG } from "./openingAdvisor";
 
 describe("répertoires complets", () => {
   it("chaque ligne est légale", () => {
@@ -12,8 +11,7 @@ describe("répertoires complets", () => {
     }
     expect(bad).toEqual([]);
   });
-  it("chaque ouverture conseillée a son répertoire, et les compléments existent", () => {
-    for (const o of CATALOG) expect(repertoireById(o.id), o.id).not.toBeNull();
+  it("les compléments de chaque répertoire existent", () => {
     for (const r of REPERTOIRES) for (const w of r.with ?? []) expect(repertoireById(w), w).not.toBeNull();
   });
   it("les lignes d'un répertoire noir commencent par un coup blanc différent ou la même défense", () => {
