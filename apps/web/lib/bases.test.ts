@@ -1,7 +1,7 @@
 import { parseBasePgn, baseToCourse } from "./bases";
 import { chapters, courseLines, invalidMoves } from "./course";
 import { describe, expect, it } from "vitest";
-import { basePositions, guessSide, linesFromPgn } from "./bases";
+import { basePositions, guessSide, linesFromPgn, pgnInfo } from "./bases";
 
 describe("bases d'ouvertures", () => {
   it("chaque fin de variante devient une ligne (variantes imbriquées, commentaires, plusieurs parties)", () => {
@@ -67,5 +67,30 @@ describe("fichier importé : ordre et camp", () => {
   it("devine le camp du répertoire", () => {
     expect(guessSide(linesFromPgn(pgn).lines)).toBe("w");
     expect(guessSide([["e4", "c5", "Nf3", "e6"], ["d4", "Nf6", "c4", "c5"], ["c4", "Nf6"]])).toBe("b");
+  });
+});
+
+describe("études Lichess", () => {
+  const study = `[Event "Repertoire: Najdorf"]
+[Site "https://lichess.org/study/AbCdEfGh/IjKlMnOp"]
+[Result "*"]
+[Variant "Standard"]
+[StudyName "Mon répertoire"]
+[ChapterName "Najdorf"]
+[Orientation "white"]
+
+1. e4 { [%cal Ge2e4] } 1... c5 2. Nf3 d6 (2... Nc6 3. d4) 3. d4 *
+
+[Event "Repertoire: Position"]
+[Result "*"]
+[Variant "From Position"]
+[FEN "8/8/8/8/8/8/8/K6k w - - 0 1"]
+[SetUp "1"]
+[Orientation "white"]
+
+1. Kb2 *`;
+  it("lit le nom, le camp et les chapitres ignorés", () => {
+    expect(pgnInfo(study)).toEqual({ name: "Mon répertoire", side: "w", fromPosition: 1 });
+    expect(linesFromPgn(study).lines.map((l) => l.join(" "))).toEqual(["e4 c5 Nf3 d6 d4", "e4 c5 Nf3 Nc6 d4"]);
   });
 });

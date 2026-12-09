@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { BasesDoc, Color, UserBase } from "@chessarena/shared";
-import { guessSide, parseBasePgn, sideLabel, BASE_LIMITS } from "../lib/bases";
+import { guessSide, parseBasePgn, pgnInfo, sideLabel, BASE_LIMITS } from "../lib/bases";
 
 /**
  * Tes fichiers : ta prépa ChessBase (.cbv, .cbh + .cbg) ou PGN, lue telle quelle. Seuls les coups et les variantes
@@ -31,19 +31,41 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
       window.location.href = `/repertoire/cours/base-${b.id}#seance`;
     }
   };
+  // le camp se devine tout seul : l'en-tête Orientation d'une étude Lichess s'il existe, sinon le camp qui a un seul
+  // coup prévu là où l'adversaire a toutes les variantes
+  const detect = (pgn: string): Color | null => { const info = pgnInfo(pgn); if (info.side) return info.side; const ls = parseBasePgn(pgn).lines; return ls.length > 1 ? guessSide(ls) : null; };
+  const loadPgn = (t: string, fallbackName: string, source = "Fichier lu") => {
+    const info = pgnInfo(t);
+    const r = parseBasePgn(t);
+    const side = info.side ?? (r.lines.length > 1 ? guessSide(r.lines) : null);
+    setForm((x) => ({ ...x, pgn: t, name: x.name || info.name || fallbackName, side: side ?? x.side }));
+    if (!r.lines.length) { setErr(`${source}, mais aucune ligne jouable depuis la position de départ n'y a été trouvée.`); return; }
+    setErr(`${source} : ${r.lines.length} ligne${r.lines.length > 1 ? "s" : ""}${r.games > 1 ? ` dans ${r.games} chapitres ou parties` : ""}.${info.fromPosition ? ` ${info.fromPosition} chapitre${info.fromPosition > 1 ? "s partent" : " part"} d'une position particulière et ${info.fromPosition > 1 ? "sont ignorés" : "est ignoré"}.` : ""}${side ? ` Camp détecté : tu joues les ${sideLabel(side)} (change-le si besoin).` : ""} Clique sur « Importer et s'entraîner ».`);
+  };
+  const [lichessUrl, setLichessUrl] = useState("");
+  const fromLichess = async () => {
+    const url = lichessUrl.trim();
+    if (!url) return;
+    setBusy(true); setErr("Lecture de l'étude Lichess…");
+    try {
+      const r = await fetch(`/api/lichess-study?url=${encodeURIComponent(url)}`, { cache: "no-store" });
+      if (!r.ok) { setErr(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? "Impossible de lire cette étude."); return; }
+      loadPgn(await r.text(), "Étude Lichess", "Étude Lichess lue");
+    } catch {
+      setErr("Impossible de joindre Lichess. Réessaie, ou télécharge le PGN de l'étude et importe le fichier.");
+    } finally {
+      setBusy(false);
+    }
+  };
   const onFile = async (list: FileList | null) => {
     const all = Array.from(list ?? []);
     if (!all.length) return;
     const baseName = (n: string) => n.replace(/\.(pgn|cbv|cbh|cbg|cbp|cbt)$/i, "");
     const { isChessbaseName, readChessbase } = await import("../lib/chessbase");
     const cb = all.filter((f) => isChessbaseName(f.name));
-    // le camp se devine tout seul : c'est celui qui a un seul coup prévu là où l'adversaire a toutes les variantes
-    const detect = (pgn: string) => { const ls = parseBasePgn(pgn).lines; return ls.length > 1 ? guessSide(ls) : null; };
     if (!cb.length) {
       const t = await all[0].text();
-      const side = detect(t);
-      setForm((x) => ({ ...x, pgn: t, name: x.name || baseName(all[0].name), side: side ?? x.side }));
-      if (side) setErr(`Camp détecté : tu joues les ${sideLabel(side)} (change-le si besoin), puis clique sur « Importer et s'entraîner ».`);
+      loadPgn(t, baseName(all[0].name));
       return;
     }
     setBusy(true); setErr("Lecture du fichier ChessBase…");
@@ -77,7 +99,7 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
           ))}
         </ul>
       )}
-      <p className="text-[13px] text-muted">{doc.bases.length ? "Ajouter un fichier" : "Importe ta prépa telle que tu l'as construite"} : une base ChessBase (.cbv, ou .cbh et .cbg ensemble) ou un PGN. Toutes les variantes et sous-variantes sont gardées, et le site te fait rejouer <b>toutes</b> les lignes, pas seulement la principale, en répétition espacée (jusqu'à {BASE_LIMITS.lines} lignes de {BASE_LIMITS.plies} demi-coups). Ton camp est détecté tout seul.</p>
+      <p className="text-[13px] text-muted">{doc.bases.length ? "Ajouter un fichier" : "Importe ta prépa telle que tu l'as construite"} : une base ChessBase (.cbv, ou .cbh et .cbg ensemble), une étude Lichess (le lien suffit) ou n'importe quel PGN. Toutes les variantes et sous-variantes sont gardées, et le site te fait rejouer <b>toutes</b> les lignes, pas seulement la principale, en répétition espacée (jusqu'à {BASE_LIMITS.lines} lignes de {BASE_LIMITS.plies} demi-coups). Ton camp est détecté tout seul.</p>
       <div className="flex flex-wrap gap-2">
         <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nom (ex. Najdorf 6.Df3)" maxLength={60} className="min-w-0 basis-full rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm sm:flex-1 sm:basis-auto" aria-label="Nom du fichier" />
         <div className="flex gap-1" role="group" aria-label="Je joue">
@@ -86,9 +108,14 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
       </div>
       <label className="flex cursor-pointer flex-wrap items-center gap-2 text-xs text-muted">
         <span className="rounded-lg border border-neon/50 px-3 py-1.5 text-sm font-semibold text-neon hover:bg-neon/10">Choisir un fichier…</span>
-        <span>{picked ?? "ChessBase (.cbv, ou .cbh + .cbg ensemble) ou PGN"}</span>
+        <span>{picked ?? "ChessBase (.cbv, ou .cbh + .cbg ensemble) ou PGN (Lichess, ChessBase…)"}</span>
         <input type="file" multiple accept=".pgn,.cbv,.cbh,.cbg,.cbp,.cbt,text/plain" onChange={(e) => { const fs = Array.from(e.target.files ?? []); setPicked(fs.length ? fs.map((f) => f.name).join(", ") : null); void onFile(e.target.files); }} className="sr-only" />
       </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <input value={lichessUrl} onChange={(e) => setLichessUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void fromLichess(); }} placeholder="…ou colle le lien d'une étude Lichess (lichess.org/study/…)" aria-label="Lien d'une étude Lichess"
+          className="min-w-0 basis-full rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm sm:flex-1 sm:basis-auto" />
+        <button type="button" disabled={busy || !lichessUrl.trim()} onClick={() => void fromLichess()} className="rounded-lg border border-neon/50 px-3 py-1.5 text-sm font-semibold text-neon disabled:opacity-50">Lire l'étude</button>
+      </div>
       <textarea value={form.pgn} onChange={(e) => setForm({ ...form, pgn: e.target.value })} rows={3} placeholder="…ou colle le PGN ici" className="rounded-lg border border-line bg-surface-2 p-2 font-mono text-xs" aria-label="PGN" />
       <button type="button" disabled={busy || !form.pgn.trim()} onClick={() => void create()} className="neon-btn self-start rounded-lg px-3 py-1.5 text-sm font-semibold disabled:opacity-50">Importer et s'entraîner</button>
       {err && <p role="status" className="text-[13px]">{err}</p>}

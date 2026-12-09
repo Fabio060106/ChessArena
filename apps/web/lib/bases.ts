@@ -177,6 +177,14 @@ const MARK_HEX: Record<string, string> = { G: "#22c55e", R: "#ef4444", Y: "#f59e
  * Une base importée vue comme un cours : même lecteur, mêmes flèches, même entraînement (toutes les lignes en répétition
  * espacée) et même suivi de tes parties. Les chapitres sont les réponses au premier embranchement du fichier.
  */
+/** Ce que le fichier dit de lui-même : nom de l'étude Lichess, camp (en-tête Orientation), chapitres qui partent d'une position particulière. */
+export function pgnInfo(pgn: string): { name: string | null; side: Color | null; fromPosition: number } {
+  const name = pgn.match(/\[StudyName\s+"([^"]+)"\]/)?.[1] ?? null;
+  const w = (pgn.match(/\[Orientation\s+"white"\]/gi) ?? []).length, b = (pgn.match(/\[Orientation\s+"black"\]/gi) ?? []).length;
+  const fromPosition = (pgn.match(/\[FEN\s+"[^"]*"\]/g) ?? []).filter((f) => !f.includes("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq")).length;
+  return { name, side: w > b ? "w" : b > w ? "b" : null, fromPosition };
+}
+
 /** Le camp du répertoire : celui qui a le moins de choix à ses propres coups (l'adversaire, lui, a toutes les variantes). */
 export function guessSide(lines: string[][]): Color {
   const kids = new Map<string, Set<string>>();
