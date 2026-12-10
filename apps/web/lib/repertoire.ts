@@ -74,6 +74,22 @@ export interface LineDrill {
   /** demi-coup de la première erreur à la dernière révision ratée (la prochaine fois, on reprend juste avant) */
   miss?: number;
 }
+/**
+ * Une erreur de répertoire tirée de tes parties : la position où tu as quitté le cours, le coup joué et celui du cours.
+ * Elle revient en exercice (répétition espacée) jusqu'à ce que le bon coup soit automatique.
+ */
+export interface MistakeCard {
+  /** coups de la partie jusqu'à la position (SAN, séparés par des espaces) */
+  before: string;
+  /** coup joué dans tes parties */
+  played: string;
+  /** coup(s) du cours dans cette position */
+  expected: string[];
+  /** nombre de parties où tu as joué ce coup */
+  times: number;
+  streak: number; due: string; ok: number; fail: number; last: string | null; created: string;
+}
+export const MISTAKE_MASTERED = 3;
 export interface RepertoireDoc {
   v: 1;
   evals: Record<string, EvalEntry>;
@@ -83,13 +99,15 @@ export interface RepertoireDoc {
   drills?: Record<string, LineDrill>;
   /** répertoire de référence choisi pour chaque couleur */
   refs?: Partial<Record<Color, string>>;
+  /** erreurs de répertoire tirées des parties (clé : « <id du cours>|<coups avant l'erreur> ») */
+  mistakes?: Record<string, MistakeCard>;
 }
-export const emptyDoc = (): RepertoireDoc => ({ v: 1, evals: {}, choices: {}, cards: {}, drills: {}, refs: {} });
+export const emptyDoc = (): RepertoireDoc => ({ v: 1, evals: {}, choices: {}, cards: {}, drills: {}, refs: {}, mistakes: {} });
 
 export function asDoc(x: unknown): RepertoireDoc {
   const d = x as Partial<RepertoireDoc> | null;
   if (!d || d.v !== 1) return emptyDoc();
-  return { v: 1, evals: d.evals ?? {}, choices: d.choices ?? {}, cards: d.cards ?? {}, drills: d.drills ?? {}, refs: d.refs ?? {} };
+  return { v: 1, evals: d.evals ?? {}, choices: d.choices ?? {}, cards: d.cards ?? {}, drills: d.drills ?? {}, refs: d.refs ?? {}, mistakes: d.mistakes ?? {} };
 }
 
 const POINTS = { win: 1, draw: 0.5, loss: 0 } as const;
@@ -381,4 +399,46 @@ export function compareStudyOrder(a: readonly number[], b: readonly number[]): n
 /** Les lignes nouvelles d'une séance : les plus importantes d'abord (rang le plus bas), puis dans l'ordre d'étude. */
 export function pickNewLines<T extends { key: string; path: readonly number[] }>(fresh: readonly T[], n: number, rank?: ReadonlyMap<string, number>): T[] {
   return [...fresh].sort((a, b) => (rank?.get(a.key) ?? 0) - (rank?.get(b.key) ?? 0) || compareStudyOrder(a.path, b.path)).slice(0, n);
+}
+
+export const mistakeKey = (courseId: string, before: readonly string[] | string) => `${courseId}|${typeof before === "string" ? before : before.join(" ")}`;
+
+/**
+ * Ajoute les erreurs trouvées dans tes parties (une carte par position, à revoir tout de suite) et met à jour celles qui
+ * existent (nombre de parties, coup joué) sans toucher à leur progression. Rend le même document si rien ne change.
+ */
+export function syncMistakes(doc: RepertoireDoc, courseId: string, found: ReadonlyArray<{ before: readonly string[]; played: string; expected: readonly string[]; times: number }>, now = new Date()): RepertoireDoc {
+  let changed = false;
+  const all = { ...(doc.mistakes ?? {}) };
+  for (const f of found) {
+    const key = mistakeKey(courseId, f.before);
+    const cur = all[key];
+    const expected = [...f.expected];
+    if (cur) {
+      if (cur.times !== f.times || cur.played !== f.played || cur.expected.join() !== expected.join()) { all[key] = { ...cur, times: f.times, played: f.played, expected }; changed = true; }
+      continue;
+    }
+    all[key] = { before: f.before.join(" "), played: f.played, expected, times: f.times, streak: 0, due: now.toISOString(), ok: 0, fail: 0, last: null, created: now.toISOString() };
+    changed = true;
+  }
+  return changed ? { ...doc, mistakes: all } : doc;
+}
+
+/** Résultat d'un exercice d'erreur : trouvée → elle revient plus tard (1, 3, 7, 21, 60 jours) ; ratée → demain. */
+export function reviewMistake(doc: RepertoireDoc, key: string, ok: boolean, now = new Date()): RepertoireDoc {
+  const cur = doc.mistakes?.[key];
+  if (!cur) return doc;
+  const streak = ok ? cur.streak + 1 : 0;
+  const days = ok ? INTERVALS_DAYS[Math.min(streak - 1, INTERVALS_DAYS.length - 1)]! : 1;
+  const next: MistakeCard = { ...cur, streak, ok: cur.ok + (ok ? 1 : 0), fail: cur.fail + (ok ? 0 : 1), last: now.toISOString(), due: new Date(now.getTime() + days * 86_400_000).toISOString() };
+  return { ...doc, mistakes: { ...(doc.mistakes ?? {}), [key]: next } };
+}
+
+/** Les erreurs d'un cours : à revoir (les plus en retard et les plus fréquentes d'abord), en attente, maîtrisées. */
+export function mistakesOf(doc: RepertoireDoc, courseId: string, now = new Date()) {
+  const own = Object.entries(doc.mistakes ?? {}).filter(([k]) => k.startsWith(`${courseId}|`)).map(([key, c]) => ({ key, ...c }));
+  const t = now.getTime();
+  const due = own.filter((c) => Date.parse(c.due) <= t).sort((a, b) => a.streak - b.streak || b.times - a.times || Date.parse(a.due) - Date.parse(b.due));
+  const later = own.filter((c) => Date.parse(c.due) > t).sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
+  return { all: own, due, later, mastered: own.filter((c) => c.streak >= MISTAKE_MASTERED).length };
 }

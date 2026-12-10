@@ -234,6 +234,26 @@ export function followGame(course: Course, pgn: string, level = 4): GameFollow |
   return { plies: sans.length, kind: "fin", path, before: sans, played: null, expected: [] };
 }
 
+/**
+ * Tes erreurs de répertoire dans tes parties, une par position : le coup que tu y as joué le plus souvent à la place
+ * de celui du cours, et dans combien de parties (toutes erreurs confondues dans cette position).
+ */
+export function courseMistakes(course: Course, games: ReadonlyArray<{ color: string; pgn: string; endedAt: string }>, level = 4) {
+  const by = new Map<string, { path: number[]; before: string[]; expected: string[]; plies: number; times: number; moves: Map<string, number>; last: string }>();
+  for (const g of games) {
+    if (g.color !== course.side) continue;
+    const f = followGame(course, g.pgn, level);
+    if (!f || f.kind !== "oubli" || !f.played) continue;
+    const k = f.before.join(" ");
+    const e = by.get(k) ?? { path: f.path, before: f.before, expected: f.expected, plies: f.plies, times: 0, moves: new Map<string, number>(), last: g.endedAt };
+    e.times++; e.moves.set(f.played, (e.moves.get(f.played) ?? 0) + 1);
+    if (g.endedAt > e.last) e.last = g.endedAt;
+    by.set(k, e);
+  }
+  return [...by.values()].map(({ moves, ...e }) => ({ ...e, played: [...moves.entries()].sort((a, b) => b[1] - a[1])[0]![0] }))
+    .sort((a, b) => b.times - a.times || b.last.localeCompare(a.last));
+}
+
 /** Les lignes du cours qui passent par une position (pour réviser là où tu t'es trompé). */
 export function linesThrough(lines: readonly CourseLine[], path: readonly number[], max = Infinity): CourseLine[] {
   const through = lines.filter((l) => path.every((v, i) => l.path[i] === v));

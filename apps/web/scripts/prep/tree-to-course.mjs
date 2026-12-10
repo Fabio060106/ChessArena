@@ -81,8 +81,9 @@ function levelOf(path, parent, parentLevel) {
   if (ply <= 1) l = rank <= 6 ? 1 : 2;
   else if (ply <= 9) l = rank <= 2 || share >= 0.15 ? 1 : share >= 0.08 ? 2 : share >= 0.04 ? 3 : 4;
   else l = rank === 0 ? 1 : rank === 1 || share >= 0.15 ? 2 : share >= 0.06 || rank === 2 ? 3 : 4;
-  if (ply > 16) l = Math.max(l, 2);
-  if (ply > 20) l = Math.max(l, 3);
+  // en profondeur, la suite principale reste au niveau de la ligne (elle est poussée pour tous) ; les déviations montent
+  if (ply > 16 && rank > 0) l = Math.max(l, 2);
+  if (ply > 20 && rank > 0) l = Math.max(l, 3);
   return Math.max(parentLevel, l);
 }
 function build(path, ip = [], plevel = 1) {

@@ -21,7 +21,10 @@ function progressOf(doc: RepertoireDoc | null, id: string) {
     if (d.streak > 0) learned++;
     if (Date.parse(d.due) <= now) due++;
   }
-  return { learned, due };
+  // erreurs de tes parties à corriger (clé : « <id>|<coups> »)
+  let mistakes = 0;
+  for (const [k, m] of Object.entries(doc?.mistakes ?? {})) if (k.startsWith(`${id}|`) && Date.parse(m.due) <= now) mistakes++;
+  return { learned, due, mistakes };
 }
 
 /**
@@ -72,7 +75,7 @@ export default function RepertoirePage() {
       <PageHeader title="Répertoire" active="/repertoire" />
       <div className="mx-auto flex max-w-[1100px] flex-col gap-6 px-3 sm:px-5">
         <ol className="grid gap-2 text-sm sm:grid-cols-3" aria-label="Comment ça marche">
-          {[["1", "Choisis", "ton arme (Blancs ou Noirs), ou importe ton propre fichier ChessBase ou PGN."], ["2", "Lis puis rejoue", "chaque ligne : tu la lis une fois, puis tu joues tes coups de mémoire, l'échiquier répond."], ["3", "Reviens chaque jour", "le site te redemande les lignes au bon moment, jusqu'à ce que tu les saches par cœur."]].map(([n, t, d]) => (
+          {[["1", "Choisis", "ton arme (Blancs ou Noirs), ou importe ton propre fichier ChessBase ou PGN."], ["2", "Lis puis rejoue", "chaque ligne : tu la lis une fois, puis tu joues tes coups de mémoire, l'échiquier répond."], ["3", "Reviens chaque jour", "le site te redemande les lignes au bon moment, et les erreurs de tes parties reviennent en exercices jusqu'à ce que le bon coup soit automatique."]].map(([n, t, d]) => (
             <li key={n} className="flex gap-2 rounded-xl bg-surface-2/60 p-3"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-neon/15 text-xs font-bold text-neon">{n}</span><span><b>{t}</b> <span className="text-muted">{d}</span></span></li>
           ))}
         </ol>
@@ -95,6 +98,7 @@ export default function RepertoirePage() {
                   <div className="mt-1 flex flex-wrap gap-2">
                     <a href={`/repertoire/cours/${current.id}#seance`} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">{p.learned || p.due ? "Séance du jour" : "Commencer"}</a>
                     <a href={`/repertoire/cours/${current.id}`} className="rounded-lg border border-neon/50 px-3 py-1.5 text-sm font-semibold text-neon">Lire le cours</a>
+                    {p.mistakes > 0 && <a href={`/repertoire/cours/${current.id}#erreurs`} className="rounded-lg border border-gold/60 px-3 py-1.5 text-sm font-semibold text-gold">Corriger mes erreurs ({p.mistakes})</a>}
                     {choices.length > 1 && (
                       <select value={current.id} onChange={(e) => pick(side, e.target.value)} aria-label={`Arme avec les ${sideLabel(side)}`} className="rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm">
                         {choices.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { arrowsAt, chapters, courseLines, followGame, invalidMoves, linesThrough, nodeAt, type Course } from "./course";
+import { arrowsAt, chapters, courseLines, courseMistakes, followGame, invalidMoves, linesThrough, nodeAt, type Course } from "./course";
 const c = JSON.parse(readFileSync(new URL("../public/courses/london.json", import.meta.url), "utf8")) as Course;
 describe("cours du Londres", () => {
   it("tous les coups sont légaux", () => { expect(invalidMoves(c)).toEqual([]); });
@@ -37,6 +37,12 @@ describe("cours du Londres", () => {
     expect(followGame(c, "1. e4 e5", 4)!.kind).toBe("hors");
     const loin = followGame(c, "1. d4 Nf6 2. Bf4 d5 3. e3 c5 4. Nf3 Nc6 5. Nbd2 e6 6. c3", 4)!;
     expect(loin.plies).toBe(11);
+  });
+  it("regroupe tes erreurs par position, le coup le plus joué en tête", () => {
+    const g = (pgn: string, i: number) => ({ color: "w", pgn, endedAt: `2026-11-0${i}` });
+    const m = courseMistakes(c, [g("1. d4 Nf6 2. Bf4 d5 3. Nf3 e6", 1), g("1. d4 Nf6 2. Bf4 d5 3. Nf3 c5", 2), g("1. d4 Nf6 2. Bf4 d5 3. c4 e6", 3), g("1. d4 d5 2. c4", 4), g("1. e4 e5", 5)], 4);
+    expect(m.map((x) => [x.before.join(" "), x.played, x.times])).toEqual([["d4 Nf6 Bf4 d5", "Nf3", 3], ["d4 d5", "c4", 1]]);
+    expect(m[0]!.expected).toEqual(["e3"]);
   });
 });
 describe("cours noir", () => {

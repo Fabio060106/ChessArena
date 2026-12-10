@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import type { RepertoireGame } from "@chessarena/shared";
-import { compareStudyOrder, pickNewLines, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
+import { compareStudyOrder, mistakesOf, pickNewLines, reviewMistake, syncMistakes, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
 
 const g = (pgn: string, color: "w" | "b", outcome: RepertoireGame["outcome"], i = 0): RepertoireGame => ({
   gameId: `g${i}-${pgn.length}`, endedAt: new Date(2026, 10, 1 + i).toISOString(), color, opponent: "papa", outcome, timeControl: "blitz_3_0", pgn,
@@ -140,5 +140,39 @@ describe("lignes nouvelles d'une séance", () => {
   it("passe d'abord les lignes les plus importantes", () => {
     const rank = new Map([["g6 Fd7", 1], ["g6 O-O", 2], ["g6 Cc6", 2], ["e6", 2], ["e5", 1]]);
     expect(pickNewLines(lines, 2, rank).map((l) => l.key)).toEqual(["e5", "g6 Fd7"]);
+  });
+});
+
+describe("erreurs de répertoire", () => {
+  const now = new Date("2026-12-10T10:00:00Z");
+  const found = [
+    { before: ["e4"], played: "e5", expected: ["c5"], times: 23 },
+    { before: ["e4", "c5", "Nf3", "e6", "d4"], played: "d5", expected: ["cxd4"], times: 2 },
+  ];
+  it("crée une carte par position, à revoir tout de suite, la plus fréquente d'abord", () => {
+    const doc = syncMistakes(emptyDoc(), "noirs", found, now);
+    const m = mistakesOf(doc, "noirs", now);
+    expect(m.all).toHaveLength(2);
+    expect(m.due.map((c) => c.played)).toEqual(["e5", "d5"]);
+    expect(mistakesOf(doc, "london", now).all).toHaveLength(0);
+  });
+  it("garde la progression quand les parties sont relues, et ne change rien si rien n'a changé", () => {
+    let doc = syncMistakes(emptyDoc(), "noirs", found, now);
+    doc = reviewMistake(doc, "noirs|e4", true, now);
+    const again = syncMistakes(doc, "noirs", found, now);
+    expect(again).toBe(doc);
+    const more = syncMistakes(doc, "noirs", [{ ...found[0]!, times: 24 }], now);
+    expect(more.mistakes!["noirs|e4"]!.streak).toBe(1);
+    expect(more.mistakes!["noirs|e4"]!.times).toBe(24);
+  });
+  it("revient le lendemain si ratée, de plus en plus tard si trouvée", () => {
+    let doc = syncMistakes(emptyDoc(), "noirs", found, now);
+    doc = reviewMistake(doc, "noirs|e4", false, now);
+    expect(doc.mistakes!["noirs|e4"]!.due).toBe(new Date(now.getTime() + 86_400_000).toISOString());
+    expect(mistakesOf(doc, "noirs", now).due.map((c) => c.played)).toEqual(["d5"]);
+    const later = new Date(now.getTime() + 86_400_000);
+    doc = reviewMistake(doc, "noirs|e4", true, later);
+    doc = reviewMistake(doc, "noirs|e4", true, later);
+    expect(doc.mistakes!["noirs|e4"]!.due).toBe(new Date(later.getTime() + 3 * 86_400_000).toISOString());
   });
 });

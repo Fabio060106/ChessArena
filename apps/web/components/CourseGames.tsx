@@ -14,7 +14,7 @@ const dateFr = (iso: string) => { try { return new Date(iso).toLocaleDateString(
  * « Tes parties » : chaque partie jouée avec ce cours, jusqu'où elle l'a suivi et qui en est sorti. Tes oublis passent
  * en tête, avec les lignes à rejouer ; les parties Lichess se synchronisent toutes seules (au plus toutes les 6 heures).
  */
-export function CourseGames({ course, games, level, lines, serious, onShow, onDrill, onSynced }: {
+export function CourseGames({ course, games, level, lines, serious, onShow, onDrill, onSynced, onTrain }: {
   course: Course;
   games: readonly RepertoireGame[];
   level: number;
@@ -24,6 +24,8 @@ export function CourseGames({ course, games, level, lines, serious, onShow, onDr
   onShow: (path: number[]) => void;
   onDrill: (lines: CourseLine[], title: string) => void;
   onSynced: () => void;
+  /** vers les exercices sur tes erreurs (onglet « Tes erreurs ») */
+  onTrain?: () => void;
 }) {
   const [imports, setImports] = useState<ImportsResponse | null | "anon">(null);
   const [syncing, setSyncing] = useState(false);
@@ -125,7 +127,10 @@ export function CourseGames({ course, games, level, lines, serious, onShow, onDr
         <div className="panel flex flex-col gap-2 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="font-display font-semibold">À revoir en priorité</h3>
-            <button type="button" onClick={() => onDrill(uniq, "Mes oublis")} className="neon-btn rounded-lg px-3 py-1.5 text-sm font-semibold">Rejouer toutes ces lignes ({uniq.length})</button>
+            <span className="flex flex-wrap gap-2">
+              {onTrain && <button type="button" onClick={onTrain} className="neon-btn rounded-lg px-3 py-1.5 text-sm font-semibold">S&apos;entraîner sur ces positions →</button>}
+              <button type="button" onClick={() => onDrill(uniq, "Mes oublis")} className="rounded-lg border border-line px-3 py-1.5 text-sm font-semibold hover:border-neon">Rejouer toutes ces lignes ({uniq.length})</button>
+            </span>
           </div>
           {forgot.map(({ f, count: c }) => {
             const ls = linesThrough(lines, f.path, 5);

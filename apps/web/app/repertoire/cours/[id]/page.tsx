@@ -7,23 +7,25 @@ import { GameBoard } from "../../../../components/GameBoard";
 import { StaticBoard } from "../../../../components/StaticBoard";
 import { CourseGames } from "../../../../components/CourseGames";
 import { LineDrill } from "../../../../components/LineDrill";
+import { MistakeTrainer } from "../../../../components/MistakeTrainer";
+import { loadModels, ModelGames, type CourseModels } from "../../../../components/ModelGames";
 import { MasterTable } from "../../../../components/MasterTable";
 import { RefGames } from "../../../../components/MasterExplorer";
 import { Chess } from "chess.js";
 import { useSettings } from "../../../../lib/settings";
-import { asDoc, compareStudyOrder, emptyDoc, pickNewLines, type RepertoireDoc } from "../../../../lib/repertoire";
+import { asDoc, compareStudyOrder, emptyDoc, MISTAKE_MASTERED, mistakesOf, pickNewLines, syncMistakes, type RepertoireDoc } from "../../../../lib/repertoire";
 import { loadMasterMeta, masterEval, masterMoves, scoreFor, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
 import { asBases, baseToCourse } from "../../../../lib/bases";
 import { isStale, saveBases, syncBase } from "../../../../lib/lichessSync";
 import { getJson, putJson } from "../../../../lib/fetchRetry";
-import { arrowsAt, chapters, courseLines, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
+import { arrowsAt, chapters, courseLines, courseMistakes, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
 
 /**
  * Cours de répertoire « comme un livre » : l'arbre complet des variantes avec les signes et les commentaires du coach,
  * l'échiquier qui suit (flèches ← → pour avancer et reculer, ↑ ↓ pour passer d'une variante à l'autre), les plans,
  * et toutes les variantes à rejouer de mémoire (répétition espacée).
  */
-type Tab = "cours" | "plans" | "rejouer" | "manque" | "parties";
+type Tab = "cours" | "plans" | "rejouer" | "manque" | "parties" | "erreurs";
 
 export default function CoursePage() {
   return <Suspense fallback={null}><CourseView /></Suspense>;
@@ -41,7 +43,7 @@ function CourseView() {
     const pick = () => {
       const h = window.location.hash.slice(1);
       if (h === "seance") { setTab("rejouer"); setAutoSession(true); }
-      else if (h === "rejouer" || h === "parties" || h === "plans") setTab(h as Tab);
+      else if (h === "rejouer" || h === "parties" || h === "plans" || h === "erreurs") setTab(h as Tab);
     };
     pick();
     window.addEventListener("hashchange", pick);
@@ -233,6 +235,20 @@ function CourseView() {
     return () => { live = false; };
   }, [rawGaps, course]);
 
+  // tes erreurs de répertoire dans tes parties deviennent des exercices qui reviennent les jours suivants
+  const foundMistakes = useMemo(() => (course && !personal && !game && games.length ? courseMistakes(course, games, lv) : []), [course, personal, game, games, lv]);
+  useEffect(() => {
+    if (!docReady || !course || !foundMistakes.length) return;
+    if (syncMistakes(doc, course.id, foundMistakes) !== doc) update((d) => syncMistakes(d, course.id, foundMistakes));
+  }, [docReady, course, foundMistakes, doc, update]);
+  const mist = useMemo(() => mistakesOf(doc, course?.id ?? id), [doc, course, id]);
+  const [mistOn, setMistOn] = useState<typeof mist.due | null>(null);
+  // parties modèles de forts joueurs, par variante
+  const [models, setModels] = useState<CourseModels | null>(null);
+  const [modelFocus, setModelFocus] = useState<string | null>(null);
+  useEffect(() => { if (course && !personal && !game) void loadModels(course.id).then(setModels); }, [course, personal, game]);
+  const modelLine = useMemo(() => (models && tab === "cours" ? lines.find((l) => path.every((v, i) => l.path[i] === v) && models.lines[l.moves]?.length) ?? null : null), [models, tab, lines, path]);
+
   if (course === undefined) return <main className="arena-app"><PageHeader title="Cours" active="/repertoire" /><p className="p-6 text-sm text-muted">{loadMsg ?? (personal ? "Chargement de ton fichier…" : "Chargement du cours…")}</p></main>;
   if (!course) return (
     <main className="arena-app"><PageHeader title="Cours" active="/repertoire" />
@@ -262,8 +278,8 @@ function CourseView() {
           <span className="text-xs text-muted">{level == null ? "Tout l'arbre est affiché tant que tu n'as pas choisi." : `${LEVELS[lv - 1]!.hint} · ${lines.length} variantes. Monte de niveau quand tu progresses.`}</span>
         </div>}
         <div className={`mb-3 flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1 ${game ? "hidden" : ""}`} role="tablist" aria-label="Rubriques du cours">
-          {([["cours", "Lire"], ["rejouer", "S'entraîner"], ...(course.plans.length || course.ideas.length ? [["plans", "Plans et idées"] as const] : []), ...(personal ? [] : [["parties", "Tes parties"] as const]), ...(gaps.length && !personal ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setDrillOn(false); setDrillCustom(null); }}
+          {([["cours", "Lire"], ["rejouer", "S'entraîner"], ...(models && Object.keys(models.lines).length ? [["plans", "Plans et parties modèles"] as const] : course.plans.length || course.ideas.length ? [["plans", "Plans et idées"] as const] : []), ...(personal ? [] : [["erreurs", mist.due.length ? `Tes erreurs (${mist.due.length})` : "Tes erreurs"] as const, ["parties", "Tes parties"] as const]), ...(gaps.length && !personal ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setDrillOn(false); setDrillCustom(null); setMistOn(null); setModelFocus(null); }}
               className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"}`}>{l}</button>
           ))}
         </div>
@@ -313,6 +329,12 @@ function CourseView() {
                   ? <div><GameText parent={course.tree} path={[]} start={0} current={path} onPick={setPath} root={course.tree} side={side} depth={0} /></div>
                   : <Block n={shown} path={rootPath} current={path} onPick={setPath} depth={0} level={lv} root={course.tree} side={side} />}
               </section>
+              {modelLine && (
+                <button type="button" onClick={() => { setModelFocus(modelLine.moves); setTab("plans"); window.scrollTo({ top: 0 }); }} className="panel flex items-center justify-between gap-2 p-3 text-left text-sm hover:border-neon/60">
+                  <span><b>Parties modèles de cette variante</b><span className="block text-xs text-muted">Comment de forts joueurs mènent la suite : {models!.lines[modelLine.moves]!.length} partie{models!.lines[modelLine.moves]!.length > 1 ? "s" : ""} à rejouer</span></span>
+                  <span className="font-semibold text-neon">Voir →</span>
+                </button>
+              )}
               {!personal && <section className="panel p-3 empty:hidden">
                 <RefGames fen={fen} hint="Clique sur une partie pour la rejouer dans l’analyse." onPick={(_, moves) => {
                   const c = new Chess(); const ucis: string[] = [];
@@ -333,21 +355,24 @@ function CourseView() {
           </div>
         )}
 
-        {tab === "plans" && (
-          <div className="grid gap-3 md:grid-cols-2">
-            <section className="panel p-4 md:col-span-2">
-              <h2 className="font-display text-lg font-semibold">Les idées à retenir</h2>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm">{course.ideas.map((x) => <li key={x}>{x}</li>)}</ul>
-            </section>
-            {course.plans.map((p) => (
-              <section key={p.title} className="panel p-4">
-                <h3 className="font-display text-base font-semibold">{p.title}</h3>
-                {p.line && <p className="mt-1 text-xs text-muted">{p.line}</p>}
-                <p className="mt-2 font-serif text-[15px] leading-relaxed">{p.text}</p>
-              </section>
-            ))}
-          </div>
-        )}
+        {tab === "plans" && (() => {
+          const ideas = course.plans.length || course.ideas.length ? (
+            <details className="panel p-4" open={!models}>
+              <summary className="cursor-pointer font-display text-lg font-semibold">Les idées et les plans à retenir</summary>
+              {course.ideas.length > 0 && <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm">{course.ideas.map((x) => <li key={x}>{x}</li>)}</ul>}
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                {course.plans.map((p) => (
+                  <section key={p.title} className="rounded-lg bg-surface-2/50 p-3">
+                    <h3 className="font-display text-base font-semibold">{p.title}</h3>
+                    {p.line && <p className="mt-1 text-xs text-muted">{p.line}</p>}
+                    <p className="mt-2 font-serif text-[15px] leading-relaxed">{p.text}</p>
+                  </section>
+                ))}
+              </div>
+            </details>
+          ) : null;
+          return models ? <ModelGames courseId={course.id} lines={lines} chapters={chaps} side={side} focus={modelFocus} header={ideas} /> : ideas;
+        })()}
 
         {tab === "manque" && (
           <section className="panel flex flex-col gap-2 p-4">
@@ -382,7 +407,7 @@ function CourseView() {
             ) : (
               <>
                 <p className="text-sm"><b className="text-win">Tout est à jour.</b> {today.next ? `Prochaine révision ${dueLabel(today.next)}.` : ""} {lines.length ? `Tu connais les ${lines.length} lignes.` : ""}</p>
-                {missed > 0 && <button type="button" onClick={() => { setDrillChapter("erreurs"); setDrillCustom(null); setDrillOn(true); }} className="neon-btn self-start rounded-xl px-5 py-2.5 text-sm font-semibold">Revoir mes erreurs ({missed})</button>}
+                {missed > 0 && <button type="button" onClick={() => { setDrillChapter("erreurs"); setDrillCustom(null); setDrillOn(true); }} className="neon-btn self-start rounded-xl px-5 py-2.5 text-sm font-semibold">Revoir les lignes ratées ({missed})</button>}
               </>
             )}
             {docReady && today.freshAll > 0 && (
@@ -407,18 +432,59 @@ function CourseView() {
               <summary className="cursor-pointer font-semibold text-muted">Choisir d'autres lignes</summary>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <Chip on={drillChapter === "all"} onClick={() => setDrillChapter("all")}>Tout ({lines.length})</Chip>
-                {missed > 0 && <Chip on={drillChapter === "erreurs"} onClick={() => setDrillChapter("erreurs")}>Mes erreurs ({missed})</Chip>}
+                {missed > 0 && <Chip on={drillChapter === "erreurs"} onClick={() => setDrillChapter("erreurs")}>Lignes ratées ({missed})</Chip>}
                 {chaps.map((c) => <Chip key={c.title} on={drillChapter === c.title} onClick={() => setDrillChapter(c.title)}>{c.title} ({c.lines})</Chip>)}
               </div>
               <button type="button" disabled={!docReady} onClick={() => { setDrillCustom(null); setDrillOn(true); }} className="mt-2 rounded-lg border border-neon/50 px-4 py-1.5 text-sm font-semibold text-neon disabled:opacity-50">Rejouer ces lignes ({drillLines.length})</button>
             </details>
           </section>
         )}
+        {tab === "erreurs" && mistOn && <MistakeTrainer key={mistOn.map((m) => m.key).join(",")} items={mistOn} course={course} color={side} update={update} onDone={() => setMistOn(null)} />}
+        {tab === "erreurs" && !mistOn && (
+          <section className="flex flex-col gap-3">
+            <div className="panel flex flex-col gap-3 p-4 sm:p-5">
+              <div>
+                <h2 className="font-display text-xl font-semibold">Tes erreurs à corriger</h2>
+                <p className="mt-1 text-sm text-muted">Les positions de tes parties où tu as quitté ton répertoire, comme des exercices de tactique sur tes propres positions : trouve le coup du cours. Chacune revient les jours suivants jusqu&apos;à ce que le bon coup soit automatique (maîtrisée après {MISTAKE_MASTERED} réussites d&apos;affilée).</p>
+              </div>
+              {!docReady ? <p className="text-sm text-muted">{docError ? "Impossible de charger ta progression pour l'instant." : waking ? "Le serveur se réveille, ça peut prendre jusqu'à une minute…" : "Chargement de ta progression…"}</p> : mist.all.length ? (
+                <>
+                  <div className="grid grid-cols-3 gap-2">
+                    <Stat value={mist.due.length} label="à revoir aujourd'hui" tone={mist.due.length ? "text-gold" : undefined} />
+                    <Stat value={mist.later.filter((c) => c.streak < MISTAKE_MASTERED).length} label="en cours d'apprentissage" />
+                    <Stat value={mist.mastered} label="maîtrisées" tone={mist.mastered ? "text-win" : undefined} />
+                  </div>
+                  {mist.due.length > 0
+                    ? <button type="button" onClick={() => setMistOn(mist.due.slice(0, MISTAKES_PER_SESSION))} className="neon-btn self-start rounded-xl px-6 py-3 text-base font-semibold">Corriger mes erreurs ({Math.min(mist.due.length, MISTAKES_PER_SESSION)})</button>
+                    : <p className="text-sm"><b className="text-win">Rien à revoir aujourd&apos;hui.</b> {mist.later[0] ? `Prochaine erreur à revoir ${dueLabel(mist.later[0].due)}.` : ""}</p>}
+                  {mist.due.length > MISTAKES_PER_SESSION && <p className="text-xs text-muted">Encore {mist.due.length - MISTAKES_PER_SESSION} après cette séance : les plus fréquentes passent en premier.</p>}
+                </>
+              ) : (
+                <p className="text-sm text-muted">Aucune erreur pour l&apos;instant{games.length ? " : dans tes parties récentes, tu as suivi ton répertoire jusqu'au bout ou c'est ton adversaire qui en est sorti." : "."} {!games.length && <button type="button" onClick={() => setTab("parties")} className="font-semibold text-neon hover:underline">Connecte tes parties Lichess →</button>}</p>
+              )}
+            </div>
+            {mist.all.length > 0 && (
+              <div className="panel flex flex-col p-4">
+                <h3 className="mb-1 font-display font-semibold">Toutes tes erreurs</h3>
+                {[...mist.due, ...mist.later].map((m) => {
+                  const before = m.before.split(" ").filter(Boolean);
+                  const days = Math.ceil((Date.parse(m.due) - Date.now()) / 86_400_000);
+                  return (
+                    <div key={m.key} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line/60 py-2 text-sm last:border-0">
+                      <span className="min-w-0">Après <b>{before.map((x, i) => `${moveNumber(i, i === 0)}${frSan(x)}`).join(" ") || "le début"}</b>, tu as joué <b className="text-danger">{moveNumber(before.length, true)}{frSan(m.played)}</b> au lieu de <b className="text-win">{m.expected.map(frSan).join(" ou ")}</b>{m.times > 1 ? ` (${m.times} fois)` : ""}</span>
+                      <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${m.streak >= MISTAKE_MASTERED ? "bg-win/10 text-win" : days <= 0 ? "bg-gold/10 text-gold" : "bg-surface-2 text-muted"}`}>{m.streak >= MISTAKE_MASTERED ? "✓ maîtrisée" : days <= 0 ? "à revoir" : days === 1 ? "demain" : `dans ${days} j`}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
         {tab === "parties" && (
           <CourseGames course={course} games={games} level={lv} lines={lines} serious={new Set(gaps.map((g) => `${g.path.join(".")}|${g.move}`))}
             onShow={(p) => { setTab("cours"); setChapter(null); setPath(p); }}
             onDrill={(ls, title) => { setDrillCustom({ title, lines: ls }); setTab("rejouer"); setDrillOn(true); }}
-            onSynced={() => loadRep(false)} />
+            onSynced={() => loadRep(false)} onTrain={() => setTab("erreurs")} />
         )}
         {tab === "rejouer" && drillOn && drillCustom && <p className="mb-2 text-sm text-muted"><b className="text-text">{drillCustom.title}</b> · {drillCustom.lines.length} ligne{drillCustom.lines.length > 1 ? "s" : ""}</p>}
         {tab === "rejouer" && drillOn && <LineDrill key={drillCustom?.title ?? drillChapter} lines={drillLines} context={lines} color={side} doc={doc} update={update} onDone={() => { setDrillOn(false); setDrillCustom(null); }} fmt={frSan} />}
@@ -430,6 +496,10 @@ function CourseView() {
 }
 
 const SESSION_DUE = 25;
+const MISTAKES_PER_SESSION = 15;
+function Stat({ value, label, tone }: { value: number; label: string; tone?: string }) {
+  return <div className="rounded-lg bg-surface-2/60 p-3"><div className={`font-display text-2xl font-semibold tabular ${tone ?? ""}`}>{value}</div><div className="text-xs text-muted">{label}</div></div>;
+}
 function dueLabel(iso: string): string {
   const days = Math.ceil((Date.parse(iso) - Date.now()) / 86_400_000);
   return days <= 1 ? "demain" : `dans ${days} jours`;
