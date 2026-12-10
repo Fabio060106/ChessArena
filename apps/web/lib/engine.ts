@@ -5,6 +5,9 @@ import { Chess } from "chess.js";
  * Réservé à la relecture des parties TERMINÉES (page « Mes parties ») : jamais chargé pendant une partie.
  */
 export const ENGINE_URL = "/stockfish/stockfish-19-lite-single.js";
+/** version multi-thread : seulement dans une page isolée (SharedArrayBuffer disponible) */
+export const ENGINE_MT_URL = "/stockfish/stockfish-19-lite.js";
+export const canUseThreads = () => typeof SharedArrayBuffer !== "undefined" && typeof globalThis !== "undefined" && (globalThis as { crossOriginIsolated?: boolean }).crossOriginIsolated === true;
 export const ENGINE_NAME = "Stockfish 19";
 
 /** Évaluation du point de vue des Blancs : centipions, ou mat en N (positif = les Blancs matent). */
@@ -116,8 +119,9 @@ export class Engine {
   private lines: EngineLine[] = [];
   private mpv = 1;
 
-  constructor(url = ENGINE_URL) {
+  constructor(url = ENGINE_URL, hashMb = 32, opts: { threads?: number; onError?: () => void } = {}) {
     this.w = new Worker(url);
+    this.w.onerror = () => opts.onError?.();
     let ok!: () => void;
     this.ready = new Promise((r) => (ok = r));
     this.w.onmessage = (e: MessageEvent<string>) => {
@@ -146,7 +150,8 @@ export class Engine {
       if (job.onLines) job.onLines(this.lines.filter(Boolean).slice(0, job.multiPv));
     };
     this.w.postMessage("uci");
-    this.w.postMessage("setoption name Hash value 32");
+    this.w.postMessage(`setoption name Hash value ${hashMb}`);
+    if (opts.threads && opts.threads > 1) this.w.postMessage(`setoption name Threads value ${opts.threads}`);
   }
 
   /** Analyse `fen` jusqu'à `depth` ; résout avec la meilleure ligne (ou null si interrompue par une autre demande). */

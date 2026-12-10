@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Engine, ENGINE_NAME, formatScore, pvToSan, scoreToCp, terminalScore, winPct, type EngineLine } from "../lib/engine";
+import { canUseThreads, Engine, ENGINE_MT_URL, ENGINE_NAME, formatScore, pvToSan, scoreToCp, terminalScore, winPct, type EngineLine } from "../lib/engine";
 import { frSan } from "../lib/course";
 
-const DEPTH = 22;
+// on pousse jusqu'à la profondeur 40 : les suites se mettent à jour à chaque profondeur atteinte
+const DEPTH = 40;
+const HASH_MB = 128;
 const LINES_KEY = "arena.courseEngineLines";
 
 /**
@@ -23,17 +25,27 @@ export function CourseEngine({ fen, onBest, onOff, analyseHref }: {
   const [failed, setFailed] = useState(false);
   const [lines, setLines] = useState<EngineLine[]>([]);
   const [multi, setMulti] = useState(3);
+  // plusieurs cœurs si le navigateur le permet (bien plus rapide pour aller loin), sinon un seul
+  const [threads, setThreads] = useState(0);
   useEffect(() => { try { const v = Number(localStorage.getItem(LINES_KEY)); if (v >= 1 && v <= 5) setMulti(v); } catch { /* rien */ } }, []);
+  const [mt, setMt] = useState<boolean | null>(null);
+  useEffect(() => { setMt(canUseThreads()); }, []);
   useEffect(() => {
-    try { eng.current = new Engine(); } catch { setFailed(true); }
+    if (mt === null) return;
+    const n = mt ? Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1)) : 1;
+    try {
+      // si la version multi-thread ne démarre pas, on repasse sur la version simple
+      eng.current = mt ? new Engine(ENGINE_MT_URL, HASH_MB, { threads: n, onError: () => setMt(false) }) : new Engine(undefined, HASH_MB);
+      setThreads(n);
+    } catch { if (mt) setMt(false); else setFailed(true); }
     return () => { eng.current?.terminate(); eng.current = null; onBest(null); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const e = eng.current;
     setLines([]); onBest(null);
     if (!e || terminalScore(fen)) return;
     void e.analyseLines(fen, DEPTH, multi, (ls) => { setLines(ls); onBest(ls[0]?.pv[0] ?? null); });
-  }, [fen, multi]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fen, multi, mt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (failed) return <div className="panel p-3 text-sm text-danger">L&apos;ordinateur n&apos;a pas pu démarrer sur ce navigateur. <button type="button" onClick={onOff} className="ml-1 underline">Fermer</button></div>;
   const end = terminalScore(fen);
@@ -47,7 +59,7 @@ export function CourseEngine({ fen, onBest, onOff, analyseHref }: {
       <div className="flex items-center gap-2">
         <span className="text-xs font-semibold text-neon">{ENGINE_NAME}</span>
         <b className="tabular font-display text-lg">{score ? formatScore(score) : "…"}</b>
-        <span className="tabular text-xs text-muted">{end ? "partie terminée" : best ? `profondeur ${best.depth}` : "calcul…"}</span>
+        <span className="tabular text-xs text-muted" title={threads ? `${threads} cœur${threads > 1 ? "s" : ""} de calcul` : undefined}>{end ? "partie terminée" : best ? `${best.depth >= DEPTH ? `profondeur ${DEPTH} ✓` : `profondeur ${best.depth}/${DEPTH}`}${threads > 1 ? ` · ${threads} cœurs` : ""}` : "calcul…"}</span>
         <span className="ml-auto flex items-center gap-1 text-xs text-muted">
           <label htmlFor="eng-lines">Suites</label>
           <select id="eng-lines" value={multi} onChange={(e) => { const v = Number(e.target.value); setMulti(v); try { localStorage.setItem(LINES_KEY, String(v)); } catch { /* rien */ } }} className="rounded border border-line bg-surface-2 px-1 py-0.5">
