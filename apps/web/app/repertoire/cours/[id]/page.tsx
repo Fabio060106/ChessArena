@@ -146,17 +146,43 @@ function CourseView() {
   const node = course ? nodeAt(course.tree, path) : null;
   useEffect(() => { if (personal) return; let off = false; void masterMoves(fen).then((m) => { if (!off) setMasters(m); }); return () => { off = true; }; }, [fen, personal]);
 
-  // clavier : ← → dans la ligne, ↑ ↓ d'une variante à l'autre (au dernier embranchement)
+  // comme dans ChessBase : avancer d'un coup là où il y a plusieurs suites ouvre un choix (↑ ↓ puis Entrée)
+  const [choose, setChoose] = useState<{ at: number[]; sel: number } | null>(null);
+  const chooseKids = useMemo(() => (course && choose ? visibleKids(nodeAt(course.tree, choose.at), lv) : []), [course, choose, lv]);
+  useEffect(() => { setChoose(null); }, [tab, lv, chapter]);
+  // un clic dans le texte ailleurs ferme le choix
+  useEffect(() => { setChoose((c) => (c && c.at.join() !== path.join() ? null : c)); }, [path]);
+  const stepForward = useCallback(() => {
+    if (!course) return;
+    const kids = visibleKids(nodeAt(course.tree, path), lv);
+    if (kids.length === 1) setPath([...path, kids[0]!.i]);
+    else if (kids.length > 1) setChoose({ at: path, sel: 0 });
+  }, [course, path, lv]);
+  const pickKid = useCallback((j: number) => {
+    if (!choose) return;
+    const k = chooseKids[j];
+    setChoose(null);
+    if (k) setPath([...choose.at, k.i]);
+  }, [choose, chooseKids]);
+  // clavier : ← → dans la ligne, ↑ ↓ d'une variante à l'autre (au dernier embranchement) ; dans le choix, ↑ ↓ Entrée Échap
   useEffect(() => {
     if (!course || tab !== "cours") return;
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      if (choose) {
+        if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", "Escape"].includes(e.key)) return;
+        e.preventDefault();
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") setChoose({ ...choose, sel: (choose.sel + (e.key === "ArrowDown" ? 1 : chooseKids.length - 1)) % Math.max(1, chooseKids.length) });
+        else if (e.key === "Enter" || e.key === "ArrowRight") pickKid(choose.sel);
+        else setChoose(null);
+        return;
+      }
       if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
       e.preventDefault();
+      if (e.key === "ArrowRight") { stepForward(); return; }
       setPath((p) => {
         if (e.key === "ArrowLeft") return p.slice(0, -1);
-        if (e.key === "ArrowRight") { const k = visibleKids(nodeAt(course.tree, p), lv)[0]; return k ? [...p, k.i] : p; }
         for (let d = p.length; d >= 1; d--) {
           const sib = visibleKids(nodeAt(course.tree, p.slice(0, d - 1)), lv);
           if (sib.length > 1) {
@@ -170,7 +196,7 @@ function CourseView() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [course, tab, lv]);
+  }, [course, tab, lv, choose, chooseKids, pickKid, stepForward]);
 
   // le coup courant reste visible dans le texte
   useEffect(() => { document.querySelector("[data-current=true]")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [path]);
@@ -305,20 +331,38 @@ function CourseView() {
               <section onWheel={(e) => {
                 // molette sur l'échiquier : on fait défiler les coups (comme dans les logiciels d'échecs)
                 const now = Date.now(); if (now - wheelAt.current < 90) return; wheelAt.current = now;
-                if (e.deltaY > 0) setPath((p) => { const k = visibleKids(nodeAt(course.tree, p), lv)[0]; return k ? [...p, k.i] : p; });
+                if (choose) { if (e.deltaY !== 0) setChoose({ ...choose, sel: (choose.sel + (e.deltaY > 0 ? 1 : chooseKids.length - 1)) % Math.max(1, chooseKids.length) }); return; }
+                if (e.deltaY > 0) stepForward();
                 else if (e.deltaY < 0) setPath((p) => p.slice(0, -1));
-              }} className="mx-auto flex w-full flex-col gap-2 max-w-[min(100%,40dvh)] sm:max-w-[min(100%,52dvh)] lg:max-w-[min(100%,calc(100dvh_-_150px))]">
+              }} className="relative mx-auto flex w-full flex-col gap-2 max-w-[min(100%,40dvh)] sm:max-w-[min(100%,52dvh)] lg:max-w-[min(100%,calc(100dvh_-_150px))]">
                 <GameBoard fen={fen} serverFen={fen} orientation={side} myColor={side} interactive={false} myTurn={false}
                   lastMove={lastUci} premoves={[]} theme={settings.boardTheme} pieceSet={settings.pieceSet} palette={settings.palette} coordinates={settings.coordinates}
                   autoQueen onMove={() => false} onCancelPremoves={() => {}} arrows={arrowsAt(sans, node, lv)} marks={node?.h ?? []} />
+                {choose && chooseKids.length > 1 && (
+                  <div role="dialog" aria-label="Choisis la suite" className="absolute left-1/2 top-[18%] z-40 w-[min(300px,86%)] -translate-x-1/2 rounded-xl border border-neon/50 bg-ink/95 p-2 shadow-2xl backdrop-blur">
+                    <p className="px-2 pb-1 text-xs font-semibold text-muted">Plusieurs suites : laquelle ?</p>
+                    <ul className="max-h-[50dvh] overflow-y-auto">
+                      {chooseKids.map((k, j) => (
+                        <li key={k.i}>
+                          <button type="button" autoFocus={j === choose.sel} onMouseEnter={() => setChoose({ ...choose, sel: j })} onClick={() => pickKid(j)}
+                            className={`flex w-full items-baseline gap-2 rounded-lg px-2 py-1.5 text-left font-sans text-sm ${choose.sel === j ? "bg-neon/20 text-text" : "text-muted hover:text-text"}`}>
+                            <b className={j === 0 ? "text-text" : "font-semibold"}>{moveNumber(choose.at.length, true)}{frSan(k.node.m)}{k.node.n ?? ""}</b>
+                            <span className="min-w-0 truncate text-xs text-muted">{j === 0 ? "ligne principale" : k.node.t ?? ""}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="px-2 pt-1 text-[11px] text-muted">↑ ↓ puis Entrée · Échap pour annuler</p>
+                  </div>
+                )}
                 <div className="grid grid-cols-4 gap-1.5">
                   <NavBtn label="Début" onClick={() => setPath(rootPath)}>⏮</NavBtn>
-                  <NavBtn label="Coup précédent" onClick={() => setPath((p) => p.slice(0, -1))}>◀</NavBtn>
-                  <NavBtn label="Coup suivant" onClick={() => setPath((p) => { const k = visibleKids(nodeAt(course.tree, p), lv)[0]; return k ? [...p, k.i] : p; })}>▶</NavBtn>
+                  <NavBtn label="Coup précédent" onClick={() => { setChoose(null); setPath((p) => p.slice(0, -1)); }}>◀</NavBtn>
+                  <NavBtn label="Coup suivant" onClick={stepForward}>▶</NavBtn>
                   <NavBtn label="Fin de la variante" onClick={() => setPath((p) => { let q = [...p]; for (let k = visibleKids(nodeAt(course.tree, q), lv)[0]; k; k = visibleKids(nodeAt(course.tree, q), lv)[0]) q = [...q, k.i]; return q; })}>⏭</NavBtn>
                 </div>
                 {!personal && <p className="text-center text-xs text-muted"><span className="text-win">vert</span> : {game ? "le coup de la partie" : "la suite du cours"} · <span className="text-muted">gris</span> : {game ? "les variantes d'analyse" : "les autres variantes"} · <span style={{ color: "#3b82f6" }}>bleu</span> : le plan · <span className="text-gold">orange</span> : l'idée du coach · cases encadrées : avant-postes (vert), faiblesses (rouge), roi exposé (orange)</p>}
-                <p className="hidden text-center text-xs text-muted lg:block">Clavier : ← → pour avancer ou reculer · ↑ ↓ pour changer de variante · molette sur l'échiquier pour faire défiler</p>
+                <p className="hidden text-center text-xs text-muted lg:block">Clavier : ← → pour reculer ou avancer (à un embranchement, tu choisis la suite avec ↑ ↓ puis Entrée) · molette sur l'échiquier pour faire défiler</p>
               </section>
             </div>
             <div className="flex min-w-0 flex-col gap-3">
