@@ -8,6 +8,7 @@ import { StaticBoard } from "../../../../components/StaticBoard";
 import { CourseGames } from "../../../../components/CourseGames";
 import { LineDrill } from "../../../../components/LineDrill";
 import { MistakeTrainer } from "../../../../components/MistakeTrainer";
+import { CourseEngine } from "../../../../components/CourseEngine";
 import { loadModels, ModelGames, type CourseModels } from "../../../../components/ModelGames";
 import { MasterTable } from "../../../../components/MasterTable";
 import { RefGames } from "../../../../components/MasterExplorer";
@@ -146,6 +147,11 @@ function CourseView() {
   const node = course ? nodeAt(course.tree, path) : null;
   useEffect(() => { if (personal) return; let off = false; void masterMoves(fen).then((m) => { if (!off) setMasters(m); }); return () => { off = true; }; }, [fen, personal]);
 
+  // l'ordinateur (Stockfish) dans la lecture : allumé ou éteint, gardé sur cet appareil
+  const [engineOn, setEngineOnState] = useState(false);
+  const [engBest, setEngBest] = useState<string | null>(null);
+  useEffect(() => { try { setEngineOnState(localStorage.getItem("arena.courseEngine") === "1"); } catch { /* rien */ } }, []);
+  const setEngineOn = (v: boolean) => { setEngineOnState(v); if (!v) setEngBest(null); try { localStorage.setItem("arena.courseEngine", v ? "1" : "0"); } catch { /* rien */ } };
   // comme dans ChessBase : avancer d'un coup là où il y a plusieurs suites ouvre un choix (↑ ↓ puis Entrée)
   const [choose, setChoose] = useState<{ at: number[]; sel: number } | null>(null);
   const chooseKids = useMemo(() => (course && choose ? visibleKids(nodeAt(course.tree, choose.at), lv) : []), [course, choose, lv]);
@@ -337,7 +343,7 @@ function CourseView() {
               }} className="relative mx-auto flex w-full flex-col gap-2 max-w-[min(100%,40dvh)] sm:max-w-[min(100%,52dvh)] lg:max-w-[min(100%,calc(100dvh_-_150px))]">
                 <GameBoard fen={fen} serverFen={fen} orientation={side} myColor={side} interactive={false} myTurn={false}
                   lastMove={lastUci} premoves={[]} theme={settings.boardTheme} pieceSet={settings.pieceSet} palette={settings.palette} coordinates={settings.coordinates}
-                  autoQueen onMove={() => false} onCancelPremoves={() => {}} arrows={arrowsAt(sans, node, lv)} marks={node?.h ?? []} />
+                  autoQueen onMove={() => false} onCancelPremoves={() => {}} arrows={[...arrowsAt(sans, node, lv), ...(engineOn && engBest ? [{ from: engBest.slice(0, 2), to: engBest.slice(2, 4), color: "#c084fc" }] : [])]} marks={node?.h ?? []} />
                 {choose && chooseKids.length > 1 && (
                   <div role="dialog" aria-label="Choisis la suite" className="absolute left-1/2 top-[18%] z-40 w-[min(300px,86%)] -translate-x-1/2 rounded-xl border border-neon/50 bg-ink/95 p-2 shadow-2xl backdrop-blur">
                     <p className="px-2 pb-1 text-xs font-semibold text-muted">Plusieurs suites : laquelle ?</p>
@@ -355,17 +361,24 @@ function CourseView() {
                     <p className="px-2 pt-1 text-[11px] text-muted">↑ ↓ puis Entrée · Échap pour annuler</p>
                   </div>
                 )}
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-1.5">
                   <NavBtn label="Début" onClick={() => setPath(rootPath)}>⏮</NavBtn>
                   <NavBtn label="Coup précédent" onClick={() => { setChoose(null); setPath((p) => p.slice(0, -1)); }}>◀</NavBtn>
                   <NavBtn label="Coup suivant" onClick={stepForward}>▶</NavBtn>
                   <NavBtn label="Fin de la variante" onClick={() => setPath((p) => { let q = [...p]; for (let k = visibleKids(nodeAt(course.tree, q), lv)[0]; k; k = visibleKids(nodeAt(course.tree, q), lv)[0]) q = [...q, k.i]; return q; })}>⏭</NavBtn>
+                  <button type="button" aria-pressed={engineOn} onClick={() => setEngineOn(!engineOn)} title={engineOn ? "Éteindre l'ordinateur" : "Allumer l'ordinateur (Stockfish)"}
+                    className={`rounded-lg px-3 py-2 text-sm font-semibold ${engineOn ? "bg-neon/20 text-neon ring-1 ring-neon/50" : "bg-surface-2 text-muted hover:text-text"}`}>{engineOn ? "Ordi ✓" : "Allumer l'ordi"}</button>
                 </div>
-                {!personal && <p className="text-center text-xs text-muted"><span className="text-win">vert</span> : {game ? "le coup de la partie" : "la suite du cours"} · <span className="text-muted">gris</span> : {game ? "les variantes d'analyse" : "les autres variantes"} · <span style={{ color: "#3b82f6" }}>bleu</span> : le plan · <span className="text-gold">orange</span> : l'idée du coach · cases encadrées : avant-postes (vert), faiblesses (rouge), roi exposé (orange)</p>}
+                {!personal && <p className="text-center text-xs text-muted"><span className="text-win">vert</span> : {game ? "le coup de la partie" : "la suite du cours"} · <span className="text-muted">gris</span> : {game ? "les variantes d'analyse" : "les autres variantes"} · <span style={{ color: "#3b82f6" }}>bleu</span> : le plan · <span className="text-gold">orange</span> : l'idée du coach{engineOn ? <> · <span style={{ color: "#c084fc" }}>violet</span> : le coup de l'ordinateur</> : null} · cases encadrées : avant-postes (vert), faiblesses (rouge), roi exposé (orange)</p>}
                 <p className="hidden text-center text-xs text-muted lg:block">Clavier : ← → pour reculer ou avancer (à un embranchement, tu choisis la suite avec ↑ ↓ puis Entrée) · molette sur l'échiquier pour faire défiler</p>
               </section>
             </div>
             <div className="flex min-w-0 flex-col gap-3">
+              {engineOn && <CourseEngine fen={fen} onBest={setEngBest} onOff={() => setEngineOn(false)} analyseHref={(pv) => {
+                const c = new Chess(); const ucis: string[] = [];
+                for (const s of sans) { try { const m = c.move(s); ucis.push(m.from + m.to + (m.promotion ?? "")); } catch { break; } }
+                return `/analyse?m=${[...ucis, ...pv].join(",")}`;
+              }} />}
               {game && course.game && (
                 <div className="panel p-3">
                   <p className="font-display text-lg font-semibold">{course.game.white} – {course.game.black} <span className="tabular ml-1 text-gold">{course.game.result.replace("1/2-1/2", "½-½")}</span></p>
