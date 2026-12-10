@@ -295,13 +295,13 @@ function CourseView() {
   useEffect(() => { if (course && !personal && !game) void loadModels(course.id).then(setModels); }, [course, personal, game]);
   const modelLine = useMemo(() => (models && tab === "cours" ? lines.find((l) => path.every((v, i) => l.path[i] === v) && models.lines[l.moves]?.length) ?? null : null), [models, tab, lines, path]);
 
-  if (course === undefined) return <main className="arena-app"><PageHeader title="Cours" active="/repertoire" /><p className="p-6 text-sm text-muted">{loadMsg ?? (personal ? "Chargement de ton fichier…" : "Chargement du cours…")}</p></main>;
+  if (course === undefined) return <main className="arena-app"><PageHeader title="Cours" active={personal ? "/repertoire" : "/arme-secrete"} /><p className="p-6 text-sm text-muted">{loadMsg ?? (personal ? "Chargement de ton fichier…" : "Chargement du cours…")}</p></main>;
   if (!course) return (
-    <main className="arena-app"><PageHeader title="Cours" active="/repertoire" />
+    <main className="arena-app"><PageHeader title="Cours" active={personal ? "/repertoire" : "/arme-secrete"} />
       <div className="flex flex-col items-start gap-2 p-6 text-sm text-muted">
         <p>{loadMsg ?? (personal ? "Ce fichier n'est plus dans ton compte." : "Ce cours n'existe pas.")}</p>
         {loadMsg && <button type="button" onClick={() => { setCourse(undefined); setLoadTry((n) => n + 1); }} className="neon-btn rounded-lg px-3 py-1.5 font-semibold">Réessayer</button>}
-        <a href="/repertoire" className="text-neon hover:underline">Retour au répertoire</a>
+        <a href={personal ? "/repertoire" : "/arme-secrete"} className="text-neon hover:underline">{personal ? "Retour au répertoire" : "Retour à l'arme secrète"}</a>
       </div>
     </main>
   );
@@ -312,7 +312,7 @@ function CourseView() {
 
   return (
     <main className="arena-app pb-16">
-      <PageHeader title={course.title} active="/repertoire" />
+      <PageHeader title={course.title} active={personal ? "/repertoire" : "/arme-secrete"} />
       <div className="mx-auto max-w-[1280px] px-3 sm:px-5">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <p className="max-w-3xl text-sm text-muted">{synced ? <b className="text-neon">{synced}</b> : tab === "cours" ? course.intro : ""}</p>

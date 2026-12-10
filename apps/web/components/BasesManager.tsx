@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { BasesDoc, Color, UserBase } from "@chessarena/shared";
-import { baseOpening, guessSide, isGenericName, movesText, parseBasePgn, pgnInfo, sideLabel, BASE_LIMITS } from "../lib/bases";
+import { baseOpening, baseTrunk, guessSide, isGenericName, movesText, parseBasePgn, pgnInfo, sameName, sideLabel, splitChapters, BASE_LIMITS } from "../lib/bases";
 import { loadOpeningBook, type OpeningBook } from "../lib/openingBook";
 import { fetchStudy, saveBases, syncBase, syncStale } from "../lib/lichessSync";
 import { putJson } from "../lib/fetchRetry";
@@ -23,7 +23,7 @@ export function BasesManager({ doc, onChange, progress, adding, setAdding, top, 
   adding: Color | boolean;
   setAdding: (v: Color | boolean) => void;
   /** en tête de chaque colonne : l'arme de ce camp */
-  top: (side: Color) => ReactNode;
+  top?: (side: Color) => ReactNode;
   /** message quand les fichiers ne sont pas encore là (serveur qui se réveille, erreur) */
   status?: ReactNode;
 }) {
@@ -75,41 +75,68 @@ export function BasesManager({ doc, onChange, progress, adding, setAdding, top, 
     if (await saveBases(next)) { onChange(next); setConnectFor(null); setNote({ text: r.added || r.removed ? `${b.name} : ${r.added} ligne${r.added > 1 ? "s" : ""} ajoutée${r.added > 1 ? "s" : ""}, ${r.removed} retirée${r.removed > 1 ? "s" : ""}. Ta progression sur les autres lignes est gardée.` : `${b.name} est à jour.` }); }
   };
 
-  /** Import : chaque source devient un fichier, camp et nom trouvés tout seuls, un seul enregistrement à la fin. */
+  /**
+   * Import : chaque source devient un fichier (une base de chapitres, un fichier par chapitre), camp et nom trouvés
+   * tout seuls. Un chapitre qui correspond à un fichier déjà importé (même nom, ou même ouverture du même camp) le met à
+   * jour au lieu d'en créer un double : la progression est gardée sur les lignes qui n'ont pas changé.
+   */
   const importAll = async (items: Array<{ name: string; read: () => Promise<string>; linked?: string }>) => {
     if (!doc || !items.length) return;
     setBusy(true);
     const made: UserBase[] = [];
+    const updated: Array<{ base: UserBase; added: number; removed: number }> = [];
     const skipped: string[] = [];
+    let bases = [...doc.bases];
     let size = JSON.stringify(doc).length;
     for (const [n, it] of items.entries()) {
       setNote({ text: `Lecture… ${items.length > 1 ? `${n + 1}/${items.length} : ` : ""}${it.name}` });
       try {
-        const pgn = await it.read();
-        const info = pgnInfo(pgn);
-        const r = parseBasePgn(pgn);
-        if (!r.lines.length) { skipped.push(`${it.name} (aucune ligne jouable depuis la position de départ)`); continue; }
-        const side = info.side ?? guessSide(r.lines);
-        const lines = r.lines.map((l) => l.join(" "));
-        const b: UserBase = {
-          id: Math.random().toString(36).slice(2, 10), name: nameFor(info.name ?? it.name, lines, side), side, lines, createdAt: new Date().toISOString(),
-          ...(Object.keys(r.notes).length ? { notes: r.notes } : {}), ...(it.linked ? { source: { lichess: it.linked, syncedAt: new Date().toISOString() } } : {}),
-        };
-        const add = JSON.stringify(b).length + 1;
-        if (size + add > BASES_SPACE) { skipped.push(`${it.name} (plus de place)`); continue; }
-        size += add; made.push(b);
+        const raw = await it.read();
+        const parts = it.linked ? [{ name: null, pgn: raw }] : splitChapters(raw);
+        for (const part of parts) {
+          const label = part.name ?? it.name;
+          const info = pgnInfo(part.pgn);
+          const r = parseBasePgn(part.pgn);
+          if (!r.lines.length) { skipped.push(`${label} (aucune ligne jouable depuis la position de départ)`); continue; }
+          const side = info.side ?? guessSide(r.lines);
+          const lines = r.lines.map((l) => l.join(" "));
+          const notes = Object.keys(r.notes).length ? r.notes : undefined;
+          const trunk = baseTrunk(lines).join(" ");
+          const prev = it.linked ? undefined : bases.find((x) => !x.source && x.side === side && !made.some((m) => m.id === x.id) && !updated.some((u) => u.base.id === x.id)
+            && ((part.name && sameName(x.name, part.name)) || (trunk.split(" ").length >= 6 && baseTrunk(x.lines).join(" ") === trunk)));
+          if (prev) {
+            const next: UserBase = { ...prev, lines, ...(notes ? { notes } : {}) };
+            if (!notes) delete next.notes;
+            const old = new Set(prev.lines);
+            const added = lines.filter((l) => !old.has(l)).length, removed = prev.lines.filter((l) => !lines.includes(l)).length;
+            size += JSON.stringify(next).length - JSON.stringify(prev).length;
+            if (size > BASES_SPACE) { skipped.push(`${label} (plus de place)`); size -= JSON.stringify(next).length - JSON.stringify(prev).length; continue; }
+            bases = bases.map((x) => (x.id === prev.id ? next : x));
+            updated.push({ base: next, added, removed });
+            continue;
+          }
+          const b: UserBase = {
+            id: Math.random().toString(36).slice(2, 10), name: nameFor(info.name ?? label, lines, side), side, lines, createdAt: new Date().toISOString(),
+            ...(notes ? { notes } : {}), ...(it.linked ? { source: { lichess: it.linked, syncedAt: new Date().toISOString() } } : {}),
+          };
+          const add = JSON.stringify(b).length + 1;
+          if (size + add > BASES_SPACE) { skipped.push(`${label} (plus de place)`); continue; }
+          size += add; made.push(b); bases = [...bases, b];
+        }
       } catch (e) {
         skipped.push(`${it.name} (${(e as Error).message})`);
       }
     }
     setBusy(false);
-    if (!made.length) { setNote({ tone: "err", text: `Rien d'importé. ${skipped.join(" · ")}` }); return; }
-    if (await save({ v: 1, bases: [...doc.bases, ...made] })) {
-      setFresh(made.map((b) => b.id)); setAdding(false); setLichessUrl(""); setPaste("");
-      setNote({
-        tone: "ok", open: made.length === 1 ? made[0]!.id : undefined,
-        text: `${made.map((b) => `« ${b.name} » (${sideLabel(b.side)}, ${b.lines.length} ligne${b.lines.length > 1 ? "s" : ""})`).join(", ")} ${made.length > 1 ? "sont rangés" : "est rangé"} dans ta colonne ${made.every((b) => b.side === made[0]!.side) ? sideLabel(made[0]!.side) : "Blancs ou Noirs"}.${skipped.length ? ` Pas importé : ${skipped.join(" · ")}.` : ""}`,
-      });
+    if (!made.length && !updated.length) { setNote({ tone: "err", text: `Rien d'importé. ${skipped.join(" · ")}` }); return; }
+    if (await save({ v: 1, bases })) {
+      setFresh([...made, ...updated.map((u) => u.base)].map((b) => b.id)); setAdding(false); setLichessUrl(""); setPaste("");
+      const plural = (k: number, w: string) => `${k} ${w}${k > 1 ? "s" : ""}`;
+      const texts: string[] = [];
+      if (made.length) texts.push(`${made.length > 1 ? `${made.length} nouveaux fichiers` : "Nouveau fichier"} : ${made.map((b) => `« ${b.name} » (${sideLabel(b.side)}, ${plural(b.lines.length, "ligne")})`).join(", ")}`);
+      if (updated.length) texts.push(`${updated.length > 1 ? `${updated.length} fichiers mis à jour` : "Fichier mis à jour"} : ${updated.map((u) => `« ${u.base.name} » (${plural(u.base.lines.length, "ligne")}${u.added || u.removed ? ` dont ${plural(u.added, "nouvelle")}, ${plural(u.removed, "retirée")}` : ", rien n'a changé"})`).join(", ")} — ta progression est gardée sur les lignes inchangées`);
+      const one = made.length + updated.length === 1 ? (made[0] ?? updated[0]!.base).id : undefined;
+      setNote({ tone: "ok", open: one, text: `${texts.join(". ")}.${skipped.length ? ` Pas importé : ${skipped.join(" · ")}.` : ""}` });
     }
   };
   const onFiles = async (list: FileList | File[] | null) => {
@@ -268,7 +295,7 @@ export function BasesManager({ doc, onChange, progress, adding, setAdding, top, 
                 <span className={`inline-block size-4 rounded-[4px] border border-line ${side === "w" ? "bg-[#E7ECF3]" : "bg-[#1C2233]"}`} aria-hidden />
                 Avec les {sideLabel(side)}
               </h2>
-              {top(side)}
+              {top?.(side)}
               <div className="flex flex-col gap-2">
                 <div className="flex items-baseline justify-between gap-2">
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Tes fichiers {doc ? `(${mine.length})` : ""}</h3>

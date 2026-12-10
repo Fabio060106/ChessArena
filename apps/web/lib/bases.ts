@@ -182,6 +182,31 @@ export function pgnInfo(pgn: string): { name: string | null; side: Color | null;
   return { name, side: w > b ? "w" : b > w ? "b" : null, fromPosition };
 }
 
+/**
+ * Une base de chapitres se range en un fichier par chapitre : dans ChessBase, une « partie » par ouverture, titrée dans
+ * le champ des Blancs (« Najdorf », « Annexe au Benko »…), chacune avec son camp. Une étude Lichess reste un seul
+ * fichier, et une base de vraies parties (deux noms de joueurs) aussi.
+ */
+export function splitChapters(pgn: string): Array<{ name: string | null; pgn: string }> {
+  if (/\[StudyName\s/.test(pgn)) return [{ name: null, pgn }];
+  const games = pgn.split(/\r?\n(?=\[Event\s)/).map((g) => g.trim()).filter((g) => g.length > 0);
+  if (games.length < 2 || games.length > 60) return [{ name: null, pgn }];
+  const tag = (g: string, k: string) => (new RegExp(`\\[${k}\\s+"([^"]*)"\\]`).exec(g)?.[1] ?? "").trim();
+  const empty = (x: string) => !x || x === "?" || x === "-" || x === "??";
+  if (games.filter((g) => empty(tag(g, "Black"))).length < games.length / 2) return [{ name: null, pgn }];
+  return games.map((g) => {
+    const w = tag(g, "White"), b = tag(g, "Black"), ev = tag(g, "Event"), ch = tag(g, "ChapterName");
+    const name = !empty(ch) ? ch : !empty(w) ? (empty(b) ? w : `${w} – ${b}`) : !empty(ev) ? ev : null;
+    return { name, pgn: g };
+  });
+}
+
+/** Nom comparable (sans accents, casse ni ponctuation). */
+export const sameName = (a: string, b: string) => {
+  const n = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  return n(a) === n(b);
+};
+
 /** Le tronc commun d'un fichier : les coups que toutes ses lignes partagent. */
 export function baseTrunk(lines: readonly string[]): string[] {
   if (!lines.length) return [];
@@ -238,7 +263,7 @@ export function baseOpening(lines: readonly string[], book: OpeningBook | null, 
   }
   if (!deepest) return { label: null, trunk };
   const [fam, ...rest] = frenchOpening(deepest.name).split(" : ");
-  const name = rest.length ? `${fam} : ${rest.join(" : ").split(",").map(frSub).join(",")}` : fam!;
+  const name = rest.length ? `${fam} : ${rest.join(" : ").split(",").map(frSub).join(", ")}` : fam!;
   // les coups après la dernière position nommée (au plus deux), qui font la particularité du fichier
   const tail = trunk.length > deepest.ply ? movesText(trunk.slice(0, Math.min(trunk.length, deepest.ply + 3)), deepest.ply) : "";
   return { label: withSystem(tail ? `${name} · ${tail}` : name), trunk };

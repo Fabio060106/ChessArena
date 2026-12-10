@@ -471,3 +471,15 @@ export function migrateGrown(doc: RepertoireDoc, courseId: string, lines: Readon
   }
   return out ? { ...doc, drills: out } : doc;
 }
+
+/** Lignes apprises, lignes à revoir et erreurs de parties à corriger pour un cours ou un fichier (clés « <id>:… », « <id>|… »). */
+export function progressOf(doc: RepertoireDoc | null, id: string, now = Date.now()) {
+  let learned = 0, due = 0, mistakes = 0;
+  for (const [k, d] of Object.entries(doc?.drills ?? {})) {
+    if (!k.startsWith(`${id}:`)) continue;
+    if (d.streak > 0) learned++;
+    if (Date.parse(d.due) <= now) due++;
+  }
+  for (const [k, m] of Object.entries(doc?.mistakes ?? {})) if (k.startsWith(`${id}|`) && Date.parse(m.due) <= now) mistakes++;
+  return { learned, due, mistakes };
+}

@@ -1,4 +1,4 @@
-import { parseBasePgn, baseToCourse, baseOpening, baseTrunk, isGenericName, movesText } from "./bases";
+import { parseBasePgn, baseToCourse, baseOpening, baseTrunk, isGenericName, movesText, sameName, splitChapters } from "./bases";
 import { OpeningBook } from "./openingBook";
 import { chapters, courseLines, invalidMoves } from "./course";
 import { describe, expect, it } from "vitest";
@@ -116,5 +116,19 @@ describe("reconnaître un fichier", () => {
     expect(isGenericName("Base transférable")).toBe(true);
     expect(isGenericName("Base Blancs")).toBe(true);
     expect(isGenericName("Najdorf Qf3")).toBe(false);
+  });
+});
+
+describe("bases de chapitres", () => {
+  const pgn = `[Event "?"]\n[White "Najdorf"]\n[Black "?"]\n[Result "*"]\n\n1. e4 c5 *\n\n[Event "?"]\n[White "Annexe au benko"]\n[Black "?"]\n[Result "*"]\n\n1. d4 Nf6 2. c4 c5 *\n`;
+  it("un fichier par chapitre, nommé par le champ des Blancs", () => {
+    const parts = splitChapters(pgn);
+    expect(parts.map((p) => p.name)).toEqual(["Najdorf", "Annexe au benko"]);
+    expect(linesFromPgn(parts[1]!.pgn).lines.map((l) => l.join(" "))).toEqual(["d4 Nf6 c4 c5"]);
+  });
+  it("une étude Lichess ou une base de vraies parties reste un seul fichier", () => {
+    expect(splitChapters(`[StudyName "X"]\n${pgn}`)).toHaveLength(1);
+    expect(splitChapters(pgn.replace(/\[Black "\?"\]/g, '[Black "Carlsen"]'))).toHaveLength(1);
+    expect(sameName("Défense moderne", "defense  MODERNE")).toBe(true);
   });
 });
