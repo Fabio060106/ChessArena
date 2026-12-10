@@ -5,6 +5,9 @@ import { guessSide, parseBasePgn, pgnInfo, sideLabel, BASE_LIMITS } from "../lib
 import { fetchStudy, saveBases, syncBase, syncStale } from "../lib/lichessSync";
 import { putJson } from "../lib/fetchRetry";
 
+/** place disponible pour tous les fichiers d'un joueur (le serveur accepte 4 Mo) */
+const BASES_SPACE = 4_100_000;
+
 /**
  * Tes fichiers : ta prépa ChessBase (.cbv, .cbh + .cbg) ou PGN, lue telle quelle. Seuls les coups et les variantes
  * comptent : le site te les fait rejouer, toutes, en répétition espacée.
@@ -82,6 +85,42 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
       setBusy(false);
     }
   };
+  /** Import groupé : chaque fichier devient une base, camp détecté pour chacun, un seul enregistrement à la fin. */
+  const importMany = async (groups: File[][], readChessbase: typeof import("../lib/chessbase").readChessbase, isChessbaseName: (n: string) => boolean) => {
+    if (!doc) return;
+    setBusy(true);
+    const made: UserBase[] = [];
+    const skipped: string[] = [];
+    let size = JSON.stringify(doc).length;
+    let full = false;
+    for (const [n, files] of groups.entries()) {
+      const main = files.find((f) => /\.(cbv|cbh|pgn)$/i.test(f.name)) ?? files[0]!;
+      const name = main.name.replace(/\.(pgn|cbv|cbh|cbg|cbp|cbt)$/i, "");
+      setErr(`Lecture des fichiers… ${n + 1}/${groups.length} : ${name}`);
+      try {
+        let pgn: string;
+        if (files.some((f) => isChessbaseName(f.name))) {
+          const data = await Promise.all(files.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) })));
+          pgn = readChessbase(data, BASE_LIMITS.lines, BASE_LIMITS.plies).pgn;
+        } else pgn = await main.text();
+        const info = pgnInfo(pgn);
+        const r = parseBasePgn(pgn);
+        if (!r.lines.length) { skipped.push(`${name} (aucune ligne lisible)`); continue; }
+        const b: UserBase = { id: Math.random().toString(36).slice(2, 10), name: info.name ?? name, side: info.side ?? guessSide(r.lines), lines: r.lines.map((l) => l.join(" ")), createdAt: new Date().toISOString(), ...(Object.keys(r.notes).length ? { notes: r.notes } : {}) };
+        const add = JSON.stringify(b).length + 1;
+        if (full || size + add > BASES_SPACE) { full = true; skipped.push(`${name} (plus de place)`); continue; }
+        size += add;
+        made.push(b);
+      } catch (e) {
+        skipped.push(`${name} (${(e as Error).message})`);
+      }
+    }
+    setBusy(false);
+    if (!made.length) { setErr(`Aucun fichier importé. ${skipped.join(" · ")}`); return; }
+    if (await save({ v: 1, bases: [...doc.bases, ...made] })) {
+      setErr(`${made.length} fichier${made.length > 1 ? "s" : ""} importé${made.length > 1 ? "s" : ""} : ${made.map((b) => `${b.name} (${sideLabel(b.side)}, ${b.lines.length} ligne${b.lines.length > 1 ? "s" : ""})`).join(" · ")}.${skipped.length ? ` Pas importé${skipped.length > 1 ? "s" : ""} : ${skipped.join(" · ")}.` : ""} Vérifie le camp de chacun, puis lance « Séance du jour ».`);
+    }
+  };
   const onFile = async (list: FileList | null) => {
     const all = Array.from(list ?? []);
     if (!all.length) return;
@@ -89,6 +128,13 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
     const { isChessbaseName, readChessbase } = await import("../lib/chessbase");
     const cb = all.filter((f) => isChessbaseName(f.name));
     setLinked(null);
+    // plusieurs fichiers d'un coup : une base par fichier (les .cbh/.cbg/.cbp/.cbt d'une même base vont ensemble)
+    const groups = new Map<string, File[]>();
+    for (const f of all) {
+      const k = /\.(cbh|cbg|cbp|cbt)$/i.test(f.name) ? `cb:${baseName(f.name).toLowerCase()}` : `f:${f.name}`;
+      groups.set(k, [...(groups.get(k) ?? []), f]);
+    }
+    if (groups.size > 1) { await importMany([...groups.values()], readChessbase, isChessbaseName); return; }
     if (!cb.length) {
       const t = await all[0].text();
       loadPgn(t, baseName(all[0].name));
@@ -143,6 +189,7 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
           ))}
         </ul>
         {syncMsg && <p role="status" className="text-[13px] text-muted">{syncMsg}</p>}
+        <p className="text-xs text-muted">Espace utilisé : {Math.max(1, Math.round((JSON.stringify(doc).length / BASES_SPACE) * 100))} % de ton espace de fichiers.</p>
       </>)}
       <p className="text-[13px] text-muted">{doc.bases.length ? "Ajouter un fichier" : "Importe ta prépa telle que tu l'as construite"} : une base ChessBase (.cbv, ou .cbh et .cbg ensemble), une étude Lichess (le lien suffit) ou n'importe quel PGN. Toutes les variantes et sous-variantes sont gardées, et le site te fait rejouer <b>toutes</b> les lignes, pas seulement la principale, en répétition espacée (jusqu'à {BASE_LIMITS.lines} lignes de {BASE_LIMITS.plies} demi-coups). Ton camp est détecté tout seul.</p>
       <div className="flex flex-wrap gap-2">
@@ -153,7 +200,7 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
       </div>
       <label className="flex cursor-pointer flex-wrap items-center gap-2 text-xs text-muted">
         <span className="rounded-lg border border-neon/50 px-3 py-1.5 text-sm font-semibold text-neon hover:bg-neon/10">Choisir un fichier…</span>
-        <span>{picked ?? "ChessBase (.cbv, ou .cbh + .cbg ensemble) ou PGN (Lichess, ChessBase…)"}</span>
+        <span>{picked ?? "ChessBase (.cbv, ou .cbh + .cbg ensemble) ou PGN (Lichess, ChessBase…) : tu peux en choisir plusieurs d'un coup"}</span>
         <input type="file" multiple accept=".pgn,.cbv,.cbh,.cbg,.cbp,.cbt,text/plain" onChange={(e) => { const fs = Array.from(e.target.files ?? []); setPicked(fs.length ? fs.map((f) => f.name).join(", ") : null); void onFile(e.target.files); }} className="sr-only" />
       </label>
       <div className="flex flex-wrap items-center gap-2">
