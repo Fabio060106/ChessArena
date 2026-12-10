@@ -15,7 +15,9 @@ import { Chess } from "chess.js";
 import { useSettings } from "../../../../lib/settings";
 import { asDoc, compareStudyOrder, emptyDoc, migrateGrown, MISTAKE_MASTERED, mistakesOf, pickNewLines, syncMistakes, type RepertoireDoc } from "../../../../lib/repertoire";
 import { loadMasterMeta, masterEval, masterMoves, scoreFor, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
-import { asBases, baseToCourse } from "../../../../lib/bases";
+import { asBases, baseOpening, baseToCourse, isGenericName } from "../../../../lib/bases";
+import { loadOpeningBook } from "../../../../lib/openingBook";
+import type { UserBase } from "@chessarena/shared";
 import { isStale, saveBases, syncBase } from "../../../../lib/lichessSync";
 import { getJson, putJson } from "../../../../lib/fetchRetry";
 import { arrowsAt, chapters, courseLines, courseMistakes, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
@@ -83,13 +85,19 @@ function CourseView() {
         const d = res.data;
         const all = asBases(d?.data);
         const b = all.bases.find((x) => `base-${x.id}` === id);
-        setCourse(b ? baseToCourse(b) : null);
+        // un fichier au nom par défaut (« Base transférable ») prend le nom de son ouverture
+        const show = (base: UserBase) => {
+          const c = baseToCourse(base);
+          setCourse(c);
+          if (isGenericName(base.name)) void loadOpeningBook().then((book) => { const l = baseOpening(base.lines, book, base.side).label; if (l) setCourse((x) => (x && x.id === c.id ? { ...x, title: l } : x)); });
+        };
+        if (b) show(b); else setCourse(null);
         // base connectée à une étude Lichess : on va chercher ses changements en arrière-plan
         if (b && isStale(b)) void syncBase(b).then(async (r) => {
           if ("error" in r) return;
           const next = { v: 1 as const, bases: all.bases.map((x) => (x.id === b.id ? r.base : x)) };
           if (!(await saveBases(next))) return;
-          if (r.added || r.removed) { setCourse(baseToCourse(r.base)); setSynced(`Ton étude Lichess a changé : ${r.added} ligne${r.added > 1 ? "s" : ""} ajoutée${r.added > 1 ? "s" : ""}, ${r.removed} retirée${r.removed > 1 ? "s" : ""}.`); }
+          if (r.added || r.removed) { show(r.base); setSynced(`Ton étude Lichess a changé : ${r.added} ligne${r.added > 1 ? "s" : ""} ajoutée${r.added > 1 ? "s" : ""}, ${r.removed} retirée${r.removed > 1 ? "s" : ""}.`); }
         });
       });
       return;

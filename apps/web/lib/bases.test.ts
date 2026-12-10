@@ -1,4 +1,5 @@
-import { parseBasePgn, baseToCourse } from "./bases";
+import { parseBasePgn, baseToCourse, baseOpening, baseTrunk, isGenericName, movesText } from "./bases";
+import { OpeningBook } from "./openingBook";
 import { chapters, courseLines, invalidMoves } from "./course";
 import { describe, expect, it } from "vitest";
 import { basePositions, guessSide, linesFromPgn, pgnInfo } from "./bases";
@@ -92,5 +93,28 @@ describe("études Lichess", () => {
   it("lit le nom, le camp et les chapitres ignorés", () => {
     expect(pgnInfo(study)).toEqual({ name: "Mon répertoire", side: "w", fromPosition: 1 });
     expect(linesFromPgn(study).lines.map((l) => l.join(" "))).toEqual(["e4 c5 Nf3 d6 d4", "e4 c5 Nf3 Nc6 d4"]);
+  });
+});
+
+describe("reconnaître un fichier", () => {
+  const book = new OpeningBook([
+    ["rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -", "B20", "Sicilian Defense", 2],
+    ["rnbqkb1r/1p2pppp/p2p1n2/8/3NP3/2N5/PPP2PPP/R1BQKB1R w KQkq -", "B90", "Sicilian Defense: Najdorf Variation", 10],
+  ]);
+  const najdorf = "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Qf3";
+  const lines = [`${najdorf} e5 Nf5 g6`, `${najdorf} g6 h3 Bg7`, `${najdorf} Nbd7 g4`];
+  it("nomme l'ouverture par son tronc commun et les coups qui la distinguent", () => {
+    expect(baseTrunk(lines).join(" ")).toBe(najdorf);
+    expect(baseOpening(lines, book).label).toBe("Défense sicilienne : variante Najdorf · 6.Df3");
+    expect(movesText(najdorf.split(" "))).toBe("1.e4 c5 2.Cf3 d6 3.d4 cxd4 4.Cxd4 Cf6 5.Cc3 a6 6.Df3");
+    expect(baseOpening(["e4 e5", "d4 d5"], book).label).toBeNull();
+    // un système : nos coups sont les mêmes contre tout, ils complètent le nom
+    expect(baseOpening(["e4 c5 Nf3 d6 Bb5+", "e4 c5 Nf3 Nc6 Bb5", "e4 c5 Nf3 e6 c3"], book, "w").label).toBe("Défense sicilienne · 2.Cf3");
+    expect(baseOpening(["e4 c5 Nc3 d6 f4", "e4 c5 Nc3 Nc6 f4 g6"], book, "w").label).toBe("Défense sicilienne · 2.Cc3 … 3.f4");
+  });
+  it("repère les noms par défaut qui ne disent rien du contenu", () => {
+    expect(isGenericName("Base transférable")).toBe(true);
+    expect(isGenericName("Base Blancs")).toBe(true);
+    expect(isGenericName("Najdorf Qf3")).toBe(false);
   });
 });

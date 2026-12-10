@@ -3,6 +3,7 @@ import type { RepNode, Tree } from "./repertoire";
 import type { BaseNote, BasesDoc, Color, UserBase } from "@chessarena/shared";
 import type { Course, CourseNode } from "./course";
 import type { RepertoireDef } from "./repertoireBook";
+import { frenchOpening, type OpeningBook } from "./openingBook";
 
 /**
  * Bases d'ouvertures du joueur : il importe un PGN (export ChessBase, Lichess, Chessable…) avec toutes ses variantes ;
@@ -179,6 +180,68 @@ export function pgnInfo(pgn: string): { name: string | null; side: Color | null;
   const w = (pgn.match(/\[Orientation\s+"white"\]/gi) ?? []).length, b = (pgn.match(/\[Orientation\s+"black"\]/gi) ?? []).length;
   const fromPosition = (pgn.match(/\[FEN\s+"[^"]*"\]/g) ?? []).filter((f) => !f.includes("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq")).length;
   return { name, side: w > b ? "w" : b > w ? "b" : null, fromPosition };
+}
+
+/** Le tronc commun d'un fichier : les coups que toutes ses lignes partagent. */
+export function baseTrunk(lines: readonly string[]): string[] {
+  if (!lines.length) return [];
+  let trunk = lines[0]!.split(" ");
+  for (const l of lines) {
+    const s = l.split(" ");
+    let k = 0; while (k < trunk.length && k < s.length && trunk[k] === s[k]) k++;
+    trunk = trunk.slice(0, k);
+    if (!k) break;
+  }
+  return trunk;
+}
+
+/** Un nom qui ne dit rien du contenu (nom par défaut d'une base ChessBase, d'une étude…). */
+export function isGenericName(name: string): boolean {
+  return /^\s*(base[ _-]?transf[ée]rable|transferable[ _-]?database|base( (blancs|noirs|\d+))?|nouvelle base|new database|database|untitled|sans titre|r[ée]pertoire|repertoire|study|[ée]tude|chapter \d+|\d+)\s*$/i.test(name);
+}
+
+const SUB: Array<[RegExp, string]> = [[/^(.+) Variation$/, "variante $1"], [/^(.+) Attack$/, "attaque $1"], [/^(.+) Gambit$/, "gambit $1"], [/^(.+) Defense$/, "défense $1"], [/^(.+) System$/, "système $1"], [/^(.+) Line$/, "ligne $1"]];
+const frSub = (x: string) => { const t = x.trim(); for (const [re, to] of SUB) if (re.test(t)) return t.replace(re, to); return t; };
+const PIECE_FR: Record<string, string> = { N: "C", B: "F", R: "T", Q: "D", K: "R" };
+const fr = (san: string) => san.replace(/[NBRQK]/g, (c) => PIECE_FR[c]!);
+/** « 1.e4 c5 2.Cf3 » (notation française), à partir d'un demi-coup donné. */
+export function movesText(sans: readonly string[], from = 0): string {
+  return sans.slice(from).map((m, j) => { const i = from + j; return i % 2 === 0 ? `${i / 2 + 1}.${fr(m)}` : j === 0 ? `${Math.floor(i / 2) + 1}…${fr(m)}` : fr(m); }).join(" ");
+}
+
+/**
+ * L'ouverture d'un fichier, pour le reconnaître parmi les autres : la variante la plus précise du livre d'ouvertures sur
+ * son tronc commun, puis les coups qui le distinguent (« Défense sicilienne : variante Najdorf · 6.Df3 »).
+ */
+export function baseOpening(lines: readonly string[], book: OpeningBook | null, side?: Color): { label: string | null; trunk: string[] } {
+  const trunk = baseTrunk(lines);
+  // nos coups joués dans toutes les lignes après le tronc (un système : 1.d4 puis 2.Ff4 contre tout)
+  const system: string[] = [];
+  if (side) {
+    const split = lines.map((l) => l.split(" "));
+    for (let i = trunk.length; i < 12 && system.length < 2; i++) {
+      if ((i % 2 === 0) !== (side === "w")) continue;
+      const at = new Set(split.filter((l) => l.length > i).map((l) => l[i]));
+      if (at.size !== 1) break;
+      const m = [...at][0]!;
+      system.push(i % 2 === 0 ? `${i / 2 + 1}.${fr(m)}` : `${Math.floor(i / 2) + 1}…${fr(m)}`);
+    }
+  }
+  const withSystem = (label: string) => (system.length ? `${label} … ${system.join(" ")}` : label);
+  if (!book || !trunk.length) return { label: null, trunk };
+  const c = new Chess();
+  let deepest: { name: string; ply: number } | null = null;
+  for (let i = 0; i < trunk.length; i++) {
+    try { c.move(trunk[i]!); } catch { break; }
+    const e = book.lookup(c.fen());
+    if (e) deepest = { name: e.name, ply: i + 1 };
+  }
+  if (!deepest) return { label: null, trunk };
+  const [fam, ...rest] = frenchOpening(deepest.name).split(" : ");
+  const name = rest.length ? `${fam} : ${rest.join(" : ").split(",").map(frSub).join(",")}` : fam!;
+  // les coups après la dernière position nommée (au plus deux), qui font la particularité du fichier
+  const tail = trunk.length > deepest.ply ? movesText(trunk.slice(0, Math.min(trunk.length, deepest.ply + 3)), deepest.ply) : "";
+  return { label: withSystem(tail ? `${name} · ${tail}` : name), trunk };
 }
 
 /** Le camp du répertoire : celui qui a le moins de choix à ses propres coups (l'adversaire, lui, a toutes les variantes). */

@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { BasesDoc, Color, UserBase } from "@chessarena/shared";
-import { guessSide, parseBasePgn, pgnInfo, sideLabel, BASE_LIMITS } from "../lib/bases";
+import { baseOpening, guessSide, isGenericName, movesText, parseBasePgn, pgnInfo, sideLabel, BASE_LIMITS } from "../lib/bases";
+import { loadOpeningBook, type OpeningBook } from "../lib/openingBook";
 import { fetchStudy, saveBases, syncBase, syncStale } from "../lib/lichessSync";
 import { putJson } from "../lib/fetchRetry";
 
@@ -18,6 +19,16 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
   const [busy, setBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  // le livre d'ouvertures sert à reconnaître chaque fichier (« Défense sicilienne : variante Najdorf · 6.Df3 »)
+  const [book, setBook] = useState<OpeningBook | null>(null);
+  useEffect(() => { void loadOpeningBook().then(setBook); }, []);
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  /** le nom à donner à un fichier importé : le sien s'il dit quelque chose, sinon l'ouverture reconnue */
+  const nameFor = (raw: string | null | undefined, lines: string[], side: Color) => {
+    const nm = (raw ?? "").trim();
+    if (nm && !isGenericName(nm)) return nm.slice(0, 60);
+    return baseOpening(lines, book, side).label ?? (nm || `Base ${sideLabel(side)}`);
+  };
   const save = async (next: BasesDoc) => {
     setBusy(true); setErr(null);
     const r = await putJson("/api/bases", next, () => setErr("Le serveur se réveille, enregistrement en cours (jusqu'à une minute)…"));
@@ -28,7 +39,7 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
   const create = async () => {
     const { lines, notes, errors, games } = parseBasePgn(form.pgn);
     if (!lines.length) { setErr("Aucune ligne lisible dans ce PGN (position de départ standard requise)."); return; }
-    const b: UserBase = { id: Math.random().toString(36).slice(2, 10), name: form.name.trim() || `Base ${sideLabel(form.side)}`, side: form.side, lines: lines.map((l) => l.join(" ")), createdAt: new Date().toISOString(), ...(Object.keys(notes).length ? { notes } : {}), ...(linked ? { source: { lichess: linked, syncedAt: new Date().toISOString() } } : {}) };
+    const b: UserBase = { id: Math.random().toString(36).slice(2, 10), name: nameFor(form.name, lines.map((l) => l.join(" ")), form.side), side: form.side, lines: lines.map((l) => l.join(" ")), createdAt: new Date().toISOString(), ...(Object.keys(notes).length ? { notes } : {}), ...(linked ? { source: { lichess: linked, syncedAt: new Date().toISOString() } } : {}) };
     if (await save({ v: 1, bases: [...(doc?.bases ?? []), b] })) {
       setForm({ name: "", side: form.side, pgn: "" });
       setErr(`Fichier importé : ${lines.length} ligne${lines.length > 1 ? "s" : ""} tirée${lines.length > 1 ? "s" : ""} de ${games} partie${games > 1 ? "s" : ""}${errors ? ` (${errors} variante${errors > 1 ? "s" : ""} illisible${errors > 1 ? "s" : ""} ignorée${errors > 1 ? "s" : ""})` : ""}.`);
@@ -110,7 +121,8 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
         const info = pgnInfo(pgn);
         const r = parseBasePgn(pgn);
         if (!r.lines.length) { skipped.push(`${name} (aucune ligne lisible)`); continue; }
-        const b: UserBase = { id: Math.random().toString(36).slice(2, 10), name: info.name ?? name, side: info.side ?? guessSide(r.lines), lines: r.lines.map((l) => l.join(" ")), createdAt: new Date().toISOString(), ...(Object.keys(r.notes).length ? { notes: r.notes } : {}) };
+        const side = info.side ?? guessSide(r.lines);
+        const b: UserBase = { id: Math.random().toString(36).slice(2, 10), name: nameFor(info.name ?? name, r.lines.map((l) => l.join(" ")), side), side, lines: r.lines.map((l) => l.join(" ")), createdAt: new Date().toISOString(), ...(Object.keys(r.notes).length ? { notes: r.notes } : {}) };
         const add = JSON.stringify(b).length + 1;
         if (full || size + add > BASES_SPACE) { full = true; skipped.push(`${name} (plus de place)`); continue; }
         size += add;
@@ -172,6 +184,8 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
             const learned = Math.min(pr.learned, b.lines.length);
             const pct = b.lines.length ? Math.round((learned / b.lines.length) * 100) : 0;
             const href = `/repertoire/cours/base-${b.id}#seance`;
+            const op = baseOpening(b.lines, book, b.side);
+            const title = isGenericName(b.name) && op.label ? op.label : b.name;
             return (
               <li key={b.id} className={`panel relative flex flex-col gap-2 p-4 transition hover:border-neon/60 ${fresh.includes(b.id) ? "border-neon/70 shadow-[0_0_0_1px_rgba(34,211,238,.35)]" : ""}`}>
                 <div className="flex items-center gap-2 text-xs text-muted">
@@ -179,10 +193,16 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
                   <span>Avec les {sideLabel(b.side)}</span>
                   {b.source?.lichess && <span className="rounded-full bg-surface-2 px-2 py-0.5">Lichess · à jour {ago(b.source.syncedAt)}</span>}
                   {fresh.includes(b.id) && <span className="rounded-full bg-neon/15 px-2 py-0.5 font-semibold text-neon">Nouveau</span>}
-                  <button type="button" onClick={() => { setMenuFor(menuFor === b.id ? null : b.id); setConfirmDel(null); setConnectFor(null); }} aria-expanded={menuFor === b.id} aria-label={`Options de ${b.name}`} className="relative z-10 ml-auto rounded-md px-1.5 text-base leading-none text-muted hover:bg-surface-2 hover:text-text">⋯</button>
+                  <button type="button" onClick={() => { setMenuFor(menuFor === b.id ? null : b.id); setConfirmDel(null); setConnectFor(null); }} aria-expanded={menuFor === b.id} aria-label={`Options de ${title}`} className="relative z-10 ml-auto rounded-md px-1.5 text-base leading-none text-muted hover:bg-surface-2 hover:text-text">⋯</button>
                 </div>
                 {/* toute la carte ouvre la séance : un fichier importé se rejoue à tout moment */}
-                <a href={href} className="font-display text-lg font-semibold leading-tight after:absolute after:inset-0 after:content-['']">{b.name}</a>
+                <a href={href} className="font-display text-lg font-semibold leading-tight after:absolute after:inset-0 after:content-['']">{title}</a>
+                {(op.label && op.label !== title || op.trunk.length > 0) && (
+                  <p className="-mt-1 text-xs leading-snug text-muted">
+                    {op.label && op.label !== title && <span className="block font-semibold text-gold">{op.label}</span>}
+                    {op.trunk.length > 0 && <span className="line-clamp-2" title={movesText(op.trunk)}>{movesText(op.trunk)}</span>}
+                  </p>
+                )}
                 <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Lignes apprises">
                   <div className="h-full rounded-full bg-win" style={{ width: `${pct}%` }} />
                 </div>
@@ -197,6 +217,15 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
                       <span className="text-muted">Je joue :</span>
                       {(["w", "b"] as const).map((c) => <button key={c} type="button" aria-pressed={b.side === c} onClick={() => b.side !== c && setSide(b, c)} className={`rounded-lg border px-2 py-1 font-semibold ${b.side === c ? "border-neon/60 bg-neon/10 text-neon" : "border-line text-muted hover:text-text"}`}>les {sideLabel(c)}</button>)}
                     </div>
+                    {renaming?.id === b.id ? (
+                      <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); const nm = renaming.name.trim(); if (nm) void save({ v: 1, bases: doc.bases.map((x) => (x.id === b.id ? { ...x, name: nm.slice(0, 60) } : x)) }).then((ok) => ok && setRenaming(null)); }}>
+                        <input autoFocus value={renaming.name} onChange={(e) => setRenaming({ id: b.id, name: e.target.value })} maxLength={60} placeholder="ex. Najdorf 6.Df3" aria-label="Nouveau nom du fichier" className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1 text-xs" />
+                        <button type="submit" disabled={!renaming.name.trim() || busy} className="rounded-lg border border-neon/50 px-2 py-0.5 font-semibold text-neon disabled:opacity-50">Renommer</button>
+                        <button type="button" onClick={() => setRenaming(null)} className="text-muted hover:text-text">Annuler</button>
+                      </form>
+                    ) : (
+                      <button type="button" onClick={() => setRenaming({ id: b.id, name: title })} className="self-start text-muted hover:text-text hover:underline">Renommer ce fichier</button>
+                    )}
                     {b.source?.lichess ? (
                       <div className="flex flex-wrap items-center gap-2 text-muted">
                         <span>Connecté à <a href={b.source.lichess.startsWith("http") ? b.source.lichess : `https://${b.source.lichess}`} target="_blank" rel="noreferrer" className="text-neon hover:underline">son étude Lichess</a> : les changements arrivent tout seuls.</span>
