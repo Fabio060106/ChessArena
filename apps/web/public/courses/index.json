@@ -4,16 +4,16 @@
    "id": "london",
    "title": "Le système de Londres",
    "side": "w",
-   "lines": 641,
-   "positions": 8651,
+   "lines": 604,
+   "positions": 13588,
    "pitch": "Un répertoire complet avec les Blancs : 1.d4 et 2.Ff4 contre toutes les défenses."
   },
   {
    "id": "noirs",
    "title": "Répertoire noir : Sicilienne …e6 et gambit Benko",
    "side": "b",
-   "lines": 639,
-   "positions": 3038,
+   "lines": 586,
+   "positions": 13909,
    "pitch": "Un répertoire complet avec les Noirs, construit sur ce que tu joues déjà."
   }
  ]

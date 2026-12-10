@@ -6,7 +6,7 @@ import { courseLines } from "../../lib/course.ts";
 const DIR = new URL("../../public/courses/", import.meta.url).pathname;
 const courses = [];
 for (const f of readdirSync(DIR).sort()) {
-  if (!f.endsWith(".json") || f === "index.json") continue;
+  if (!f.endsWith(".json") || f === "index.json" || f.endsWith(".models.json")) continue;
   const c = JSON.parse(readFileSync(DIR + f, "utf8"));
   if (c.kind === "game") continue;
   let positions = 0;

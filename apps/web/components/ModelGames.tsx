@@ -137,7 +137,7 @@ function ModelViewer({ pick, models, side, onBack }: { pick: Pick; models: Cours
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start">
       <div className="min-w-0 max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:-mx-3 max-lg:border-b max-lg:border-line max-lg:bg-ink max-lg:px-3 max-lg:pb-2 lg:sticky lg:top-3">
-        <section className="mx-auto flex w-full flex-col gap-2 max-w-[min(100%,40dvh)] sm:max-w-[min(100%,52dvh)] lg:max-w-[min(100%,max(320px,calc(100dvh_-_240px)))]">
+        <section className="mx-auto flex w-full flex-col gap-2 max-w-[min(100%,40dvh)] sm:max-w-[min(100%,52dvh)] lg:max-w-[min(100%,max(320px,calc(100dvh_-_310px)))]">
           <GameBoard fen={steps[at]!.fen} serverFen={steps[at]!.fen} orientation={side} myColor={side} interactive={false} myTurn={false}
             lastMove={steps[at]!.uci} premoves={[]} theme={settings.boardTheme} pieceSet={settings.pieceSet} palette={settings.palette} coordinates={settings.coordinates}
             autoQueen onMove={() => false} onCancelPremoves={() => {}} />

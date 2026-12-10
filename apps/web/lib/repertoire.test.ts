@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import type { RepertoireGame } from "@chessarena/shared";
-import { compareStudyOrder, mistakesOf, pickNewLines, reviewMistake, syncMistakes, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
+import { compareStudyOrder, migrateGrown, mistakesOf, pickNewLines, reviewMistake, syncMistakes, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
 
 const g = (pgn: string, color: "w" | "b", outcome: RepertoireGame["outcome"], i = 0): RepertoireGame => ({
   gameId: `g${i}-${pgn.length}`, endedAt: new Date(2026, 10, 1 + i).toISOString(), color, opponent: "papa", outcome, timeControl: "blitz_3_0", pgn,
@@ -174,5 +174,25 @@ describe("erreurs de répertoire", () => {
     doc = reviewMistake(doc, "noirs|e4", true, later);
     doc = reviewMistake(doc, "noirs|e4", true, later);
     expect(doc.mistakes!["noirs|e4"]!.due).toBe(new Date(later.getTime() + 3 * 86_400_000).toISOString());
+  });
+});
+
+describe("cours approfondi", () => {
+  it("la progression d'une ligne passe à ses prolongements, et on reprend là où elle s'arrêtait", () => {
+    const old = { streak: 2, due: "2026-12-20T00:00:00.000Z", ok: 2, fail: 0, last: "2026-12-01T00:00:00.000Z" };
+    const doc: RepertoireDoc = { ...emptyDoc(), drills: { "noirs:e4 c5 Nf3 e6": old, "london:d4 d5": old } };
+    const lines = [
+      { key: "noirs:e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6", moves: "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6" },
+      { key: "noirs:e4 c5 Nf3 e6 c3 Nf6", moves: "e4 c5 Nf3 e6 c3 Nf6" },
+      { key: "noirs:d4 Nf6", moves: "d4 Nf6" },
+    ];
+    const next = migrateGrown(doc, "noirs", lines);
+    expect(Object.keys(next.drills!).sort()).toEqual(["london:d4 d5", "noirs:e4 c5 Nf3 e6 c3 Nf6", "noirs:e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6"]);
+    expect(next.drills!["noirs:e4 c5 Nf3 e6 c3 Nf6"]).toMatchObject({ streak: 2, due: old.due, grown: 4 });
+    expect(migrateGrown(next, "noirs", lines)).toBe(next);
+    // reprise : pas depuis le début, mais à la fin de l'ancienne ligne (le coup adverse suivant se joue sous nos yeux)
+    expect(drillStart(lines[0]!, lines, next, "b")).toBe(4);
+    // une fois la ligne rejouée, elle redevient une ligne comme les autres
+    expect(reviewLine(next, lines[0]!.key, true).drills![lines[0]!.key]!.grown).toBeUndefined();
   });
 });

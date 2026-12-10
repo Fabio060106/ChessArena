@@ -16,12 +16,14 @@ function playSan(fen: string, san: string): { fen: string; uci: string } | null 
 
 /** Révision d'une liste de lignes : lecture la première fois, puis on rejoue nos coups de mémoire (répétition espacée). */
 export type DrillLine = { key: string; rep: string; name: string; moves: string; note: string };
-export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s: string) => s }: {
+export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s: string) => s, afterLine }: {
   lines: DrillLine[]; color: Color; doc: RepertoireDoc; update: (f: (d: RepertoireDoc) => RepertoireDoc) => void; onDone: () => void;
   /** toutes les lignes du cours : le début déjà su par d'autres lignes se joue tout seul */
   context?: ReadonlyArray<{ key: string; moves: string }>;
   /** affichage des coups (ex. notation française) */
   fmt?: (san: string) => string;
+  /** en fin de ligne : un lien de plus (ex. les parties modèles de cette ligne) */
+  afterLine?: (line: DrillLine) => React.ReactNode;
 }) {
   const [settings] = useSettings();
   const order = useMemo(() => drillOrder(lines, doc), [lines]); // l'ordre est figé pour la séance
@@ -58,10 +60,10 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
   const worked = (i: number, m: string) => { const pre = [...sans.slice(0, i), m].join(" "); return pool.some((l) => (l.moves === pre || l.moves.startsWith(pre + " ")) && !!doc.drills?.[l.key]); };
   const moveLabel = (i: number, m: string) => (i % 2 === 0 ? `${i / 2 + 1}.${fmt(m)}` : `${Math.floor(i / 2) + 1}…${fmt(m)}`);
   const lastBranch = phase === "play" && ply > 0 && branches.has(ply - 1) ? ply - 1 : null;
-  const status = cur ? (doc.drills?.[cur.key] ? "révision" : "nouvelle ligne") : "";
+  const status = cur ? (doc.drills?.[cur.key]?.grown !== undefined ? "ligne prolongée" : doc.drills?.[cur.key] ? "révision" : "nouvelle ligne") : "";
   // première fois : on lit la ligne ; ensuite on la joue de mémoire
   // une sous-ligne reprend directement à son embranchement, en lecture comme en jeu : le début est déjà su
-  useEffect(() => { const read = !!cur && !doc.drills?.[cur.key]; setPhase(read ? "read" : "play"); setPly(skip); setErrors(0); setFirstMiss(null); setWrong(null); }, [idx]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const read = !!cur && (!doc.drills?.[cur.key] || doc.drills[cur.key]!.grown !== undefined); setPhase(read ? "read" : "play"); setPly(skip); setErrors(0); setFirstMiss(null); setWrong(null); }, [idx]); // eslint-disable-line react-hooks/exhaustive-deps
   // les coups de l'adversaire se jouent tout seuls
   useEffect(() => {
     if (phase !== "play" || wrong) return;
@@ -126,7 +128,7 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
                   <p className="mt-1 text-muted">Chaque réponse a sa propre ligne : elles arrivent dans tes prochaines séances.</p>
                 </div>
               )}
-              {skip > 0 && <p className="mt-2 text-[13px] text-muted">Le début jusqu'à <b className="text-text">{moveLabel(skip - 1, sans[skip - 1]!)}</b> est déjà su : la ligne reprend à son embranchement. ◀ pour revoir le début.</p>}
+              {skip > 0 && <p className="mt-2 text-[13px] text-muted">Le début jusqu'à <b className="text-text">{moveLabel(skip - 1, sans[skip - 1]!)}</b> est déjà su : {doc.drills?.[cur.key]?.grown !== undefined ? "la ligne a été prolongée, voici la suite à apprendre" : "la ligne reprend à son embranchement"}. ◀ pour revoir le début.</p>}
               {cur.note && <p className="mt-2 border-l-2 border-gold/50 pl-2 font-serif text-[14px] leading-relaxed">{cur.note}</p>}
               <button type="button" onClick={() => { setPly(skip); setPhase("play"); }} className="neon-btn mt-3 w-full rounded-lg px-3 py-2 text-sm font-semibold">Je l'ai lue : à moi de la jouer</button>
             </>
@@ -145,7 +147,7 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
                 </div>
               )}
               {skip > 0 && ply <= skip + 1 && (
-                <p className="mt-1 text-xs text-muted">Début joué pour toi jusqu'au {Math.floor(skip / 2) + 1}<sup>e</sup> coup : tu le sais déjà par tes autres lignes{doc.drills?.[cur.key]?.miss !== undefined ? ", et on reprend juste avant ta dernière erreur" : ""}.{" "}
+                <p className="mt-1 text-xs text-muted">Début joué pour toi jusqu'au {Math.floor(skip / 2) + 1}<sup>e</sup> coup : {doc.drills?.[cur.key]?.grown !== undefined ? "tu le sais déjà, et cette ligne a été prolongée : voici la suite" : "tu le sais déjà par tes autres lignes"}{doc.drills?.[cur.key]?.miss !== undefined ? ", et on reprend juste avant ta dernière erreur" : ""}.{" "}
                   <button type="button" onClick={() => { setPly(0); setErrors(0); setFirstMiss(null); setWrong(null); }} className="font-semibold text-neon hover:underline">Rejouer depuis le début</button>
                 </p>
               )}
@@ -165,6 +167,7 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
             <>
               <p className={`mt-2 text-sm font-semibold ${errors === 0 ? "text-win" : "text-gold"}`}>{errors === 0 ? "Ligne jouée sans faute ✓ : prochaine révision plus tard." : `${errors} erreur${errors > 1 ? "s" : ""} : la ligne reviendra demain.`}</p>
               {cur.note && <p className="mt-2 border-l-2 border-gold/50 pl-2 font-serif text-[14px] leading-relaxed">{cur.note}</p>}
+              {afterLine?.(cur)}
               <div className="mt-3 flex flex-wrap gap-2">
                 {idx + 1 < order.length && <button type="button" onClick={() => setIdx(idx + 1)} className="neon-btn flex-1 rounded-lg px-3 py-2 text-sm font-semibold">Ligne suivante</button>}
                 {idx + 1 >= order.length && <p className="w-full text-sm font-semibold text-win">Séance terminée : {order.length} ligne{order.length > 1 ? "s" : ""} travaillée{order.length > 1 ? "s" : ""}. Reviens demain, le site te redemandera ce qu'il faut revoir.</p>}

@@ -73,6 +73,8 @@ export interface LineDrill {
   streak: number; due: string; ok: number; fail: number; last: string | null;
   /** demi-coup de la première erreur à la dernière révision ratée (la prochaine fois, on reprend juste avant) */
   miss?: number;
+  /** la ligne a été prolongée dans le cours : ses `grown` premiers demi-coups sont sus, la suite est à lire puis à jouer */
+  grown?: number;
 }
 /**
  * Une erreur de répertoire tirée de tes parties : la position où tu as quitté le cours, le coup joué et celui du cours.
@@ -371,7 +373,10 @@ export function drillStart(line: { key: string; moves: string }, lines: Readonly
     const known = d.miss !== undefined ? Math.min(k, d.miss) : k;
     if (known > shared) shared = known;
   }
-  const miss = doc.drills?.[line.key]?.miss;
+  const own = doc.drills?.[line.key];
+  // ligne prolongée : son ancien parcours est su, on reprend là où elle s'arrêtait
+  if (own?.grown !== undefined && own.grown > shared) shared = own.grown;
+  const miss = own?.miss;
   let start = miss !== undefined ? Math.min(shared, Math.max(0, miss - 2)) : shared;
   // il faut qu'il reste au moins un de nos coups à jouer
   const lastMine = sans.map((_, i) => i).filter((i) => (i % 2 === 0) === (color === "w")).pop() ?? 0;
@@ -441,4 +446,26 @@ export function mistakesOf(doc: RepertoireDoc, courseId: string, now = new Date(
   const due = own.filter((c) => Date.parse(c.due) <= t).sort((a, b) => a.streak - b.streak || b.times - a.times || Date.parse(a.due) - Date.parse(b.due));
   const later = own.filter((c) => Date.parse(c.due) > t).sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
   return { all: own, due, later, mastered: own.filter((c) => c.streak >= MISTAKE_MASTERED).length };
+}
+
+/**
+ * Quand un cours est approfondi, ses lignes s'allongent et changent de clé (« <id>:<coups> ») : la progression d'une
+ * ancienne ligne passe à la ou les lignes qui la prolongent, avec la même date de révision. Le début est su ; la suite
+ * sera lue puis jouée à la prochaine révision. Rend le même document si rien ne change.
+ */
+export function migrateGrown(doc: RepertoireDoc, courseId: string, lines: ReadonlyArray<{ key: string; moves: string }>): RepertoireDoc {
+  const drills = doc.drills ?? {};
+  const keys = new Set(lines.map((l) => l.key));
+  let out: Record<string, LineDrill> | null = null;
+  for (const [k, d] of Object.entries(drills)) {
+    if (!k.startsWith(`${courseId}:`) || keys.has(k)) continue;
+    const moves = k.slice(courseId.length + 1);
+    const longer = lines.filter((l) => l.moves.startsWith(moves + " ") && !drills[l.key]);
+    if (!longer.length) continue;
+    out ??= { ...drills };
+    const plies = moves.split(" ").length;
+    for (const l of longer) out[l.key] = { ...d, grown: d.grown !== undefined ? Math.min(d.grown, plies) : plies };
+    delete out[k];
+  }
+  return out ? { ...doc, drills: out } : doc;
 }

@@ -13,7 +13,7 @@ import { MasterTable } from "../../../../components/MasterTable";
 import { RefGames } from "../../../../components/MasterExplorer";
 import { Chess } from "chess.js";
 import { useSettings } from "../../../../lib/settings";
-import { asDoc, compareStudyOrder, emptyDoc, MISTAKE_MASTERED, mistakesOf, pickNewLines, syncMistakes, type RepertoireDoc } from "../../../../lib/repertoire";
+import { asDoc, compareStudyOrder, emptyDoc, migrateGrown, MISTAKE_MASTERED, mistakesOf, pickNewLines, syncMistakes, type RepertoireDoc } from "../../../../lib/repertoire";
 import { loadMasterMeta, masterEval, masterMoves, scoreFor, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
 import { asBases, baseToCourse } from "../../../../lib/bases";
 import { isStale, saveBases, syncBase } from "../../../../lib/lichessSync";
@@ -208,9 +208,11 @@ function CourseView() {
   }, [today]);
   useEffect(() => {
     if (!autoSession || !docReady || !lines.length) return;
+    // la progression des lignes prolongées doit d'abord passer aux nouvelles lignes
+    if (course && !personal && migrateGrown(doc, course.id, lines) !== doc) return;
     setAutoSession(false);
     startSession();
-  }, [autoSession, docReady, lines.length, startSession]);
+  }, [autoSession, docReady, lines, startSession, course, personal, doc]);
 
   // « pas encore couvert » : seulement les coups adverses qui valent d'être préparés — joués par les maîtres
   // (au moins 8 parties) et pas clairement mauvais selon l'évaluation précalculée quand elle existe
@@ -235,6 +237,11 @@ function CourseView() {
     return () => { live = false; };
   }, [rawGaps, course]);
 
+  // cours approfondi : la progression des anciennes lignes passe à leurs prolongements (rien n'est perdu)
+  useEffect(() => {
+    if (!docReady || !course || personal || !lines.length) return;
+    if (migrateGrown(doc, course.id, lines) !== doc) update((d) => migrateGrown(d, course.id, lines));
+  }, [docReady, course, personal, lines, doc, update]);
   // tes erreurs de répertoire dans tes parties deviennent des exercices qui reviennent les jours suivants
   const foundMistakes = useMemo(() => (course && !personal && !game && games.length ? courseMistakes(course, games, lv) : []), [course, personal, game, games, lv]);
   useEffect(() => {
@@ -487,7 +494,11 @@ function CourseView() {
             onSynced={() => loadRep(false)} onTrain={() => setTab("erreurs")} />
         )}
         {tab === "rejouer" && drillOn && drillCustom && <p className="mb-2 text-sm text-muted"><b className="text-text">{drillCustom.title}</b> · {drillCustom.lines.length} ligne{drillCustom.lines.length > 1 ? "s" : ""}</p>}
-        {tab === "rejouer" && drillOn && <LineDrill key={drillCustom?.title ?? drillChapter} lines={drillLines} context={lines} color={side} doc={doc} update={update} onDone={() => { setDrillOn(false); setDrillCustom(null); }} fmt={frSan} />}
+        {tab === "rejouer" && drillOn && <LineDrill key={drillCustom?.title ?? drillChapter} lines={drillLines} context={lines} color={side} doc={doc} update={update} onDone={() => { setDrillOn(false); setDrillCustom(null); }} fmt={frSan}
+          afterLine={(l) => {
+            const n = models?.lines[l.moves]?.length ?? 0;
+            return n ? <button type="button" onClick={() => { setModelFocus(l.moves); setDrillOn(false); setDrillCustom(null); setTab("plans"); window.scrollTo({ top: 0 }); }} className="mt-2 text-left text-sm font-semibold text-neon hover:underline">Voir comment de forts joueurs mènent la suite : {n} partie{n > 1 ? "s" : ""} modèle{n > 1 ? "s" : ""} →</button> : null;
+          }} />}
 
         <p className="mt-6 text-xs text-muted">{course.source}</p>
       </div>
