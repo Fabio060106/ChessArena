@@ -1,0 +1,81 @@
+"use client";
+import { useEffect, useState, type ReactNode } from "react";
+
+/**
+ * L'écran d'entraînement : un grand échiquier, rien d'autre. En haut, une fine barre de progression, la croix pour
+ * quitter, et deux boutons discrets (les infos de la ligne, le plein écran). Les infos restent cachées tant qu'on ne
+ * les demande pas : le joueur s'entraîne dans les meilleures conditions.
+ */
+export function FocusShell({ progress, onExit, board, controls, panel, overlay, flash }: {
+  /** avancement de la séance, de 0 à 1 */
+  progress: number;
+  onExit: () => void;
+  board: ReactNode;
+  /** boutons sous l'échiquier (icônes) */
+  controls?: ReactNode;
+  /** infos de la ligne, sur demande */
+  panel?: ReactNode;
+  /** au-dessus de l'échiquier (fin de séance…) */
+  overlay?: ReactNode;
+  /** retour visuel : bon coup, erreur */
+  flash?: "ok" | "bad" | null;
+}) {
+  const [info, setInfoState] = useState(false);
+  const [full, setFull] = useState(false);
+  useEffect(() => { try { setInfoState(localStorage.getItem("arena.focusInfo") === "1"); } catch { /* rien */ } }, []);
+  const setInfo = (v: boolean) => { setInfoState(v); try { localStorage.setItem("arena.focusInfo", v ? "1" : "0"); } catch { /* rien */ } };
+  // la page derrière ne défile plus
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onFs = () => setFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onFs);
+    return () => { document.body.style.overflow = prev; document.removeEventListener("fullscreenchange", onFs); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); };
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && info) setInfo(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [info]); // eslint-disable-line react-hooks/exhaustive-deps
+  const toggleFull = () => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    else void document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  const ring = flash === "bad" ? "ring-4 ring-danger/70" : flash === "ok" ? "ring-4 ring-win/70" : "ring-0";
+  return (
+    <div className="fixed inset-0 z-[100] flex flex-col bg-ink" role="dialog" aria-label="Entraînement">
+      <div className="flex h-11 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)]">
+        <button type="button" onClick={onExit} aria-label="Quitter l'entraînement" title="Quitter" className="grid size-8 place-items-center rounded-lg text-lg text-muted hover:bg-surface-2 hover:text-text">✕</button>
+        <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Avancement de la séance">
+          <div className="h-full rounded-full bg-neon transition-all duration-500" style={{ width: `${Math.round(progress * 100)}%` }} />
+        </div>
+        {panel && <button type="button" onClick={() => setInfo(!info)} aria-pressed={info} aria-label="Infos de la ligne" title="Infos de la ligne" className={`grid size-8 place-items-center rounded-lg text-base ${info ? "bg-neon/15 text-neon" : "text-muted hover:bg-surface-2 hover:text-text"}`}>ⓘ</button>}
+        <button type="button" onClick={toggleFull} aria-pressed={full} aria-label={full ? "Quitter le plein écran" : "Plein écran"} title={full ? "Quitter le plein écran" : "Plein écran"} className="grid size-8 place-items-center rounded-lg text-base text-muted hover:bg-surface-2 hover:text-text">{full ? "⤡" : "⤢"}</button>
+      </div>
+      <div className="flex min-h-0 flex-1 items-center justify-center gap-4 px-3">
+        <div className="relative w-[min(100%,calc(100dvh_-_120px))] min-w-0">
+          <div className={`rounded-md transition-shadow duration-300 ${ring}`}>{board}</div>
+          {overlay && <div className="absolute inset-0 z-10 grid place-items-center bg-ink/60 p-4 backdrop-blur-[2px]">{overlay}</div>}
+        </div>
+        {info && panel && (
+          <aside className="hidden max-h-full w-[380px] shrink-0 flex-col gap-3 overflow-y-auto py-2 lg:flex" aria-label="Infos de la ligne">{panel}</aside>
+        )}
+      </div>
+      <div className="flex h-14 shrink-0 items-center justify-center gap-2 px-3 pb-[env(safe-area-inset-bottom)]">{controls}</div>
+      {info && panel && (
+        <div className="fixed inset-x-0 bottom-0 z-20 max-h-[45dvh] overflow-y-auto rounded-t-2xl border-t border-line bg-ink p-3 shadow-2xl lg:hidden">
+          <div className="mb-2 flex justify-end"><button type="button" onClick={() => setInfo(false)} className="text-sm text-muted">Fermer ✕</button></div>
+          <div className="flex flex-col gap-3">{panel}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Bouton d'icône sous l'échiquier. */
+export function FocusBtn({ label, onClick, disabled, children, primary }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode; primary?: boolean }) {
+  return (
+    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick}
+      className={`h-10 min-w-12 rounded-lg px-4 text-base font-semibold disabled:opacity-30 ${primary ? "neon-btn" : "bg-surface-2 text-muted hover:text-text"}`}>{children}</button>
+  );
+}

@@ -59,10 +59,6 @@ function CourseView() {
   const [masters, setMasters] = useState<MasterMove[]>([]);
   const [doc, setDoc] = useState<RepertoireDoc>(emptyDoc);
   const [docReady, setDocReady] = useState(false);
-  // nombre de lignes nouvelles par séance, gardé sur cet appareil
-  const [perSession, setPerSessionState] = useState(5);
-  useEffect(() => { try { const v = Number(localStorage.getItem("arena.newPerSession")); if ([5, 10, 20].includes(v)) setPerSessionState(v); } catch { /* rien */ } }, []);
-  const setPerSession = (v: number) => { setPerSessionState(v); try { localStorage.setItem("arena.newPerSession", String(v)); } catch { /* rien */ } };
   const [drillOn, setDrillOn] = useState(false);
   const [drillChapter, setDrillChapter] = useState<string>("all");
   const dirty = useRef(false);
@@ -227,10 +223,13 @@ function CourseView() {
       .sort((a, b) => Date.parse(doc.drills![a.key]!.due) - Date.parse(doc.drills![b.key]!.due));
     const freshAll = lines.filter((l) => !doc.drills?.[l.key]);
     // les sous-lignes d'abord, puis retour au coup principal et on enchaîne : c'est le site qui gère l'ordre
-    const fresh = pickNewLines(freshAll, perSession, rank);
+    // pas de limite : après les révisions, toutes les lignes nouvelles à la suite ; on s'arrête quand on veut
+    const fresh = pickNewLines(freshAll, freshAll.length, rank);
     const next = lines.map((l) => doc.drills?.[l.key]?.due).filter((d): d is string => !!d && Date.parse(d) > now).sort()[0];
-    return { due: due.slice(0, SESSION_DUE), dueAll: due.length, fresh, freshAll: freshAll.length, next };
-  }, [lines, doc.drills, rank, perSession]);
+    // les lignes ratées passent en premier (le site garde tes erreurs en mémoire)
+    const failed = due.filter((l) => { const d = doc.drills![l.key]!; return d.streak === 0 && d.fail > 0; }).length;
+    return { due, failed, fresh, freshAll: freshAll.length, next };
+  }, [lines, doc.drills, rank]);
   // le parcours : les chapitres dans l'ordre où le site les fait travailler (sous-lignes d'abord, ligne principale ensuite)
   const route = useMemo(() => {
     const nextKey = today.fresh[0]?.key;
@@ -470,23 +469,18 @@ function CourseView() {
             ) : <p className="text-sm text-muted">{waking ? "Le serveur se réveille, ça peut prendre jusqu'à une minute…" : "Chargement de ta progression…"}</p>) : today.due.length + today.fresh.length > 0 ? (
               <>
                 <div className="flex flex-wrap gap-2 text-sm">
-                  {today.due.length > 0 && <span className="rounded-lg bg-gold/10 px-3 py-1.5"><b className="text-gold">{today.due.length}</b> ligne{today.due.length > 1 ? "s" : ""} à revoir</span>}
-                  {today.fresh.length > 0 && <span className="rounded-lg bg-neon/10 px-3 py-1.5"><b className="text-neon">{today.fresh.length}</b> nouvelle{today.fresh.length > 1 ? "s" : ""} ligne{today.fresh.length > 1 ? "s" : ""} à apprendre</span>}
+                  {today.failed > 0 && <span className="rounded-lg bg-danger/10 px-3 py-1.5"><b className="text-danger">{today.failed}</b> ligne{today.failed > 1 ? "s" : ""} ratée{today.failed > 1 ? "s" : ""} à reprendre</span>}
+                  {today.due.length - today.failed > 0 && <span className="rounded-lg bg-gold/10 px-3 py-1.5"><b className="text-gold">{today.due.length - today.failed}</b> ligne{today.due.length - today.failed > 1 ? "s" : ""} à revoir</span>}
+                  {today.fresh.length > 0 && <span className="rounded-lg bg-neon/10 px-3 py-1.5"><b className="text-neon">{today.fresh.length}</b> nouvelle{today.fresh.length > 1 ? "s" : ""} ligne{today.fresh.length > 1 ? "s" : ""} à découvrir</span>}
                 </div>
-                <button type="button" onClick={() => startSession()} className="neon-btn self-start rounded-xl px-6 py-3 text-base font-semibold">Lancer la séance ({today.due.length + today.fresh.length} ligne{today.due.length + today.fresh.length > 1 ? "s" : ""})</button>
-                <p className="text-sm text-muted">Une ligne nouvelle se lit d'abord une fois, puis tu la rejoues de mémoire : l'échiquier joue les coups adverses. Le site te la redemande au bon moment : plus tard si tu la sais, dès demain si tu t'es trompé.{today.dueAll > today.due.length ? ` Il te reste ${today.dueAll - today.due.length} lignes à revoir : relance une séance après celle-ci.` : ""}</p>
+                <button type="button" onClick={() => startSession()} className="neon-btn self-start rounded-xl px-6 py-3 text-base font-semibold">{today.due.length ? "Commencer la séance" : "Continuer à apprendre"}</button>
+                <p className="text-sm text-muted">Pas de limite : {today.due.length ? "d'abord ce que tu as raté et ce qui est à revoir, puis " : ""}les lignes nouvelles à la suite, à ton rythme. Arrête quand tu veux (✕), tout est gardé. Le site te redemande chaque ligne au bon moment : plus tard si tu la sais, dès demain si tu t&apos;es trompé.</p>
               </>
             ) : (
               <>
                 <p className="text-sm"><b className="text-win">Tout est à jour.</b> {today.next ? `Prochaine révision ${dueLabel(today.next)}.` : ""} {lines.length ? `Tu connais les ${lines.length} lignes.` : ""}</p>
                 {missed > 0 && <button type="button" onClick={() => { setDrillChapter("erreurs"); setDrillCustom(null); setDrillOn(true); }} className="neon-btn self-start rounded-xl px-5 py-2.5 text-sm font-semibold">Revoir les lignes ratées ({missed})</button>}
               </>
-            )}
-            {docReady && today.freshAll > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-                <span>{today.freshAll - today.fresh.length > 0 ? `Encore ${today.freshAll - today.fresh.length} ligne${today.freshAll - today.fresh.length > 1 ? "s" : ""} à découvrir après cette séance.` : "Toutes les lignes restantes sont dans cette séance."} Nouvelles lignes par séance :</span>
-                {[5, 10, 20].map((v) => <Chip key={v} on={perSession === v} onClick={() => setPerSession(v)}>{v}</Chip>)}
-              </div>
             )}
             {docReady && route.length > 1 && (
               <div className="text-sm">
@@ -527,9 +521,8 @@ function CourseView() {
                     <Stat value={mist.mastered} label="maîtrisées" tone={mist.mastered ? "text-win" : undefined} />
                   </div>
                   {mist.due.length > 0
-                    ? <button type="button" onClick={() => setMistOn(mist.due.slice(0, MISTAKES_PER_SESSION))} className="neon-btn self-start rounded-xl px-6 py-3 text-base font-semibold">Corriger mes erreurs ({Math.min(mist.due.length, MISTAKES_PER_SESSION)})</button>
+                    ? <button type="button" onClick={() => setMistOn(mist.due)} className="neon-btn self-start rounded-xl px-6 py-3 text-base font-semibold">Corriger mes erreurs ({mist.due.length})</button>
                     : <p className="text-sm"><b className="text-win">Rien à revoir aujourd&apos;hui.</b> {mist.later[0] ? `Prochaine erreur à revoir ${dueLabel(mist.later[0].due)}.` : ""}</p>}
-                  {mist.due.length > MISTAKES_PER_SESSION && <p className="text-xs text-muted">Encore {mist.due.length - MISTAKES_PER_SESSION} après cette séance : les plus fréquentes passent en premier.</p>}
                 </>
               ) : (
                 <p className="text-sm text-muted">Aucune erreur pour l&apos;instant{games.length ? " : dans tes parties récentes, tu as suivi ton répertoire jusqu'au bout ou c'est ton adversaire qui en est sorti." : "."} {!games.length && <button type="button" onClick={() => setTab("parties")} className="font-semibold text-neon hover:underline">Connecte tes parties Lichess →</button>}</p>
@@ -571,8 +564,6 @@ function CourseView() {
   );
 }
 
-const SESSION_DUE = 25;
-const MISTAKES_PER_SESSION = 15;
 function Stat({ value, label, tone }: { value: number; label: string; tone?: string }) {
   return <div className="rounded-lg bg-surface-2/60 p-3"><div className={`font-display text-2xl font-semibold tabular ${tone ?? ""}`}>{value}</div><div className="text-xs text-muted">{label}</div></div>;
 }

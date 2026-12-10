@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Chess } from "chess.js";
 import type { Color } from "@chessarena/shared";
 import { GameBoard } from "./GameBoard";
+import { FocusBtn, FocusShell } from "./FocusShell";
 import { useSettings } from "../lib/settings";
 import { drillOrder, drillStart, reviewLine, START, turnOf, type RepertoireDoc } from "../lib/repertoire";
 
@@ -90,13 +91,27 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
   }, [phase, chain, idx, order, errors]);
   useEffect(() => { if (!prev) return; const t = setTimeout(() => setPrev(null), 6000); return () => clearTimeout(t); }, [prev]);
 
+  // lecture au clavier : ← → pour parcourir la ligne, Entrée pour la jouer
+  useEffect(() => {
+    if (phase !== "read") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") { e.preventDefault(); setPly((p) => Math.min(sans.length, p + 1)); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); setPly((p) => Math.max(0, p - 1)); }
+      else if (e.key === "Enter") { e.preventDefault(); setPly(skip); setPhase("play"); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phase, sans.length, skip]);
+
   if (!cur) return <div className="panel p-5 text-center text-sm text-muted">Pas de ligne à réviser. <button type="button" onClick={onDone} className="text-neon underline">Retour</button></div>;
   // (au changement de ligne, l'ancien numéro de coup peut dépasser la nouvelle ligne pendant un rendu)
   const at = Math.min(ply, steps.length - 1);
   const fen = steps[at]!.fen;
   const expected = at === ply ? steps[ply + 1] : undefined;
   const onMove = (from: string, to: string) => {
-    if (phase !== "play" || wrong || !expected) return false;
+    if (phase !== "play" || !expected) return false;
+    // après une erreur, on rejoue le bon coup (flèche verte) pour continuer
+    if (wrong) { if (expected.uci!.slice(0, 4) === from + to) { setWrong(null); setPly((p) => p + 1); return true; } return false; }
     if (expected.uci!.slice(0, 4) === from + to) { setPly((p) => p + 1); return true; }
     setErrors((e) => e + 1);
     setFirstMiss((m) => m ?? ply);
@@ -104,23 +119,35 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
     return false;
   };
   const numbered = sans.map((s, i) => (i % 2 === 0 ? `${i / 2 + 1}.${fmt(s)}` : fmt(s)));
+  const last = idx + 1 >= order.length;
+  const board = (
+    <GameBoard fen={fen} serverFen={fen} orientation={color} myColor={color} interactive={phase === "play" && !!expected && turnOf(fen) === color} myTurn
+      lastMove={steps[at]!.uci} premoves={[]} theme={settings.boardTheme} pieceSet={settings.pieceSet} palette={settings.palette} coordinates={settings.coordinates}
+      autoQueen onMove={onMove} onCancelPremoves={() => {}}
+      arrows={wrong && expected ? [{ from: expected.uci!.slice(0, 2), to: expected.uci!.slice(2, 4), color: "#22c55e" }] : []} />
+  );
+  const controls = phase === "read" ? (
+    <>
+      <FocusBtn label="Coup précédent" disabled={ply === 0} onClick={() => setPly((p) => p - 1)}>◀</FocusBtn>
+      <FocusBtn label="Coup suivant" disabled={ply >= sans.length} onClick={() => setPly((p) => p + 1)}>▶</FocusBtn>
+      <FocusBtn primary label="À moi de jouer la ligne" onClick={() => { setPly(skip); setPhase("play"); }}>À moi</FocusBtn>
+    </>
+  ) : phase === "play" && !wrong && expected && turnOf(fen) === color ? (
+    <FocusBtn label="Je ne sais plus : montre-moi le coup" onClick={() => { setErrors((e) => e + 1); setFirstMiss((m) => m ?? ply); setWrong(expected.san); }}>?</FocusBtn>
+  ) : phase === "end" && !(chain && !last) ? (
+    last ? null : <FocusBtn primary label="Ligne suivante" onClick={() => setIdx(idx + 1)}>▶▶</FocusBtn>
+  ) : null;
+  const overlay = phase === "end" && last ? (
+    <div className="panel flex max-w-sm flex-col items-center gap-3 p-5 text-center">
+      <p className="font-display text-xl font-semibold">Séance terminée</p>
+      <p className="text-sm text-muted">{order.length} ligne{order.length > 1 ? "s" : ""} travaillée{order.length > 1 ? "s" : ""}. Les lignes ratées reviendront demain.</p>
+      <button type="button" onClick={onDone} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">Retour</button>
+    </div>
+  ) : null;
+  const flash = wrong ? "bad" as const : phase === "end" && errors === 0 ? "ok" as const : null;
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_440px] lg:items-start">
-      <div className="min-w-0 max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:-mx-2 max-lg:border-b max-lg:border-line max-lg:bg-ink max-lg:px-2 max-lg:pb-1.5 max-lg:pt-1">
-        <section data-board className="mx-auto flex w-full flex-col gap-1.5 max-w-[min(100%,42dvh)] sm:max-w-[min(100%,50dvh)] lg:max-w-[min(100%,max(320px,calc(100dvh_-_230px)))]">
-          <GameBoard fen={fen} serverFen={fen} orientation={color} myColor={color} interactive={phase === "play" && !wrong && !!expected && turnOf(fen) === color} myTurn
-            lastMove={steps[at]!.uci} premoves={[]} theme={settings.boardTheme} pieceSet={settings.pieceSet} palette={settings.palette} coordinates={settings.coordinates}
-            autoQueen onMove={onMove} onCancelPremoves={() => {}}
-            arrows={wrong && expected ? [{ from: expected.uci!.slice(0, 2), to: expected.uci!.slice(2, 4), color: "#22c55e" }] : []} />
-          {phase === "read" && (
-            <div className="flex gap-1.5">
-              <button type="button" className="flex-1 rounded-lg bg-surface-2 py-1.5 text-muted disabled:opacity-30" disabled={ply === 0} onClick={() => setPly((p) => p - 1)} aria-label="Coup précédent">◀</button>
-              <button type="button" className="flex-1 rounded-lg bg-surface-2 py-1.5 text-muted disabled:opacity-30" disabled={ply >= sans.length} onClick={() => setPly((p) => p + 1)} aria-label="Coup suivant">▶</button>
-            </div>
-          )}
-        </section>
-      </div>
-      <aside className="flex min-w-0 flex-col gap-3" aria-label="Révision de la théorie">
+    <FocusShell progress={(idx + (phase === "end" ? 1 : 0)) / Math.max(1, order.length)} onExit={onDone} board={board} controls={controls} overlay={overlay} flash={flash}
+      panel={<>
         <div className="panel p-3">
           {prev && <p className={`mb-1.5 rounded-md px-2 py-1 text-xs font-semibold ${prev.errors ? "bg-gold/10 text-gold" : "bg-win/10 text-win"}`}>Ligne précédente : {prev.errors ? `${prev.errors} erreur${prev.errors > 1 ? "s" : ""}, elle reviendra demain` : "sans faute ✓"}</p>}
           <div className="flex items-baseline justify-between gap-2">
@@ -209,8 +236,6 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
             ))}
           </ul>
         </div>
-      </aside>
-    </div>
+</>} />
   );
 }
-

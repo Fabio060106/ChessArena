@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import type { Color } from "@chessarena/shared";
 import { GameBoard } from "./GameBoard";
+import { FocusBtn, FocusShell } from "./FocusShell";
 import { useSettings } from "../lib/settings";
 import { reviewMistake, type MistakeCard, type RepertoireDoc } from "../lib/repertoire";
 import { frSan, moveNumber, visibleKids, type Course, type CourseNode } from "../lib/course";
@@ -59,11 +60,14 @@ export function MistakeTrainer({ items, course, color, update, onDone }: {
   if (!cur) {
     const total = items.length;
     return (
-      <div className="panel flex flex-col items-center gap-3 p-6 text-center">
-        <p className="font-display text-xl font-semibold">Séance terminée</p>
-        <p className="text-sm text-muted">{firstTry} erreur{firstTry > 1 ? "s" : ""} corrigée{firstTry > 1 ? "s" : ""} du premier coup sur {total}.{missed ? ` Les ${missed} ratée${missed > 1 ? "s" : ""} reviennent dès demain.` : ""} Les autres reviendront dans quelques jours, pour que le bon coup tienne.</p>
-        <button type="button" onClick={onDone} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">Retour</button>
-      </div>
+      <FocusShell progress={1} onExit={onDone} board={<GameBoard fen={new Chess().fen()} serverFen={new Chess().fen()} orientation={color} myColor={color} interactive={false} myTurn={false} lastMove={null} premoves={[]} theme={settings.boardTheme} pieceSet={settings.pieceSet} palette={settings.palette} coordinates={settings.coordinates} autoQueen onMove={() => false} onCancelPremoves={() => {}} />}
+        overlay={
+          <div className="panel flex max-w-sm flex-col items-center gap-3 p-5 text-center">
+            <p className="font-display text-xl font-semibold">Séance terminée</p>
+            <p className="text-sm text-muted">{firstTry} erreur{firstTry > 1 ? "s" : ""} corrigée{firstTry > 1 ? "s" : ""} du premier coup sur {total}.{missed ? ` Les ${missed} ratée${missed > 1 ? "s" : ""} reviennent dès demain.` : ""} Les autres reviendront dans quelques jours, pour que le bon coup tienne.</p>
+            <button type="button" onClick={onDone} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">Retour</button>
+          </div>
+        } />
     );
   }
   if (!pos) return <div className="panel p-4 text-sm text-muted">Position illisible. <button type="button" className="text-neon underline" onClick={next}>Suivante</button></div>;
@@ -98,17 +102,16 @@ export function MistakeTrainer({ items, course, color, update, onDone }: {
   };
 
   const progress = Math.round((100 * idx) / queue.length);
+  const board = (
+    <GameBoard fen={shown?.fen ?? pos.fen} serverFen={shown?.fen ?? pos.fen} orientation={color} myColor={color} interactive={state !== "ok"} myTurn
+      lastMove={shown?.last ?? pos.last} premoves={[]} theme={settings.boardTheme} pieceSet={settings.pieceSet} palette={settings.palette} coordinates={settings.coordinates}
+      autoQueen onMove={onMove} onCancelPremoves={() => {}}
+      arrows={state === "wrong" && expectedUci ? [{ ...expectedUci, color: "#22c55e" }] : []} />
+  );
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-start">
-      <div className="min-w-0 max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:-mx-2 max-lg:border-b max-lg:border-line max-lg:bg-ink max-lg:px-2 max-lg:pb-1.5 max-lg:pt-1">
-        <section className="mx-auto flex w-full flex-col gap-1.5 max-w-[min(100%,42dvh)] sm:max-w-[min(100%,50dvh)] lg:max-w-[min(100%,max(320px,calc(100dvh_-_230px)))]">
-          <GameBoard fen={shown?.fen ?? pos.fen} serverFen={shown?.fen ?? pos.fen} orientation={color} myColor={color} interactive={state !== "ok"} myTurn
-            lastMove={shown?.last ?? pos.last} premoves={[]} theme={settings.boardTheme} pieceSet={settings.pieceSet} palette={settings.palette} coordinates={settings.coordinates}
-            autoQueen onMove={onMove} onCancelPremoves={() => {}}
-            arrows={state === "wrong" && expectedUci ? [{ ...expectedUci, color: "#22c55e" }] : []} />
-        </section>
-      </div>
-      <div className="flex min-w-0 flex-col gap-3">
+    <FocusShell progress={progress / 100} onExit={onDone} board={board} flash={state === "wrong" ? "bad" : state === "ok" ? "ok" : null}
+      controls={state === "ok" ? <FocusBtn primary label="Position suivante" onClick={next}>▶▶</FocusBtn> : null}
+      panel={<>
         <div className="panel p-4">
           <div className="flex items-baseline justify-between gap-2 text-xs text-muted">
             <span>{cur.retry ? "Deuxième essai" : `Erreur ${Math.min(idx + 1, items.length)} sur ${items.length}`}</span>
@@ -137,7 +140,6 @@ export function MistakeTrainer({ items, course, color, update, onDone }: {
           )}
         </div>
         <p className="text-xs text-muted">Chaque erreur revient les jours suivants (1, 3, 7, 21 puis 60 jours) tant que tu ne la corriges pas du premier coup ; après 3 réussites d&apos;affilée, elle est maîtrisée.</p>
-      </div>
-    </div>
+</>} />
   );
 }

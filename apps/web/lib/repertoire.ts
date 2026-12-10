@@ -347,13 +347,15 @@ export function reviewLine(doc: RepertoireDoc, key: string, ok: boolean, now = n
   return { ...doc, drills: { ...(doc.drills ?? {}), [key]: next } };
 }
 
-/** Ordre de révision : d'abord les lignes jamais vues ou à revoir, la plus en retard en premier. */
+/** Ordre de révision : d'abord les lignes à revoir (les ratées en tête, puis la plus en retard), puis les nouvelles. */
 export function drillOrder<T extends { key: string }>(lines: readonly T[], doc: RepertoireDoc, now = new Date()): Array<T & { status: "new" | "due" | "later"; dueIn: number }> {
+  // les lignes ratées à la dernière révision passent avant les autres révisions
+  const failedFirst = (k: string) => { const d = doc.drills?.[k]; return d && d.streak === 0 && d.fail > 0 ? 0 : 1; };
   return lines.map((l) => {
     const d = doc.drills?.[l.key];
     const dueIn = d ? Math.ceil((new Date(d.due).getTime() - now.getTime()) / 86_400_000) : 0;
     return { ...l, status: !d ? "new" as const : dueIn <= 0 ? "due" as const : "later" as const, dueIn };
-  }).sort((a, b) => ({ due: 0, new: 1, later: 2 }[a.status] - { due: 0, new: 1, later: 2 }[b.status]) || a.dueIn - b.dueIn);
+  }).sort((a, b) => ({ due: 0, new: 1, later: 2 }[a.status] - { due: 0, new: 1, later: 2 }[b.status]) || failedFirst(a.key) - failedFirst(b.key) || a.dueIn - b.dueIn);
 }
 
 /**
