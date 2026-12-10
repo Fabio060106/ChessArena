@@ -580,19 +580,14 @@ function GameText({ parent, path, start, current, onPick, root, side, depth }: {
 }
 
 /**
- * Notation comme dans ChessBase : la ligne principale en gras se lit d'un trait ; chaque variante s'insère juste après
- * le coup qu'elle remplace, en retrait et entre crochets [ ], les sous-variantes entre parenthèses, puis la ligne
- * reprend avec son numéro de coup (6…e5 [6…g6 7.h3] 7.Cf5). Les premiers coups différents d'un répertoire (1.e4, 1.d4…)
- * forment des sections, comme les chapitres d'une base.
+ * Notation comme dans ChessBase : tous les coups à la suite, dans un seul texte. La ligne principale est en gras ; chaque
+ * variante s'insère juste après le coup qu'elle remplace, entre crochets [ ] (puis parenthèses pour les sous-variantes),
+ * et la ligne reprend avec son numéro de coup : 6…g6 [6…e6 7.g4 (7.Fe2 Fe7) 7…Fe7] 7.h3.
  */
-function Notation({ parent, path, first, current, onPick, depth, level, root, side, solo }: { parent: CourseNode; path: number[]; first: number; current: number[]; onPick: (p: number[]) => void; depth: number; level: number; root: CourseNode; side: Color; solo?: boolean }) {
-  const top = visibleKids(parent, level);
-  if (depth === 0 && !solo && top.length > 1) {
-    return <>{top.map((_, j) => <div key={j} className={j ? "mt-4 border-t border-line/60 pt-3" : ""}><Notation parent={parent} path={path} first={j} current={current} onPick={onPick} depth={0} level={level} root={root} side={side} solo /></div>)}</>;
-  }
+function Notation({ parent, path, first, current, onPick, depth, level, root, side }: { parent: CourseNode; path: number[]; first: number; current: number[]; onPick: (p: number[]) => void; depth: number; level: number; root: CourseNode; side: Color }) {
   const isCur = (q: number[]) => q.length === current.length && q.every((v, i) => v === current[i]);
   const out: ReactNode[] = [];
-  let par = parent, pp = path, k = top[first], fresh = true, sep = false;
+  let par = parent, pp = path, k = visibleKids(parent, level)[first], fresh = true, sep = false;
   for (let guard = 0; k && guard < 600; guard++) {
     const node = k.node;
     const np = [...pp, k.i];
@@ -602,10 +597,8 @@ function Notation({ parent, path, first, current, onPick, depth, level, root, si
     const note = node.c && depth > 0 && node.c.length > 120 ? `${node.c.slice(0, node.c.lastIndexOf(" ", 110))}…` : node.c;
     out.push(
       <Fragment key={key}>
-        {node.t && (depth === 0
-          ? <span className="mb-0.5 mt-3 block font-sans text-[11px] font-bold uppercase tracking-wide text-neon first:mt-0">{node.t}</span>
-          : <>{sep ? " " : ""}<span className="font-sans text-[12px] font-semibold text-neon">{node.t} :</span></>)}
-        {sep || (node.t && depth > 0) ? " " : ""}
+        {sep ? " " : ""}
+        {node.t && <><span className="font-sans text-[12px] font-semibold text-neon">{node.t} :</span>{" "}</>}
         <button type="button" data-current={isCur(np)} onClick={() => onPick(np)}
           className={`rounded-sm px-[1px] font-sans text-[14px] leading-7 ${node.e ? "font-normal italic text-muted" : depth === 0 ? "font-bold" : "font-normal"} ${isCur(np) ? "bg-neon/25 text-neon" : "hover:bg-surface-2"}`}>
           {moveNumber(np.length - 1, fresh || !!node.t)}{frSan(node.m)}{node.n ?? ""}
@@ -622,17 +615,18 @@ function Notation({ parent, path, first, current, onPick, depth, level, root, si
     );
     sep = true;
     fresh = !!node.c || !!node.d;
-    // le coup principal d'un embranchement : ses variantes suivent, puis la ligne reprend avec son numéro
-    if (sibs[0]?.i === k.i && sibs.length > 1 && !(solo && pp === path)) {
-      const alts = sibs.slice(1).map((_, j) => (
-        <Notation key={j} parent={par} path={pp} first={j + 1} current={current} onPick={onPick} depth={depth + 1} level={level} root={root} side={side} />
-      ));
-      if (depth < 3) {
-        out.push(<div key={`${key}-vars`} className={depth === 0 ? "my-1 pl-5" : "my-0.5 pl-4"}>{alts.map((a, j) => <div key={j} className={depth === 0 ? "text-text" : "text-text/90"}>{depth === 0 ? "[" : "("}{a}{depth === 0 ? "]" : ")"}</div>)}</div>);
-        sep = false;
-      } else {
-        out.push(<Fragment key={`${key}-vars`}>{alts.map((a, j) => <Fragment key={j}>{" ("}{a}{")"}</Fragment>)}</Fragment>);
-      }
+    // le coup principal d'un embranchement : ses variantes suivent, puis la ligne reprend avec son numéro de coup
+    if (sibs[0]?.i === k.i && sibs.length > 1) {
+      const [o, c] = depth === 0 ? ["[", "]"] : ["(", ")"];
+      out.push(
+        <Fragment key={`${key}-vars`}>
+          {sibs.slice(1).map((_, j) => (
+            <span key={j} className={depth === 0 ? "text-text" : "text-text/85"}>
+              {" "}{o}<Notation parent={par} path={pp} first={j + 1} current={current} onPick={onPick} depth={depth + 1} level={level} root={root} side={side} />{c}
+            </span>
+          ))}
+        </Fragment>,
+      );
       fresh = true;
     }
     par = node; pp = np; k = visibleKids(node, level)[0]!;
