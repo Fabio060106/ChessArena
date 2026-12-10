@@ -43,6 +43,12 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
   // le tronc commun avec les lignes déjà sues se joue tout seul ; on reprend avant la dernière erreur de la ligne
   const skip = useMemo(() => (cur ? drillStart(cur, context ?? lines, doc, color) : 0), [cur?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [wrong, setWrong] = useState<string | null>(null);
+  // enchaîner : la ligne suivante se lance dès qu'une ligne est terminée (réglage gardé sur l'appareil)
+  const [chain, setChainState] = useState(true);
+  useEffect(() => { try { setChainState(localStorage.getItem("arena.drillChain") !== "0"); } catch { /* rien */ } }, []);
+  const setChain = (v: boolean) => { setChainState(v); try { localStorage.setItem("arena.drillChain", v ? "1" : "0"); } catch { /* rien */ } };
+  // le résultat de la ligne précédente, rappelé en haut de la suivante
+  const [prev, setPrev] = useState<{ name: string; errors: number } | null>(null);
   // les embranchements : là où l'adversaire a plusieurs réponses dans le répertoire (on doit toutes les travailler)
   const pool = context ?? lines;
   const branches = useMemo(() => {
@@ -76,6 +82,14 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
     if (turnOf(steps[ply]!.fen) !== color) { const t = setTimeout(() => setPly((p) => p + 1), 450); return () => clearTimeout(t); }
   }, [phase, ply, sans.length, steps, color, wrong, errors, update, cur, firstMiss]);
 
+  // ligne terminée : on passe tout de suite à la suivante (le temps de voir le résultat)
+  useEffect(() => {
+    if (phase !== "end" || !chain || idx + 1 >= order.length) return;
+    const t = setTimeout(() => { setPrev({ name: order[idx]!.name, errors }); setIdx(idx + 1); }, 700);
+    return () => clearTimeout(t);
+  }, [phase, chain, idx, order, errors]);
+  useEffect(() => { if (!prev) return; const t = setTimeout(() => setPrev(null), 6000); return () => clearTimeout(t); }, [prev]);
+
   if (!cur) return <div className="panel p-5 text-center text-sm text-muted">Pas de ligne à réviser. <button type="button" onClick={onDone} className="text-neon underline">Retour</button></div>;
   // (au changement de ligne, l'ancien numéro de coup peut dépasser la nouvelle ligne pendant un rendu)
   const at = Math.min(ply, steps.length - 1);
@@ -108,7 +122,13 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
       </div>
       <aside className="flex min-w-0 flex-col gap-3" aria-label="Révision de la théorie">
         <div className="panel p-3">
-          <p className="text-xs text-muted">Ligne {idx + 1} / {order.length} · {status}{cur.status === "due" ? " · à revoir aujourd'hui" : ""}</p>
+          {prev && <p className={`mb-1.5 rounded-md px-2 py-1 text-xs font-semibold ${prev.errors ? "bg-gold/10 text-gold" : "bg-win/10 text-win"}`}>Ligne précédente : {prev.errors ? `${prev.errors} erreur${prev.errors > 1 ? "s" : ""}, elle reviendra demain` : "sans faute ✓"}</p>}
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-xs text-muted">Ligne {idx + 1} / {order.length} · {status}{cur.status === "due" ? " · à revoir aujourd'hui" : ""}</p>
+            <label className="flex shrink-0 cursor-pointer items-center gap-1 text-[11px] text-muted" title="Lancer la ligne suivante dès qu'une ligne est terminée">
+              <input type="checkbox" checked={chain} onChange={(e) => setChain(e.target.checked)} className="accent-[var(--neon,#22d3ee)]" /> Enchaîner
+            </label>
+          </div>
           <h2 className="font-display text-base font-bold">{cur.name}</h2>
           {phase === "read" && (
             <>
