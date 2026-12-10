@@ -111,6 +111,14 @@ describe("mémorisation : tronc commun et dernière erreur", () => {
     doc = reviewLine(doc, "b", true);
     expect(doc.drills!.b!.miss).toBeUndefined();
   });
+  it("une ligne travaillée avec une erreur fait gagner le tronc jusqu'à cette erreur", () => {
+    // erreur au 8e demi-coup de a (dans le tronc commun) : on reprend juste avant, sur le coup adverse
+    let doc = reviewLine(emptyDoc(), "a", false, new Date(), 8);
+    expect(drillStart(b, [a, b, c], doc, "w")).toBe(7);
+    // erreur après l'embranchement : tout le tronc est su
+    doc = reviewLine(emptyDoc(), "a", false, new Date(), 11);
+    expect(drillStart(b, [a, b, c], doc, "w")).toBe(9);
+  });
   it("côté noir : s'arrête sur un coup noir précédé du coup blanc", () => {
     const x = L("x", "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 Bd3 Bc5");
     const y = L("y", "e4 c5 Nf3 e6 d4 cxd4 Nxd4 a6 c4 Nf6");

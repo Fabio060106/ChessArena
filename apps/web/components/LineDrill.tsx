@@ -60,7 +60,8 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
   const lastBranch = phase === "play" && ply > 0 && branches.has(ply - 1) ? ply - 1 : null;
   const status = cur ? (doc.drills?.[cur.key] ? "révision" : "nouvelle ligne") : "";
   // première fois : on lit la ligne ; ensuite on la joue de mémoire
-  useEffect(() => { const read = !!cur && !doc.drills?.[cur.key]; setPhase(read ? "read" : "play"); setPly(read ? 0 : skip); setErrors(0); setFirstMiss(null); setWrong(null); }, [idx]); // eslint-disable-line react-hooks/exhaustive-deps
+  // une sous-ligne reprend directement à son embranchement, en lecture comme en jeu : le début est déjà su
+  useEffect(() => { const read = !!cur && !doc.drills?.[cur.key]; setPhase(read ? "read" : "play"); setPly(skip); setErrors(0); setFirstMiss(null); setWrong(null); }, [idx]); // eslint-disable-line react-hooks/exhaustive-deps
   // les coups de l'adversaire se jouent tout seuls
   useEffect(() => {
     if (phase !== "play" || wrong) return;
@@ -112,7 +113,7 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
               <p className="mt-1 text-sm">Lis la ligne et rejoue-la sur l'échiquier (◀ ▶) ; ensuite, tu la joueras de mémoire.</p>
               <p className="mt-2 flex flex-wrap gap-x-1 text-[13px]">{numbered.map((m, i) => (
                 <button key={i} type="button" onClick={() => setPly(i + 1)} title={branches.has(i) ? `${branches.get(i)!.length} réponses possibles ici : ${branches.get(i)!.map(fmt).join(", ")}` : undefined}
-                  className={`rounded px-0.5 ${ply === i + 1 ? "bg-neon/20 text-neon" : "hover:bg-surface-2"} ${branches.has(i) ? "font-semibold text-gold" : ""}`}>{m}{branches.has(i) && <sup className="ml-px text-[10px]">{branches.get(i)!.length}</sup>}</button>
+                  className={`rounded px-0.5 ${ply === i + 1 ? "bg-neon/20 text-neon" : "hover:bg-surface-2"} ${branches.has(i) ? "font-semibold text-gold" : i < skip ? "text-muted/60" : ""}`}>{m}{branches.has(i) && <sup className="ml-px text-[10px]">{branches.get(i)!.length}</sup>}</button>
               ))}</p>
               {branches.size > 0 && (
                 <div className="mt-2 rounded-lg bg-gold/10 p-2 text-[13px]">
@@ -125,6 +126,7 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
                   <p className="mt-1 text-muted">Chaque réponse a sa propre ligne : elles arrivent dans tes prochaines séances.</p>
                 </div>
               )}
+              {skip > 0 && <p className="mt-2 text-[13px] text-muted">Le début jusqu'à <b className="text-text">{moveLabel(skip - 1, sans[skip - 1]!)}</b> est déjà su : la ligne reprend à son embranchement. ◀ pour revoir le début.</p>}
               {cur.note && <p className="mt-2 border-l-2 border-gold/50 pl-2 font-serif text-[14px] leading-relaxed">{cur.note}</p>}
               <button type="button" onClick={() => { setPly(skip); setPhase("play"); }} className="neon-btn mt-3 w-full rounded-lg px-3 py-2 text-sm font-semibold">Je l'ai lue : à moi de la jouer</button>
             </>

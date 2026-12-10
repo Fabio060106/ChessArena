@@ -345,10 +345,13 @@ export function drillStart(line: { key: string; moves: string }, lines: Readonly
   const sans = line.moves.split(" ");
   let shared = 0;
   for (const o of lines) {
-    if (o.key === line.key || !doc.drills?.[o.key]?.ok) continue;
+    // une ligne déjà travaillée (même avec des erreurs) rend son début connu… jusqu'à son erreur, qu'on retravaille
+    const d = o.key === line.key ? undefined : doc.drills?.[o.key];
+    if (!d) continue;
     const os = o.moves.split(" ");
     let k = 0; while (k < sans.length && k < os.length && sans[k] === os[k]) k++;
-    if (k > shared) shared = k;
+    const known = d.miss !== undefined ? Math.min(k, d.miss) : k;
+    if (known > shared) shared = known;
   }
   const miss = doc.drills?.[line.key]?.miss;
   let start = miss !== undefined ? Math.min(shared, Math.max(0, miss - 2)) : shared;
