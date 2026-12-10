@@ -53,6 +53,10 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
   const [syncing, setSyncing] = useState<string | null>(null);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [connectFor, setConnectFor] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  // les fichiers qui viennent d'être importés sont mis en avant
+  const [fresh, setFresh] = useState<string[]>([]);
   const [connectUrl, setConnectUrl] = useState("");
   // les bases connectées se remettent à jour toutes seules quand on ouvre la page (au plus toutes les 30 minutes)
   const autoSynced = useRef(false);
@@ -118,6 +122,7 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
     setBusy(false);
     if (!made.length) { setErr(`Aucun fichier importé. ${skipped.join(" · ")}`); return; }
     if (await save({ v: 1, bases: [...doc.bases, ...made] })) {
+      setFresh(made.map((b) => b.id)); setAdding(false); setPicked(null);
       setErr(`${made.length} fichier${made.length > 1 ? "s" : ""} importé${made.length > 1 ? "s" : ""} : ${made.map((b) => `${b.name} (${sideLabel(b.side)}, ${b.lines.length} ligne${b.lines.length > 1 ? "s" : ""})`).join(" · ")}.${skipped.length ? ` Pas importé${skipped.length > 1 ? "s" : ""} : ${skipped.join(" · ")}.` : ""} Vérifie le camp de chacun, puis lance « Séance du jour ».`);
     }
   };
@@ -156,61 +161,112 @@ export function BasesManager({ doc, onChange, progress }: { doc: BasesDoc | null
     }
   };
   if (!doc) return <section className="panel p-3 text-sm text-muted">Chargement de tes fichiers…</section>;
+  const showForm = adding || doc.bases.length === 0;
+  const setSide = (b: UserBase, side: Color) => void save({ v: 1, bases: doc.bases.map((x) => (x.id === b.id ? { ...x, side } : x)) });
   return (
-    <section className="panel flex flex-col gap-3 p-4" aria-label="Tes fichiers">
-      {doc.bases.length > 0 && (<>
-        <ul className="flex flex-col gap-1">
-          {doc.bases.map((b) => (
-            <li key={b.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line/60 px-2.5 py-2 text-sm">
-              <span className="min-w-0 basis-full font-semibold sm:flex-1 sm:basis-auto">{b.name} <span className="tabular text-xs font-normal text-muted">· {sideLabel(b.side)} · {b.lines.length} lignes · {progress(b.id).learned} apprises{progress(b.id).due ? ` · ${progress(b.id).due} à revoir` : ""}</span></span>
-              <a href={`/repertoire/cours/base-${b.id}#seance`} className="neon-btn rounded-lg px-2.5 py-1 text-xs font-semibold">Séance du jour</a>
-              <a href={`/repertoire/cours/base-${b.id}`} className="rounded-lg border border-neon/50 px-2.5 py-1 text-xs font-semibold text-neon">Lire</a>
-              <button type="button" onClick={() => void save({ v: 1, bases: doc.bases.map((x) => (x.id === b.id ? { ...x, side: x.side === "w" ? "b" : "w" } : x)) })} className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:text-text">Je joue les {sideLabel(b.side === "w" ? "b" : "w")}</button>
-              <button type="button" onClick={() => (confirmDel === b.id ? void save({ v: 1, bases: doc.bases.filter((x) => x.id !== b.id) }) : setConfirmDel(b.id))} className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:text-danger">{confirmDel === b.id ? "Confirmer la suppression" : "Supprimer"}</button>
-              <span className="flex basis-full flex-wrap items-center gap-2 text-xs text-muted">
-                {b.source?.lichess ? (
-                  <>
-                    <span>Connectée à <a href={b.source.lichess.startsWith("http") ? b.source.lichess : `https://${b.source.lichess}`} target="_blank" rel="noreferrer" className="text-neon hover:underline">son étude Lichess</a> · mise à jour {ago(b.source.syncedAt)} : chaque changement de l'étude arrive ici tout seul.</span>
-                    <button type="button" disabled={syncing === b.id} onClick={() => void syncNow(b)} className="rounded-lg border border-line px-2 py-0.5 hover:text-text disabled:opacity-50">{syncing === b.id ? "Mise à jour…" : "Mettre à jour maintenant"}</button>
-                    <button type="button" onClick={() => void save({ v: 1, bases: doc.bases.map((x) => { if (x.id !== b.id) return x; const { source: _s, ...rest } = x; return rest; }) })} className="hover:text-text hover:underline">Déconnecter</button>
-                  </>
-                ) : connectFor === b.id ? (
-                  <>
-                    <input value={connectUrl} onChange={(e) => setConnectUrl(e.target.value)} placeholder="lichess.org/study/…" aria-label={`Étude Lichess à connecter à ${b.name}`} className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1 text-xs" />
-                    <button type="button" disabled={syncing === b.id || !connectUrl.trim()} onClick={() => void syncNow({ ...b, source: { lichess: connectUrl.trim(), syncedAt: "" } }).then(() => setConnectFor(null))} className="rounded-lg border border-neon/50 px-2 py-0.5 font-semibold text-neon disabled:opacity-50">{syncing === b.id ? "Connexion…" : "Connecter"}</button>
-                    <button type="button" onClick={() => setConnectFor(null)} className="hover:text-text">Annuler</button>
-                    <span className="basis-full">Les lignes de cette base seront remplacées par celles de l'étude (étude publique). Ta progression est gardée sur les lignes communes.</span>
-                  </>
-                ) : (
-                  <button type="button" onClick={() => { setConnectFor(b.id); setConnectUrl(""); }} className="hover:text-text hover:underline">Connecter à une étude Lichess</button>
+    <section className="flex flex-col gap-3" aria-label="Tes fichiers">
+      {doc.bases.length > 0 && (
+        <ul className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {doc.bases.map((b) => {
+            const pr = progress(b.id);
+            const learned = Math.min(pr.learned, b.lines.length);
+            const pct = b.lines.length ? Math.round((learned / b.lines.length) * 100) : 0;
+            const href = `/repertoire/cours/base-${b.id}#seance`;
+            return (
+              <li key={b.id} className={`panel relative flex flex-col gap-2 p-4 transition hover:border-neon/60 ${fresh.includes(b.id) ? "border-neon/70 shadow-[0_0_0_1px_rgba(34,211,238,.35)]" : ""}`}>
+                <div className="flex items-center gap-2 text-xs text-muted">
+                  <span className={`inline-block size-3 rounded-sm border border-line ${b.side === "w" ? "bg-[#E7ECF3]" : "bg-[#1C2233]"}`} aria-hidden />
+                  <span>Avec les {sideLabel(b.side)}</span>
+                  {b.source?.lichess && <span className="rounded-full bg-surface-2 px-2 py-0.5">Lichess · à jour {ago(b.source.syncedAt)}</span>}
+                  {fresh.includes(b.id) && <span className="rounded-full bg-neon/15 px-2 py-0.5 font-semibold text-neon">Nouveau</span>}
+                  <button type="button" onClick={() => { setMenuFor(menuFor === b.id ? null : b.id); setConfirmDel(null); setConnectFor(null); }} aria-expanded={menuFor === b.id} aria-label={`Options de ${b.name}`} className="relative z-10 ml-auto rounded-md px-1.5 text-base leading-none text-muted hover:bg-surface-2 hover:text-text">⋯</button>
+                </div>
+                {/* toute la carte ouvre la séance : un fichier importé se rejoue à tout moment */}
+                <a href={href} className="font-display text-lg font-semibold leading-tight after:absolute after:inset-0 after:content-['']">{b.name}</a>
+                <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Lignes apprises">
+                  <div className="h-full rounded-full bg-win" style={{ width: `${pct}%` }} />
+                </div>
+                <p className="tabular text-sm text-muted"><b className="text-text">{learned}</b> / {b.lines.length} lignes apprises{pr.due ? <> · <b className="text-gold">{pr.due} à revoir</b></> : learned === b.lines.length ? <> · <span className="text-win">tout est su ✓</span></> : null}</p>
+                <div className="relative z-10 mt-auto flex items-center gap-2 pt-1">
+                  <a href={href} className="neon-btn rounded-lg px-4 py-1.5 text-sm font-semibold">▶ {learned || pr.due ? "S'entraîner" : "Commencer"}</a>
+                  <a href={`/repertoire/cours/base-${b.id}`} className="rounded-lg px-2 py-1.5 text-sm text-neon hover:underline">Lire les lignes</a>
+                </div>
+                {menuFor === b.id && (
+                  <div className="relative z-10 flex flex-col gap-2 border-t border-line pt-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-muted">Je joue :</span>
+                      {(["w", "b"] as const).map((c) => <button key={c} type="button" aria-pressed={b.side === c} onClick={() => b.side !== c && setSide(b, c)} className={`rounded-lg border px-2 py-1 font-semibold ${b.side === c ? "border-neon/60 bg-neon/10 text-neon" : "border-line text-muted hover:text-text"}`}>les {sideLabel(c)}</button>)}
+                    </div>
+                    {b.source?.lichess ? (
+                      <div className="flex flex-wrap items-center gap-2 text-muted">
+                        <span>Connecté à <a href={b.source.lichess.startsWith("http") ? b.source.lichess : `https://${b.source.lichess}`} target="_blank" rel="noreferrer" className="text-neon hover:underline">son étude Lichess</a> : les changements arrivent tout seuls.</span>
+                        <button type="button" disabled={syncing === b.id} onClick={() => void syncNow(b)} className="rounded-lg border border-line px-2 py-0.5 hover:text-text disabled:opacity-50">{syncing === b.id ? "Mise à jour…" : "Mettre à jour"}</button>
+                        <button type="button" onClick={() => void save({ v: 1, bases: doc.bases.map((x) => { if (x.id !== b.id) return x; const { source: _s, ...rest } = x; return rest; }) })} className="hover:text-text hover:underline">Déconnecter</button>
+                      </div>
+                    ) : connectFor === b.id ? (
+                      <div className="flex flex-wrap items-center gap-2 text-muted">
+                        <input value={connectUrl} onChange={(e) => setConnectUrl(e.target.value)} placeholder="lichess.org/study/…" aria-label={`Étude Lichess à connecter à ${b.name}`} className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1 text-xs" />
+                        <button type="button" disabled={syncing === b.id || !connectUrl.trim()} onClick={() => void syncNow({ ...b, source: { lichess: connectUrl.trim(), syncedAt: "" } }).then(() => setConnectFor(null))} className="rounded-lg border border-neon/50 px-2 py-0.5 font-semibold text-neon disabled:opacity-50">{syncing === b.id ? "Connexion…" : "Connecter"}</button>
+                        <span className="basis-full">Les lignes seront remplacées par celles de l'étude (publique). Ta progression est gardée sur les lignes communes.</span>
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => { setConnectFor(b.id); setConnectUrl(""); }} className="self-start text-muted hover:text-text hover:underline">Connecter à une étude Lichess</button>
+                    )}
+                    <button type="button" onClick={() => (confirmDel === b.id ? void save({ v: 1, bases: doc.bases.filter((x) => x.id !== b.id) }) : setConfirmDel(b.id))} className={`self-start rounded-lg border px-2 py-1 ${confirmDel === b.id ? "border-danger/60 text-danger" : "border-line text-muted hover:text-danger"}`}>{confirmDel === b.id ? "Confirmer : supprimer ce fichier et sa progression" : "Supprimer ce fichier"}</button>
+                  </div>
                 )}
-              </span>
+              </li>
+            );
+          })}
+          {!showForm && (
+            <li>
+              <button type="button" onClick={() => setAdding(true)} className="flex h-full min-h-[140px] w-full flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-line text-muted transition hover:border-neon/60 hover:text-neon">
+                <span className="text-2xl leading-none">+</span>
+                <span className="text-sm font-semibold">Ajouter un fichier</span>
+                <span className="text-xs">ChessBase, Lichess ou PGN</span>
+              </button>
             </li>
-          ))}
+          )}
         </ul>
-        {syncMsg && <p role="status" className="text-[13px] text-muted">{syncMsg}</p>}
-        <p className="text-xs text-muted">Espace utilisé : {Math.max(1, Math.round((JSON.stringify(doc).length / BASES_SPACE) * 100))} % de ton espace de fichiers.</p>
-      </>)}
-      <p className="text-[13px] text-muted">{doc.bases.length ? "Ajouter un fichier" : "Importe ta prépa telle que tu l'as construite"} : une base ChessBase (.cbv, ou .cbh et .cbg ensemble), une étude Lichess (le lien suffit) ou n'importe quel PGN. Toutes les variantes et sous-variantes sont gardées, et le site te fait rejouer <b>toutes</b> les lignes, pas seulement la principale, en répétition espacée (jusqu'à {BASE_LIMITS.lines} lignes de {BASE_LIMITS.plies} demi-coups). Ton camp est détecté tout seul.</p>
-      <div className="flex flex-wrap gap-2">
-        <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nom (ex. Najdorf 6.Df3)" maxLength={60} className="min-w-0 basis-full rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm sm:flex-1 sm:basis-auto" aria-label="Nom du fichier" />
-        <div className="flex gap-1" role="group" aria-label="Je joue">
-          {(["w", "b"] as const).map((c) => <button key={c} type="button" aria-pressed={form.side === c} onClick={() => setForm({ ...form, side: c })} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${form.side === c ? "border-neon/60 bg-neon/10 text-neon" : "border-line text-muted"}`}>Je joue les {sideLabel(c)}</button>)}
+      )}
+      {syncMsg && <p role="status" className="text-[13px] text-muted">{syncMsg}</p>}
+      {!showForm && err && <p role="status" className="text-[13px]">{err}</p>}
+      {showForm && (
+        <div className="panel flex flex-col gap-3 p-4" aria-label="Ajouter un fichier">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="font-display text-base font-semibold">{doc.bases.length ? "Ajouter un fichier" : "Importe ta prépa"}</h3>
+              <p className="text-[13px] text-muted">Base ChessBase (.cbv, ou .cbh et .cbg ensemble), étude Lichess ou PGN. Toutes les variantes sont gardées et ton camp est détecté tout seul. Le fichier reste ensuite dans ton compte : tu le rejoues quand tu veux.</p>
+            </div>
+            {doc.bases.length > 0 && <button type="button" onClick={() => setAdding(false)} aria-label="Fermer" className="rounded-md px-2 text-lg leading-none text-muted hover:text-text">×</button>}
+          </div>
+          <label className="flex cursor-pointer flex-wrap items-center gap-2 text-xs text-muted">
+            <span className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">Choisir des fichiers…</span>
+            <span>{picked ?? "tu peux en choisir plusieurs d'un coup"}</span>
+            <input type="file" multiple accept=".pgn,.cbv,.cbh,.cbg,.cbp,.cbt,text/plain" onChange={(e) => { const fs = Array.from(e.target.files ?? []); setPicked(fs.length ? fs.map((f) => f.name).join(", ") : null); void onFile(e.target.files); }} className="sr-only" />
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <input value={lichessUrl} onChange={(e) => setLichessUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void fromLichess(); }} placeholder="…ou colle le lien d'une étude Lichess (lichess.org/study/…)" aria-label="Lien d'une étude Lichess"
+              className="min-w-0 basis-full rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm sm:flex-1 sm:basis-auto" />
+            <button type="button" disabled={busy || !lichessUrl.trim()} onClick={() => void fromLichess()} className="rounded-lg border border-neon/50 px-3 py-1.5 text-sm font-semibold text-neon disabled:opacity-50">Lire l'étude</button>
+          </div>
+          <details className="text-sm" open={!!form.pgn && !picked && !lichessUrl}>
+            <summary className="cursor-pointer text-xs text-muted">…ou colle un PGN</summary>
+            <textarea value={form.pgn} onChange={(e) => setForm({ ...form, pgn: e.target.value })} rows={3} placeholder="Colle le PGN ici" className="mt-2 w-full rounded-lg border border-line bg-surface-2 p-2 font-mono text-xs" aria-label="PGN" />
+          </details>
+          {form.pgn.trim() && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-surface-2/60 p-2">
+              <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nom (ex. Najdorf 6.Df3)" maxLength={60} className="min-w-0 basis-full rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm sm:flex-1 sm:basis-auto" aria-label="Nom du fichier" />
+              <div className="flex gap-1" role="group" aria-label="Je joue">
+                {(["w", "b"] as const).map((c) => <button key={c} type="button" aria-pressed={form.side === c} onClick={() => setForm({ ...form, side: c })} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${form.side === c ? "border-neon/60 bg-neon/10 text-neon" : "border-line text-muted"}`}>Je joue les {sideLabel(c)}</button>)}
+              </div>
+              <button type="button" disabled={busy} onClick={() => void create()} className="neon-btn rounded-lg px-4 py-1.5 text-sm font-semibold disabled:opacity-50">Importer et s'entraîner</button>
+            </div>
+          )}
+          {err && <p role="status" className="text-[13px]">{err}</p>}
         </div>
-      </div>
-      <label className="flex cursor-pointer flex-wrap items-center gap-2 text-xs text-muted">
-        <span className="rounded-lg border border-neon/50 px-3 py-1.5 text-sm font-semibold text-neon hover:bg-neon/10">Choisir un fichier…</span>
-        <span>{picked ?? "ChessBase (.cbv, ou .cbh + .cbg ensemble) ou PGN (Lichess, ChessBase…) : tu peux en choisir plusieurs d'un coup"}</span>
-        <input type="file" multiple accept=".pgn,.cbv,.cbh,.cbg,.cbp,.cbt,text/plain" onChange={(e) => { const fs = Array.from(e.target.files ?? []); setPicked(fs.length ? fs.map((f) => f.name).join(", ") : null); void onFile(e.target.files); }} className="sr-only" />
-      </label>
-      <div className="flex flex-wrap items-center gap-2">
-        <input value={lichessUrl} onChange={(e) => setLichessUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void fromLichess(); }} placeholder="…ou colle le lien d'une étude Lichess (lichess.org/study/…)" aria-label="Lien d'une étude Lichess"
-          className="min-w-0 basis-full rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-sm sm:flex-1 sm:basis-auto" />
-        <button type="button" disabled={busy || !lichessUrl.trim()} onClick={() => void fromLichess()} className="rounded-lg border border-neon/50 px-3 py-1.5 text-sm font-semibold text-neon disabled:opacity-50">Lire l'étude</button>
-      </div>
-      <textarea value={form.pgn} onChange={(e) => setForm({ ...form, pgn: e.target.value })} rows={3} placeholder="…ou colle le PGN ici" className="rounded-lg border border-line bg-surface-2 p-2 font-mono text-xs" aria-label="PGN" />
-      <button type="button" disabled={busy || !form.pgn.trim()} onClick={() => void create()} className="neon-btn self-start rounded-lg px-3 py-1.5 text-sm font-semibold disabled:opacity-50">Importer et s'entraîner</button>
-      {err && <p role="status" className="text-[13px]">{err}</p>}
+      )}
+      {doc.bases.length > 0 && <p className="text-xs text-muted">Espace utilisé : {Math.max(1, Math.round((JSON.stringify(doc).length / BASES_SPACE) * 100))} % · jusqu'à {BASE_LIMITS.lines} lignes de {BASE_LIMITS.plies} demi-coups par fichier.</p>}
     </section>
   );
 }

@@ -108,7 +108,7 @@ export default function RepertoirePage() {
         </section>
 
         <section aria-labelledby="fichiers">
-          <h2 id="fichiers" className="mb-2 font-display text-lg font-semibold">Tes fichiers à mémoriser</h2>
+          <h2 id="fichiers" className="mb-2 font-display text-lg font-semibold">Tes fichiers</h2>
           {basesErr === "fail" ? (
             <div className="panel flex flex-col items-start gap-2 p-4 text-sm">
               <p>Impossible de charger tes fichiers pour l'instant. Ils sont bien gardés dans ton compte : réessaie dans un instant.</p>
@@ -122,13 +122,6 @@ export default function RepertoirePage() {
           )}
         </section>
 
-        <section aria-labelledby="parties">
-          <h2 id="parties" className="mb-2 font-display text-lg font-semibold">Parties commentées</h2>
-          <a href="/parties" className="panel flex flex-wrap items-center justify-between gap-2 p-4 hover:border-neon/50">
-            <span><b>Championnat du monde 2026, Gukesh – Sindarov</b><span className="block text-sm text-muted">Chaque partie commentée comme par un coach : les moments clés, les plans, les erreurs et ce qu'il fallait jouer.</span></span>
-            <span className="text-sm font-semibold text-neon">Voir les parties →</span>
-          </a>
-        </section>
       </div>
     </main>
   );
