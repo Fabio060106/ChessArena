@@ -342,7 +342,7 @@ function CourseView() {
                 {rootPath.length > 0 && <p className="mb-2 text-sm text-muted">{sansAt(course.tree, rootPath).map((s, i) => `${moveNumber(i, i === 0)}${frSan(s)}`).join(" ")}</p>}
                 {game
                   ? <div><GameText parent={course.tree} path={[]} start={0} current={path} onPick={setPath} root={course.tree} side={side} depth={0} /></div>
-                  : <Block n={shown} path={rootPath} current={path} onPick={setPath} depth={0} level={lv} root={course.tree} side={side} />}
+                  : <Notation parent={shown} path={rootPath} first={0} current={path} onPick={setPath} depth={0} level={lv} root={course.tree} side={side} />}
               </section>
               {modelLine && (
                 <button type="button" onClick={() => { setModelFocus(modelLine.moves); setTab("plans"); window.scrollTo({ top: 0 }); }} className="panel flex items-center justify-between gap-2 p-3 text-left text-sm hover:border-neon/60">
@@ -532,10 +532,6 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 }
 
 /**
- * Une variante : les coups s'enchaînent sur une ligne tant qu'il n'y a qu'une suite ; à un embranchement, la ligne
- * principale continue et les autres suites s'ouvrent en dessous, en retrait, comme dans un livre.
- */
-/**
  * Partie commentée, à la manière d'un livre : la partie se lit d'un trait, et chaque variante s'insère juste après le coup
  * qu'elle remplace (en retrait), avant que la partie ne reprenne.
  */
@@ -583,42 +579,63 @@ function GameText({ parent, path, start, current, onPick, root, side, depth }: {
   return <>{out}</>;
 }
 
-function Block({ n, path, current, onPick, depth, level, root, side }: { n: CourseNode; path: number[]; current: number[]; onPick: (p: number[]) => void; depth: number; level: number; root: CourseNode; side: Color }) {
-  const items: Array<{ node: CourseNode; path: number[] }> = [];
-  let cur = n, p = path;
-  if (path.length) items.push({ node: cur, path: p });
-  for (let vk = visibleKids(cur, level); vk.length === 1; vk = visibleKids(cur, level)) { cur = vk[0]!.node; p = [...p, vk[0]!.i]; items.push({ node: cur, path: p }); }
-  const kids = visibleKids(cur, level);
+/**
+ * Notation comme dans ChessBase : la ligne principale en gras se lit d'un trait ; chaque variante s'insère juste après
+ * le coup qu'elle remplace, en retrait et entre crochets [ ], les sous-variantes entre parenthèses, puis la ligne
+ * reprend avec son numéro de coup (6…e5 [6…g6 7.h3] 7.Cf5). Les premiers coups différents d'un répertoire (1.e4, 1.d4…)
+ * forment des sections, comme les chapitres d'une base.
+ */
+function Notation({ parent, path, first, current, onPick, depth, level, root, side, solo }: { parent: CourseNode; path: number[]; first: number; current: number[]; onPick: (p: number[]) => void; depth: number; level: number; root: CourseNode; side: Color; solo?: boolean }) {
+  const top = visibleKids(parent, level);
+  if (depth === 0 && !solo && top.length > 1) {
+    return <>{top.map((_, j) => <div key={j} className={j ? "mt-4 border-t border-line/60 pt-3" : ""}><Notation parent={parent} path={path} first={j} current={current} onPick={onPick} depth={0} level={level} root={root} side={side} solo /></div>)}</>;
+  }
   const isCur = (q: number[]) => q.length === current.length && q.every((v, i) => v === current[i]);
-  return (
-    <div className={depth ? "mt-1 border-l border-line/70 pl-3" : ""}>
-      {items.length > 0 && (
-        <div>
-          {items.map((it, i) => (
-            <Fragment key={it.path.join(".")}>
-              {it.node.t && <span className="mr-1 font-sans text-xs font-bold text-neon">{it.node.t} :</span>}
-              <button type="button" data-current={isCur(it.path)} onClick={() => onPick(it.path)}
-                className={`rounded px-0.5 font-sans text-[14px] ${it.node.e ? "font-normal italic text-muted" : "font-semibold"} ${isCur(it.path) ? "bg-neon/20 text-neon" : "hover:bg-surface-2"}`}>
-                {moveNumber(it.path.length - 1, i === 0 || !!items[i - 1]?.node.c || !!it.node.t)}{frSan(it.node.m)}{it.node.n ?? ""}
-              </button>
-              {it.node.s && <span className="ml-0.5 font-sans text-[13px] text-gold" title={SYMBOL_TEXT[it.node.s]}>{it.node.s}</span>}
-              {it.node.c && <span className="text-muted"> {it.node.c}</span>}
-              {it.node.x && pathVisible(root, it.node.x, level) && <button type="button" onClick={() => onPick(it.node.x!)} className="ml-1 font-sans text-xs font-semibold text-neon hover:underline">voir →</button>}{" "}
-              {it.node.d && (
-                <button type="button" onClick={() => onPick(it.path)} className="my-2 block w-[min(280px,80%)]" aria-label="Aller à cette position">
-                  <StaticBoard fen={fenAfter(sansAt(root, it.path)).fen} orientation={side}
-                    arrows={(it.node.a ?? []).map((u) => ({ uci: u, color: "#f59e0b" }))} marks={it.node.h ?? []} label={`Diagramme après ${frSan(it.node.m)}`} />
-                </button>
-              )}
-            </Fragment>
-          ))}
-        </div>
-      )}
-      {kids.length > 1 && (
-        <div className="mt-1 flex flex-col gap-1">
-          {kids.map(({ node: k, i }) => <Block key={i} n={k} path={[...p, i]} current={current} onPick={onPick} depth={depth + (items.length || depth ? 1 : 0)} level={level} root={root} side={side} />)}
-        </div>
-      )}
-    </div>
-  );
+  const out: ReactNode[] = [];
+  let par = parent, pp = path, k = top[first], fresh = true, sep = false;
+  for (let guard = 0; k && guard < 600; guard++) {
+    const node = k.node;
+    const np = [...pp, k.i];
+    const key = np.join(".");
+    const sibs = visibleKids(par, level);
+    // dans les variantes, les commentaires longs sont abrégés : le texte entier s'affiche au-dessus en cliquant le coup
+    const note = node.c && depth > 0 && node.c.length > 120 ? `${node.c.slice(0, node.c.lastIndexOf(" ", 110))}…` : node.c;
+    out.push(
+      <Fragment key={key}>
+        {node.t && (depth === 0
+          ? <span className="mb-0.5 mt-3 block font-sans text-[11px] font-bold uppercase tracking-wide text-neon first:mt-0">{node.t}</span>
+          : <>{sep ? " " : ""}<span className="font-sans text-[12px] font-semibold text-neon">{node.t} :</span></>)}
+        {sep || (node.t && depth > 0) ? " " : ""}
+        <button type="button" data-current={isCur(np)} onClick={() => onPick(np)}
+          className={`rounded-sm px-[1px] font-sans text-[14px] leading-7 ${node.e ? "font-normal italic text-muted" : depth === 0 ? "font-bold" : "font-normal"} ${isCur(np) ? "bg-neon/25 text-neon" : "hover:bg-surface-2"}`}>
+          {moveNumber(np.length - 1, fresh || !!node.t)}{frSan(node.m)}{node.n ?? ""}
+        </button>
+        {node.s && <span className="ml-0.5 font-sans text-[13px] font-semibold text-gold" title={SYMBOL_TEXT[node.s]}>{node.s}</span>}
+        {note && <span className="font-serif text-[14.5px] text-[#7fb2e5]" title={note !== node.c ? node.c : undefined}> {note}</span>}
+        {node.x && pathVisible(root, node.x, level) && <button type="button" onClick={() => onPick(node.x!)} className="ml-1 font-sans text-xs font-semibold text-neon hover:underline">voir →</button>}
+        {node.d && (
+          <button type="button" onClick={() => onPick(np)} className="my-2 block w-[min(280px,80%)]" aria-label="Aller à cette position">
+            <StaticBoard fen={fenAfter(sansAt(root, np)).fen} orientation={side} arrows={(node.a ?? []).map((u) => ({ uci: u, color: "#f59e0b" }))} marks={node.h ?? []} label={`Diagramme après ${frSan(node.m)}`} />
+          </button>
+        )}
+      </Fragment>,
+    );
+    sep = true;
+    fresh = !!node.c || !!node.d;
+    // le coup principal d'un embranchement : ses variantes suivent, puis la ligne reprend avec son numéro
+    if (sibs[0]?.i === k.i && sibs.length > 1 && !(solo && pp === path)) {
+      const alts = sibs.slice(1).map((_, j) => (
+        <Notation key={j} parent={par} path={pp} first={j + 1} current={current} onPick={onPick} depth={depth + 1} level={level} root={root} side={side} />
+      ));
+      if (depth < 3) {
+        out.push(<div key={`${key}-vars`} className={depth === 0 ? "my-1 pl-5" : "my-0.5 pl-4"}>{alts.map((a, j) => <div key={j} className={depth === 0 ? "text-text" : "text-text/90"}>{depth === 0 ? "[" : "("}{a}{depth === 0 ? "]" : ")"}</div>)}</div>);
+        sep = false;
+      } else {
+        out.push(<Fragment key={`${key}-vars`}>{alts.map((a, j) => <Fragment key={j}>{" ("}{a}{")"}</Fragment>)}</Fragment>);
+      }
+      fresh = true;
+    }
+    par = node; pp = np; k = visibleKids(node, level)[0]!;
+  }
+  return <>{out}</>;
 }
