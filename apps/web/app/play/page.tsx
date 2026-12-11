@@ -326,7 +326,10 @@ function Arena({ userId, flag, dev, inviteId, wantTournament = false }: { userId
                   </div>
                   {canReportCheat && <div className="mt-3 text-left"><CheatReport opponent={seat(opp)?.userId ?? "ton adversaire"} onReport={reportCheat} resetKey={gameId ?? undefined} /></div>}
                   {view.over.termination !== "aborted" && view.start && (
-                    <a href={`/history?g=${view.start.gameId}`} className="mt-3 block text-sm text-neon hover:underline">Analyser avec Stockfish 19 →</a>
+                    <div className="mt-3 flex flex-col gap-1.5">
+                      <a href={`/tactique?g=${view.start.gameId}`} className="rounded-lg border border-gold/60 bg-gold/10 px-3 py-2 text-sm font-semibold text-gold hover:bg-gold/15">🎯 Corriger mes fautes</a>
+                      <a href={`/history?g=${view.start.gameId}`} className="block text-sm text-neon hover:underline">Analyser avec Stockfish 19 →</a>
+                    </div>
                   )}
                 </div>
               </div>

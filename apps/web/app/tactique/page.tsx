@@ -39,16 +39,25 @@ export default function TactiquePage() {
     const back = () => router.replace(`/?next=${encodeURIComponent("/tactique")}`);
     fetch("/api/session", { cache: "no-store" }).then(async (r) => (r.ok ? setMe(((await r.json()) as { userId: string }).userId) : back())).catch(back);
   }, [router]);
+  // « Corriger mes fautes » en fin de partie : /tactique?g=<partie> analyse d'abord cette partie et lance ses exercices
+  const [focus, setFocus] = useState<string | null>(null);
+  const [focusMsg, setFocusMsg] = useState<string | null>(null);
+  useEffect(() => { const g = new URLSearchParams(window.location.search).get("g"); if (g && /^[0-9a-f-]{36}$/i.test(g)) setFocus(g); }, []);
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     if (!me) return;
     void getJson<{ data: unknown; games?: RepertoireGame[] }>("/api/repertoire", () => setErr("Le serveur se réveille, tes parties arrivent (jusqu'à une minute)…")).then((r) => {
       if (!r.ok) { setErr("fail"); return; }
       setErr(null);
-      const d = asDoc(r.data.data); base.current = d; setDoc(d);
+      const d = asDoc(r.data.data); base.current = d; setDoc((cur) => cur ?? d);
       // seulement les parties jouées sur ChessAurum (pas les imports), les plus récentes d'abord
-      setGames((r.data.games ?? []).filter((g) => !g.source).sort((a, b) => b.endedAt.localeCompare(a.endedAt)));
+      const list = (r.data.games ?? []).filter((g) => !g.source).sort((a, b) => b.endedAt.localeCompare(a.endedAt));
+      setGames(list);
+      // la partie qui vient de se terminer peut mettre quelques secondes à être enregistrée : on réessaie
+      const want = new URLSearchParams(window.location.search).get("g");
+      if (want && !list.some((g) => g.gameId === want) && reload < 4) setTimeout(() => setReload((n) => n + 1), 2500);
     });
-  }, [me]);
+  }, [me, reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // enregistrement (fusionné avec un autre appareil) au fil de l'analyse et des exercices
   const update = useCallback((f: (d: RepertoireDoc) => RepertoireDoc) => { dirty.current = true; setDoc((d) => (d ? f(d) : d)); }, []);
@@ -73,9 +82,14 @@ export default function TactiquePage() {
   const todo = useMemo(() => {
     if (!doc || !games) return null;
     const seen = new Set(doc.tscan ?? []);
-    return games.filter((g) => !seen.has(g.gameId));
-  }, [doc, games]);
+    const left = games.filter((g) => !seen.has(g.gameId));
+    return focus ? [...left.filter((g) => g.gameId === focus), ...left.filter((g) => g.gameId !== focus)] : left;
+  }, [doc, games, focus]);
   const started = useRef(false);
+  // la liste à jour (une partie peut arriver pendant l'analyse : celle qu'on vient de jouer passe devant)
+  const todoRef = useRef(todo);
+  todoRef.current = todo;
+  const [round, setRound] = useState(0);
   useEffect(() => {
     if (!todo || paused || training || started.current || !todo.length) return;
     started.current = true;
@@ -84,21 +98,38 @@ export default function TactiquePage() {
     const threads = mt ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
     let engine: Engine;
     try { engine = mt ? new Engine(ENGINE_MT_URL, 64, { threads }) : new Engine(undefined, 32); } catch { started.current = false; return; }
-    const list = [...todo];
+    const tried = new Set<string>();
     void (async () => {
-      for (let i = 0; i < list.length && !stop; i++) {
-        const g = list[i]!;
-        setScan({ game: g, step: 0, total: 1, done: i, left: list.length - i });
+      let n = 0;
+      for (;;) {
+        if (stop) break;
+        const left = (todoRef.current ?? []).filter((x) => !tried.has(x.gameId));
+        const g = left[0];
+        if (!g) break;
+        tried.add(g.gameId);
+        setScan({ game: g, step: 0, total: 1, done: n, left: left.length });
         const cards = await scanGame(engine, g, { quick: mt ? 11 : 9, deep: mt ? 17 : 14, stopped: () => stop, onStep: (step, total) => setScan((s) => (s ? { ...s, step, total } : s)) });
         if (cards === null || stop) break;
         update((d) => addTactics(d, g.gameId, cards));
+        n++;
+        // laisse React prendre en compte la partie analysée avant de choisir la suivante
+        await new Promise((r) => setTimeout(r, 50));
       }
-      if (!stop) setScan(null);
+      if (!stop) { setScan(null); started.current = false; engine.terminate(); setRound((x) => x + 1); }
     })();
     return () => { stop = true; started.current = false; engine.terminate(); setScan(null); };
-  }, [todo === null, paused, training]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [todo === null, (todo?.length ?? 0) > 0, paused, training, round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const t = useMemo(() => tacticsOf(doc), [doc]);
+  useEffect(() => {
+    if (!focus || !doc || !games || !(doc.tscan ?? []).includes(focus)) return;
+    const mine = t.all.filter((c) => c.game === focus).sort((a, b) => a.ply - b.ply);
+    const g = games.find((x) => x.gameId === focus);
+    setFocus(null);
+    window.history.replaceState(null, "", "/tactique");
+    if (mine.length) setTraining(mine);
+    else setFocusMsg(`Aucune faute nette dans ta partie contre ${g?.opponent ?? "ton adversaire"} : rien à corriger ✓`);
+  }, [focus, doc, games, t]);
   const list = useMemo(() => {
     const all = [...t.all].sort((a, b) => b.date.localeCompare(a.date) || a.ply - b.ply);
     return filter === "due" ? t.due : filter === "done" ? all.filter((c) => c.streak >= TACTIC_MASTERED) : all;
@@ -137,6 +168,12 @@ export default function TactiquePage() {
               </div>
             </section>
 
+            {focus && (
+              <p className="rounded-xl border border-neon/40 bg-neon/10 px-4 py-3 text-sm" role="status">
+                {games.some((g) => g.gameId === focus) ? "Analyse de la partie que tu viens de jouer… tes fautes arrivent dans quelques secondes." : "Ta partie est en cours d'enregistrement…"}
+              </p>
+            )}
+            {focusMsg && <p className="rounded-xl border border-win/40 bg-win/10 px-4 py-3 text-sm" role="status">{focusMsg}</p>}
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted" role="status">
               {scan ? (
                 <>
