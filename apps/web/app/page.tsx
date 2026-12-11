@@ -115,7 +115,7 @@ export default function Home() {
           <label className="flex min-w-0 flex-col gap-1.5 text-sm">
             <span className="text-muted">Pseudo</span>
             <input value={pseudo} onChange={(e) => setPseudo(e.target.value)} required minLength={3} maxLength={20}
-              pattern="[A-Za-z0-9_\-]{3,20}" autoComplete="username" placeholder="magnus_06" autoCapitalize="none" className={input} />
+              pattern="[A-Za-z0-9_\-]{3,20}" autoComplete="username" placeholder="magnus_06" autoCapitalize="none" autoCorrect="off" spellCheck={false} className={input} />
           </label>
           {mode === "reset" && (
             <label className="flex min-w-0 flex-col gap-1.5 text-sm">

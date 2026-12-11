@@ -93,7 +93,7 @@ export default function RepertoirePage() {
           </div>
           <button type="button" onClick={() => setAdding(true)} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">+ Importer un fichier</button>
         </div>
-        {(!started || empty) && bases && steps}
+        {empty && bases && steps}
         {empty && <p className="text-sm text-muted">Pas de fichier sous la main ? <a href="/arme-secrete" className="font-semibold text-neon hover:underline">Entraîne-toi tout de suite sur un répertoire tout fait →</a></p>}
 
         {bases && !empty && (
@@ -160,6 +160,9 @@ export default function RepertoirePage() {
             )}
           </section>
         )}
+
+        {/* des fichiers mais pas encore commencé : l'action d'abord, l'explication juste après */}
+        {!started && !empty && bases && steps}
 
         <BasesManager doc={bases} onChange={setBases} progress={(id) => progressOf(doc, `base-${id}`)} adding={adding} setAdding={setAdding} status={status} />
 

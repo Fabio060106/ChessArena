@@ -69,7 +69,7 @@ export default function FriendsPage() {
         <form onSubmit={add} className="panel flex flex-wrap items-end gap-2 p-4">
           <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-sm">
             Ajouter un ami (pseudo)
-            <input value={pseudo} onChange={(e) => setPseudo(e.target.value)} maxLength={40} autoComplete="off" spellCheck={false}
+            <input value={pseudo} onChange={(e) => setPseudo(e.target.value)} maxLength={40} autoComplete="off" spellCheck={false} autoCapitalize="none" autoCorrect="off"
               placeholder="ex. Raphael" className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-base" />
           </label>
           <button type="submit" className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">Ajouter</button>

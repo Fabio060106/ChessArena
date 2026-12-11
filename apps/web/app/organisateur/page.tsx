@@ -47,7 +47,7 @@ function ResetCode() {
       <h2 className="font-semibold">Mot de passe oublié</h2>
       <p className="mt-1 text-sm text-muted">Génère un code à usage unique et donne-le au joueur (de vive voix, par message). Il l'entre sur la page de connexion → « Mot de passe oublié ? ».</p>
       <form onSubmit={submit} className="mt-3 flex gap-2">
-        <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder="pseudo du joueur" required maxLength={20} className={input} />
+        <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder="pseudo du joueur" required maxLength={20} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" className={input} />
         <button type="submit" className="neon-btn shrink-0 rounded-lg px-3 py-2 text-sm font-semibold">Générer un code</button>
       </form>
       {res && (
@@ -97,7 +97,7 @@ function Moderation() {
         ))}
       </ul>
       <form onSubmit={(e) => { e.preventDefault(); if (target) void mute(target, true).then(() => setTarget("")); }} className="mt-3 flex gap-2">
-        <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder="pseudo" maxLength={20} className={input} />
+        <input value={target} onChange={(e) => setTarget(e.target.value)} placeholder="pseudo" maxLength={20} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" className={input} />
         <button type="submit" className="shrink-0 rounded-lg border border-line px-3 py-2 text-sm hover:bg-surface-2">Couper le chat</button>
       </form>
     </section>
