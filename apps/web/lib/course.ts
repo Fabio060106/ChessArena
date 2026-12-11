@@ -27,6 +27,8 @@ export interface CourseNode {
   p?: string[];
   /** niveau minimal pour voir cette suite : 1 (< 1600, par défaut), 2 (1600-2000), 3 (2000-2300), 4 (2300+) */
   l?: number;
+  /** coup ajouté par le joueur dans son fichier, pas encore enregistré */
+  dr?: 1;
   /** transposition : chemin d'indices de la même position ailleurs dans le cours */
   x?: number[];
   /** suites : la première est la ligne principale */

@@ -16,9 +16,9 @@ import { Chess } from "chess.js";
 import { useSettings } from "../../../../lib/settings";
 import { asDoc, compareStudyOrder, emptyDoc, migrateGrown, MISTAKE_MASTERED, mistakesOf, pickNewLines, syncMistakes, type RepertoireDoc } from "../../../../lib/repertoire";
 import { loadMasterMeta, masterEval, masterMoves, scoreFor, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
-import { asBases, baseOpening, baseToCourse, isGenericName } from "../../../../lib/bases";
+import { asBases, baseOpening, baseToCourse, isGenericName, BASE_LIMITS } from "../../../../lib/bases";
 import { loadOpeningBook } from "../../../../lib/openingBook";
-import type { UserBase } from "@chessarena/shared";
+import type { BasesDoc, UserBase } from "@chessarena/shared";
 import { isStale, saveBases, syncBase } from "../../../../lib/lichessSync";
 import { getJson, putJson } from "../../../../lib/fetchRetry";
 import { arrowsAt, chapters, courseLines, courseMistakes, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
@@ -39,6 +39,14 @@ function CourseView() {
   const personal = id.startsWith("base-");
   const [course, setCourse] = useState<Course | null | undefined>(undefined);
   const [synced, setSynced] = useState<string | null>(null);
+  // ton fichier : tu peux y jouer de nouveaux coups dans « Lire » ; en quittant, tu choisis de les enregistrer ou non
+  const [allBases, setAllBases] = useState<BasesDoc | null>(null);
+  const [base, setBase] = useState<UserBase | null>(null);
+  const [orig, setOrig] = useState<Course | null>(null);
+  const [leave, setLeave] = useState<{ tab?: Tab; href?: string } | null>(null);
+  const [editMsg, setEditMsg] = useState<string | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const leaving = useRef(false);
   const [tab, setTab] = useState<Tab>("cours");
   // lien direct vers une rubrique : …#rejouer pour s'entraîner tout de suite
   const [autoSession, setAutoSession] = useState(false);
@@ -82,10 +90,11 @@ function CourseView() {
         const d = res.data;
         const all = asBases(d?.data);
         const b = all.bases.find((x) => `base-${x.id}` === id);
+        setAllBases(all);
         // un fichier au nom par défaut (« Base transférable ») prend le nom de son ouverture
         const show = (base: UserBase) => {
           const c = baseToCourse(base);
-          setCourse(c);
+          setCourse(c); setBase(base);
           if (isGenericName(base.name)) void loadOpeningBook().then((book) => { const l = baseOpening(base.lines, book, base.side).label; if (l) setCourse((x) => (x && x.id === c.id ? { ...x, title: l } : x)); });
         };
         if (b) show(b); else setCourse(null);
@@ -141,6 +150,86 @@ function CourseView() {
   const sans = useMemo(() => (course ? sansAt(course.tree, path) : []), [course, path]);
   const { fen, lastUci } = useMemo(() => fenAfter(sans), [sans]);
   const node = course ? nodeAt(course.tree, path) : null;
+
+  // ——— jouer de nouveaux coups dans ton fichier (« Lire ») ———
+  const draftCount = useMemo(() => { let n = 0; const walk = (x: CourseNode) => { if (x.dr) n++; x.k?.forEach(walk); }; if (course && orig) walk(course.tree); return n; }, [course, orig]);
+  /** un coup joué sur l'échiquier : s'il est déjà dans le fichier on y va, sinon il s'ajoute (en orange) */
+  const playMove = (from: string, to: string) => {
+    if (!course || !personal) return false;
+    let san: string;
+    try { san = new Chess(fen).move({ from, to, promotion: "q" }).san; } catch { return false; }
+    const here = nodeAt(course.tree, path);
+    const at = (here?.k ?? []).findIndex((k) => k.m === san);
+    if (at >= 0) { setPath([...path, at]); return true; }
+    if (path.length >= BASE_LIMITS.plies) { setEditMsg(`Les lignes s'arrêtent à ${BASE_LIMITS.plies / 2} coups.`); return false; }
+    const put = (n: CourseNode, depth: number): CourseNode => depth === path.length ? { ...n, k: [...(n.k ?? []), { m: san, dr: 1 }] } : { ...n, k: n.k!.map((k, i) => (i === path[depth] ? put(k, depth + 1) : k)) };
+    if (!orig) setOrig(course);
+    setCourse({ ...course, tree: put(course.tree, 0) });
+    setPath([...path, here?.k?.length ?? 0]);
+    setEditMsg(null);
+    return true;
+  };
+  /** retire le dernier coup ajouté (celui affiché, s'il est nouveau et sans suite) */
+  const undoMove = () => {
+    if (!course || !node?.dr || node.k?.length) return;
+    const parent = path.slice(0, -1);
+    const cut = (n: CourseNode, depth: number): CourseNode => depth === parent.length ? { ...n, k: n.k!.filter((_, i) => i !== path[path.length - 1]) } : { ...n, k: n.k!.map((k, i) => (i === parent[depth] ? cut(k, depth + 1) : k)) };
+    setCourse({ ...course, tree: cut(course.tree, 0) });
+    setPath(parent);
+  };
+  const discardDraft = () => { if (orig) { setCourse(orig); setOrig(null); setPath((p) => (pathVisible(orig.tree, p, 4) ? p : [])); } };
+  /** enregistre les coups ajoutés : chaque nouvelle fin de ligne devient une ligne du fichier (et entre dans les révisions) */
+  const saveDraft = async () => {
+    if (!course || !base || !allBases || !draftCount) return true;
+    const leaves: string[] = [];
+    const walk = (x: CourseNode, sns: string[]) => { const here = x.m ? [...sns, x.m] : sns; if (x.dr && !x.k?.length) leaves.push(here.join(" ")); x.k?.forEach((k) => walk(k, here)); };
+    walk(course.tree, []);
+    // une ligne prolongée est remplacée sur place par sa suite ; les nouvelles branches s'ajoutent à la fin
+    const used = new Set<string>();
+    const lines = base.lines.map((l) => { const ext = leaves.find((x) => !used.has(x) && x.startsWith(l + " ")); if (ext) { used.add(ext); return ext; } return l; });
+    for (const x of leaves) if (!used.has(x) && !lines.includes(x)) lines.push(x);
+    const nextBase: UserBase = { ...base, lines };
+    const next: BasesDoc = { v: 1, bases: allBases.bases.map((x) => (x.id === base.id ? nextBase : x)) };
+    setSavingDraft(true);
+    const r = await putJson("/api/bases", next, () => setEditMsg("Le serveur se réveille, enregistrement en cours…"));
+    setSavingDraft(false);
+    if (!r.ok) { setEditMsg("Enregistrement impossible pour l'instant : réessaie dans un instant."); return false; }
+    setAllBases(next); setBase(nextBase);
+    const c = baseToCourse(nextBase);
+    setCourse({ ...c, title: course.title }); setOrig(null);
+    setPath((p) => (pathVisible(c.tree, p, 4) ? p : []));
+    setEditMsg(`Enregistré : ${leaves.length} ligne${leaves.length > 1 ? "s" : ""} ${leaves.length > 1 ? "ajoutées ou prolongées" : "ajoutée ou prolongée"}. ${leaves.length > 1 ? "Elles entrent" : "Elle entre"} dans tes révisions.`);
+    return true;
+  };
+  // quitter « Lire » (autre onglet, autre page) avec des coups pas encore enregistrés : on demande
+  const goTab = (k: Tab) => {
+    if (k !== "cours" && draftCount > 0) { setLeave({ tab: k }); return; }
+    setTab(k); setDrillOn(false); setDrillCustom(null); setMistOn(null); setModelFocus(null);
+  };
+  useEffect(() => {
+    if (!draftCount) return;
+    const onBefore = (e: BeforeUnloadEvent) => { if (leaving.current) return; e.preventDefault(); e.returnValue = ""; };
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || e.metaKey || e.ctrlKey) return;
+      const href = a.getAttribute("href") ?? "";
+      if (href.startsWith("#")) return;
+      e.preventDefault(); e.stopPropagation();
+      setLeave({ href: a.href });
+    };
+    window.addEventListener("beforeunload", onBefore);
+    document.addEventListener("click", onClick, true);
+    return () => { window.removeEventListener("beforeunload", onBefore); document.removeEventListener("click", onClick, true); };
+  }, [draftCount]);
+  const finishLeave = async (save: boolean) => {
+    const to = leave;
+    if (save && !(await saveDraft())) return;
+    if (!save) discardDraft();
+    setLeave(null);
+    if (to?.tab) { setTab(to.tab); setDrillOn(false); setDrillCustom(null); setMistOn(null); setModelFocus(null); }
+    if (to?.href) { leaving.current = true; window.location.href = to.href; }
+  };
+
   useEffect(() => { if (personal) return; let off = false; void masterMoves(fen).then((m) => { if (!off) setMasters(m); }); return () => { off = true; }; }, [fen, personal]);
 
   // l'ordinateur (Stockfish) dans la lecture : allumé ou éteint, gardé sur cet appareil
@@ -248,10 +337,10 @@ function CourseView() {
   useEffect(() => {
     if (!autoSession || !docReady || !lines.length) return;
     // la progression des lignes prolongées doit d'abord passer aux nouvelles lignes
-    if (course && !personal && migrateGrown(doc, course.id, lines) !== doc) return;
+    if (course && !orig && migrateGrown(doc, course.id, lines) !== doc) return;
     setAutoSession(false);
     startSession();
-  }, [autoSession, docReady, lines, startSession, course, personal, doc]);
+  }, [autoSession, docReady, lines, startSession, course, orig, doc]);
 
   // « pas encore couvert » : seulement les coups adverses qui valent d'être préparés — joués par les maîtres
   // (au moins 8 parties) et pas clairement mauvais selon l'évaluation précalculée quand elle existe
@@ -278,9 +367,10 @@ function CourseView() {
 
   // cours approfondi : la progression des anciennes lignes passe à leurs prolongements (rien n'est perdu)
   useEffect(() => {
-    if (!docReady || !course || personal || !lines.length) return;
+    // (pas pendant que des coups ajoutés à ton fichier attendent d'être enregistrés)
+    if (!docReady || !course || orig || !lines.length) return;
     if (migrateGrown(doc, course.id, lines) !== doc) update((d) => migrateGrown(d, course.id, lines));
-  }, [docReady, course, personal, lines, doc, update]);
+  }, [docReady, course, orig, lines, doc, update]);
   // tes erreurs de répertoire dans tes parties deviennent des exercices qui reviennent les jours suivants
   const foundMistakes = useMemo(() => (course && !personal && !game && games.length ? courseMistakes(course, games, lv) : []), [course, personal, game, games, lv]);
   useEffect(() => {
@@ -325,7 +415,7 @@ function CourseView() {
         </div>}
         <div className={`mb-3 flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1 ${game ? "hidden" : ""}`} role="tablist" aria-label="Rubriques du cours">
           {([["cours", "Lire"], ["rejouer", "S'entraîner"], ...(models && Object.keys(models.lines).length ? [["plans", "Plans et parties modèles"] as const] : course.plans.length || course.ideas.length ? [["plans", "Plans et idées"] as const] : []), ...(personal ? [] : [["erreurs", mist.due.length ? `Tes erreurs (${mist.due.length})` : "Tes erreurs"] as const, ["parties", "Tes parties"] as const]), ...(gaps.length && !personal ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setDrillOn(false); setDrillCustom(null); setMistOn(null); setModelFocus(null); }}
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => goTab(k)}
               className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"}`}>{l}</button>
           ))}
         </div>
@@ -340,9 +430,9 @@ function CourseView() {
                 if (e.deltaY > 0) stepForward();
                 else if (e.deltaY < 0) setPath((p) => p.slice(0, -1));
               }} className="relative mx-auto flex w-full flex-col gap-2 max-w-[min(100%,40dvh)] sm:max-w-[min(100%,52dvh)] lg:max-w-[min(100%,calc(100dvh_-_150px))]">
-                <GameBoard fen={fen} serverFen={fen} orientation={side} myColor={side} interactive={false} myTurn={false}
+                <GameBoard fen={fen} serverFen={fen} orientation={side} myColor={personal ? (fen.split(" ")[1] as Color) : side} interactive={personal} myTurn={personal}
                   lastMove={lastUci} premoves={[]} theme={settings.boardTheme} pieceSet={settings.pieceSet} palette={settings.palette} coordinates={settings.coordinates}
-                  autoQueen onMove={() => false} onCancelPremoves={() => {}} arrows={[...arrowsAt(sans, node, lv), ...(engineOn && engBest ? [{ from: engBest.slice(0, 2), to: engBest.slice(2, 4), color: "#c084fc" }] : [])]} marks={node?.h ?? []} />
+                  autoQueen onMove={playMove} onCancelPremoves={() => {}} arrows={[...arrowsAt(sans, node, lv), ...(engineOn && engBest ? [{ from: engBest.slice(0, 2), to: engBest.slice(2, 4), color: "#c084fc" }] : [])]} marks={node?.h ?? []} />
                 {choose && chooseKids.length > 1 && (
                   <div role="dialog" aria-label="Choisis la suite" className="absolute left-1/2 top-[18%] z-40 w-[min(300px,86%)] -translate-x-1/2 rounded-xl border border-neon/50 bg-ink/95 p-2 shadow-2xl backdrop-blur">
                     <p className="px-2 pb-1 text-xs font-semibold text-muted">Plusieurs suites : laquelle ?</p>
@@ -373,6 +463,18 @@ function CourseView() {
               </section>
             </div>
             <div className="flex min-w-0 flex-col gap-3">
+              {personal && (draftCount > 0 || editMsg) && (
+                <div role="status" className={`flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm ${draftCount ? "border-gold/50 bg-gold/10" : "border-win/40 bg-win/10"}`}>
+                  <span className="min-w-0 flex-1">{draftCount ? <><b className="text-gold">{draftCount} coup{draftCount > 1 ? "s" : ""} ajouté{draftCount > 1 ? "s" : ""}</b> (en orange dans le texte), pas encore enregistré{draftCount > 1 ? "s" : ""}.{editMsg ? ` ${editMsg}` : ""}</> : editMsg}</span>
+                  {draftCount > 0 && <>
+                    <button type="button" disabled={savingDraft} onClick={() => void saveDraft()} className="neon-btn rounded-lg px-3 py-1 text-sm font-semibold disabled:opacity-50">{savingDraft ? "Enregistrement…" : "Enregistrer"}</button>
+                    {node?.dr && !node.k?.length && <button type="button" onClick={undoMove} className="rounded-lg border border-line px-2 py-1 text-xs text-muted hover:text-text">Retirer ce coup</button>}
+                    <button type="button" onClick={discardDraft} className="rounded-lg px-2 py-1 text-xs text-muted hover:text-danger">Tout effacer</button>
+                  </>}
+                  {!draftCount && <button type="button" onClick={() => setEditMsg(null)} aria-label="Fermer" className="text-muted hover:text-text">×</button>}
+                </div>
+              )}
+              {personal && !draftCount && !editMsg && <p className="text-xs text-muted">Joue un coup sur l&apos;échiquier pour l&apos;ajouter à ton fichier : à la fin, tu choisis de l&apos;enregistrer (il entre dans tes révisions) ou non.</p>}
               {engineOn && <CourseEngine fen={fen} onBest={setEngBest} onOff={() => setEngineOn(false)} analyseHref={(pv) => {
                 const c = new Chess(); const ucis: string[] = [];
                 for (const s of sans) { try { const m = c.move(s); ucis.push(m.from + m.to + (m.promotion ?? "")); } catch { break; } }
@@ -560,6 +662,21 @@ function CourseView() {
 
         <p className="mt-6 text-xs text-muted">{course.source}</p>
       </div>
+      {leave && (
+        <div className="fixed inset-0 z-[110] grid place-items-center bg-ink/70 p-4 backdrop-blur-sm" role="dialog" aria-label="Enregistrer les coups ajoutés ?">
+          <div className="panel flex w-full max-w-md flex-col gap-3 p-5">
+            <h2 className="font-display text-lg font-semibold">Enregistrer tes coups ?</h2>
+            <p className="text-sm">Tu as ajouté <b className="text-gold">{draftCount} coup{draftCount > 1 ? "s" : ""}</b> à « {course.title} ».</p>
+            <p className="text-sm text-muted">Enregistrés, ils font partie de ton fichier et entrent dans tes révisions. Sinon, ils sont effacés.{base?.source?.lichess ? " Attention : ce fichier est connecté à une étude Lichess, ses mises à jour remplaceront tes ajouts." : ""}</p>
+            {editMsg && <p className="text-sm text-danger">{editMsg}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={savingDraft} onClick={() => void finishLeave(true)} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50">{savingDraft ? "Enregistrement…" : "Enregistrer"}</button>
+              <button type="button" disabled={savingDraft} onClick={() => void finishLeave(false)} className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-muted hover:text-danger">Ne pas enregistrer</button>
+              <button type="button" onClick={() => setLeave(null)} className="ml-auto rounded-lg px-3 py-2 text-sm text-muted hover:text-text">Continuer à jouer</button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
@@ -648,7 +765,7 @@ function Notation({ parent, path, first, current, onPick, depth, level, root, si
         {sep ? " " : ""}
         {node.t && <><span className="font-sans text-[12px] font-semibold text-neon">{node.t} :</span>{" "}</>}
         <button type="button" data-current={isCur(np)} onClick={() => onPick(np)}
-          className={`rounded-sm px-[1px] font-sans text-[14px] leading-7 ${node.e ? "font-normal italic text-muted" : depth === 0 ? "font-bold" : "font-normal"} ${isCur(np) ? "bg-neon/25 text-neon" : "hover:bg-surface-2"}`}>
+          className={`rounded-sm px-[1px] font-sans text-[14px] leading-7 ${node.e ? "font-normal italic text-muted" : depth === 0 ? "font-bold" : "font-normal"} ${node.dr && !isCur(np) ? "text-gold underline decoration-dotted underline-offset-4" : ""} ${isCur(np) ? "bg-neon/25 text-neon" : "hover:bg-surface-2"}`}>
           {moveNumber(np.length - 1, fresh || !!node.t)}{frSan(node.m)}{node.n ?? ""}
         </button>
         {node.s && <span className="ml-0.5 font-sans text-[13px] font-semibold text-gold" title={SYMBOL_TEXT[node.s]}>{node.s}</span>}
