@@ -102,7 +102,7 @@ export default function HistoryPage() {
           )}
           {stats.n > 0 && (
             <p className="flex items-center justify-between gap-2 px-1 text-xs text-muted">
-              <span>Toutes tes parties sont conservées.</span>
+              <span>Toutes tes parties sont conservées, visibles de toi seul.</span>
               <a href="/api/history/export" className="font-semibold text-neon hover:underline">⬇ Télécharger tout (PGN)</a>
             </p>
           )}

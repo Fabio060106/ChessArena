@@ -112,6 +112,12 @@ export function GameReplay({ gameId, me: viewer, publicView = false, initial }: 
             </p>
             <p className="text-xs text-muted">{TC[g.timeControl]} · {new Date(g.endedAt).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}</p>
           </div>
+          {!neutral && g.termination !== "aborted" && (
+            <a href={`/tactique?g=${gameId}`} className="mb-2 mt-1 flex items-center justify-between gap-2 rounded-lg border border-gold/50 bg-gold/10 px-3 py-2 text-sm hover:bg-gold/15">
+              <span><b className="text-gold">🎯 Corriger mes fautes</b> <span className="text-muted">· les positions ratées de cette partie, en exercices</span></span>
+              <span aria-hidden className="text-gold">→</span>
+            </a>
+          )}
           <ShareButton gameId={gameId} ctx={x} gameUcis={setup.ucis} />
         </div>
       )}
