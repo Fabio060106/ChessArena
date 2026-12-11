@@ -18,7 +18,9 @@ function playSan(fen: string, san: string): { fen: string; uci: string } | null 
 
 /** Révision d'une liste de lignes : lecture la première fois, puis on rejoue nos coups de mémoire (répétition espacée). */
 export type DrillLine = { key: string; rep: string; name: string; moves: string; note: string; side?: Color };
-export function LineDrill({ lines, context, color: defaultColor, doc, update, onDone, fmt = (s: string) => s, afterLine, onReviewErrors }: {
+export function LineDrill({ lines, context, color: defaultColor, doc, update, onDone, fmt = (s: string) => s, afterLine, onReviewErrors, doneLabel }: {
+  /** séance en plusieurs temps : le bouton de fin mène à la suite (« Continuer : tactique ») au lieu de « Quitter » */
+  doneLabel?: string;
   lines: DrillLine[]; color: Color; doc: RepertoireDoc; update: (f: (d: RepertoireDoc) => RepertoireDoc) => void; onDone: () => void;
   /** toutes les lignes du cours : le début déjà su par d'autres lignes se joue tout seul */
   context?: ReadonlyArray<{ key: string; moves: string }>;
@@ -234,7 +236,7 @@ export function LineDrill({ lines, context, color: defaultColor, doc, update, on
       ) : <p className="text-center text-sm text-win">Sans aucune erreur ✓</p>}
       <div className="flex flex-wrap justify-center gap-2">
         {stopped && <button type="button" onClick={() => setStopped(false)} className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-muted hover:text-text">Continuer la séance</button>}
-        <button type="button" onClick={onDone} className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-muted hover:text-text">Quitter</button>
+        <button type="button" onClick={onDone} className={doneLabel ? "neon-btn rounded-lg px-4 py-2 text-sm font-semibold" : "rounded-lg border border-line px-4 py-2 text-sm font-semibold text-muted hover:text-text"}>{doneLabel ?? "Quitter"}</button>
       </div>
       <a href="/repertoire/progres" className="text-center text-xs font-semibold text-muted hover:text-neon">Voir mes progrès →</a>
     </div>

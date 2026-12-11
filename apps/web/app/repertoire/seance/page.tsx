@@ -5,6 +5,8 @@ import type { BasesDoc, Color } from "@chessarena/shared";
 import { PageHeader } from "../../../components/PageHeader";
 import { LineDrill, type DrillLine } from "../../../components/LineDrill";
 import { MistakeTrainer } from "../../../components/MistakeTrainer";
+import { TacticTrainer } from "../../../components/TacticTrainer";
+import { dailyPlan } from "../../../lib/session";
 import { asBases, sideLabel } from "../../../lib/bases";
 import { frSan } from "../../../lib/course";
 import { filesOf, nextToLearn } from "../../../lib/files";
@@ -13,7 +15,8 @@ import { getJson } from "../../../lib/fetchRetry";
 import { afterSave, saveRepertoire } from "../../../lib/repertoireSync";
 
 /**
- * « Tout réviser » : une seule séance pour tous tes fichiers. D'abord tes erreurs (les positions où tu t'es trompé),
+ * « Séance du jour » : une seule séance pour tous tes fichiers et ta tactique, calibrée sur tes erreurs d'hier
+ * (ce que tu as raté hier passe en premier). D'abord tes erreurs (les positions où tu t'es trompé),
  * puis toutes les lignes à revoir aujourd'hui, Blancs et Noirs mêlés (l'échiquier se tourne selon la ligne), les
  * lignes ratées en tête. On s'arrête quand on veut, tout est gardé.
  */
@@ -23,7 +26,7 @@ export default function SeancePage() {
   const [bases, setBases] = useState<BasesDoc | null>(null);
   const [doc, setDoc] = useState<RepertoireDoc | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [phase, setPhase] = useState<"loading" | "errors" | "lines" | "done">("loading");
+  const [phase, setPhase] = useState<"loading" | "errors" | "lines" | "tactics" | "done">("loading");
   const dirty = useRef(false);
   // la dernière version de ta progression que l'on sait enregistrée (pour fusionner avec un autre appareil)
   const base = useRef<RepertoireDoc | null>(null);
@@ -44,21 +47,15 @@ export default function SeancePage() {
   // chaque fichier devient un cours ; ses lignes s'arrêtent au coup choisi (20 par défaut), comme dans le fichier
   const files = useMemo(() => (bases ? filesOf(bases) : []), [bases]);
   const byId = useMemo(() => new Map(files.map((f) => [f.course.id, f])), [files]);
-  // ce qui est à revoir maintenant (figé au début de la séance)
-  const [plan, setPlan] = useState<{ errors: ReturnType<typeof mistakesOf>["due"]; lines: DrillLine[] } | null>(null);
+  // la séance du jour, calibrée sur tes erreurs d'hier (figée au début) : erreurs, lignes, puis tactique
+  const [plan, setPlan] = useState<ReturnType<typeof dailyPlan> | null>(null);
   useEffect(() => {
-    if (!doc || !files.length || plan) return;
-    const now = Date.now();
-    const errors = files.flatMap((f) => mistakesOf(doc, f.course.id).due);
-    const lines: DrillLine[] = [];
-    for (const f of files) for (const l of f.lines) {
-      const key = `${f.course.id}:${l.moves}`;
-      const d = doc.drills?.[key];
-      if (d && Date.parse(d.due) <= now) lines.push({ key, rep: f.course.id, name: `${f.base.name} — ${l.name}`, moves: l.moves, note: l.note, side: f.base.side });
-    }
-    setPlan({ errors, lines });
-    setPhase(errors.length ? "errors" : lines.length ? "lines" : "done");
-  }, [doc, files, plan]);
+    if (!doc || !bases || plan) return;
+    const p = dailyPlan(doc, files.map((f) => ({ id: f.course.id, name: f.base.name, side: f.base.side as Color, lines: f.lines })));
+    setPlan(p);
+    setPhase(p.errors.length ? "errors" : p.lines.length ? "lines" : p.tactics.length ? "tactics" : "done");
+  }, [doc, bases, files, plan]);
+  const afterLines = () => setPhase(plan?.tactics.length ? "tactics" : "done");
 
   // la progression s'enregistre au fil de la séance (et en quittant la page)
   const update = useCallback((f: (d: RepertoireDoc) => RepertoireDoc) => { dirty.current = true; setDoc((d) => (d ? f(d) : d)); }, []);
@@ -85,18 +82,21 @@ export default function SeancePage() {
   const context = useMemo(() => files.flatMap((f) => f.lines.map((l) => ({ key: `${f.course.id}:${l.moves}`, rep: f.course.id, moves: l.moves }))), [files]);
   const leave = () => { window.location.href = "/repertoire"; };
   // en fin de séance de lignes : revoir tout de suite les erreurs qu'on vient de faire
-  const reviewNow = () => { if (!doc) return; const errors = files.flatMap((f) => mistakesOf(doc, f.course.id).due); setPlan((p) => (p ? { ...p, errors } : p)); setPhase(errors.length ? "errors" : "done"); };
+  const reviewNow = () => { if (!doc) return; const errors = files.flatMap((f) => mistakesOf(doc, f.course.id).due); setPlan((p) => (p ? { ...p, errors } : p)); setPhase(errors.length ? "errors" : plan?.tactics.length ? "tactics" : "done"); };
 
   if (plan && phase === "errors") {
-    return <main className="arena-app"><MistakeTrainer key={`e-${plan.errors.length}`} items={plan.errors} color="w" resolve={resolve} update={update} autoFinish onDone={() => setPhase(plan.lines.length ? "lines" : "done")} /></main>;
+    return <main className="arena-app"><MistakeTrainer key={`e-${plan.errors.length}`} items={plan.errors} color="w" resolve={resolve} update={update} autoFinish onDone={() => (plan.lines.length ? setPhase("lines") : afterLines())} /></main>;
+  }
+  if (plan && phase === "tactics" && doc) {
+    return <main className="arena-app"><TacticTrainer items={plan.tactics} update={update} onDone={() => setPhase("done")} /></main>;
   }
   if (plan && phase === "lines" && doc) {
-    return <main className="arena-app"><LineDrill lines={plan.lines} context={context} color="w" doc={doc} update={update} onDone={() => setPhase("done")} fmt={frSan} onReviewErrors={reviewNow} /></main>;
+    return <main className="arena-app"><LineDrill lines={plan.lines} context={context} color="w" doc={doc} update={update} onDone={afterLines} fmt={frSan} onReviewErrors={reviewNow} doneLabel={plan.tactics.length ? `Continuer : ${plan.tactics.length} position${plan.tactics.length > 1 ? "s" : ""} de tactique →` : undefined} /></main>;
   }
   const filesDue = plan ? new Set([...plan.lines.map((l) => l.rep), ...plan.errors.map((e) => e.key.split("|")[0])]).size : 0;
   return (
     <main className="arena-app pb-16">
-      <PageHeader title="Tout réviser" active="/repertoire" />
+      <PageHeader title="Séance du jour" active="/repertoire" />
       <div className="mx-auto flex max-w-xl flex-col gap-4 px-3 pt-6 sm:px-5">
         {phase === "loading" ? (
           <div className="panel p-5 text-sm text-muted">
@@ -105,8 +105,8 @@ export default function SeancePage() {
           </div>
         ) : (
           <div className="panel flex flex-col items-center gap-3 p-6 text-center">
-            <p className="font-display text-2xl font-semibold">{plan && (plan.errors.length || plan.lines.length) ? "Séance terminée" : "Rien à revoir aujourd'hui ✓"}</p>
-            <p className="text-sm text-muted">{plan && (plan.errors.length || plan.lines.length) ? `${plan.errors.length ? `${plan.errors.length} erreur${plan.errors.length > 1 ? "s" : ""} et ` : ""}${plan.lines.length} ligne${plan.lines.length > 1 ? "s" : ""} révisée${plan.lines.length > 1 ? "s" : ""} dans ${filesDue} fichier${filesDue > 1 ? "s" : ""}. Ce que tu as raté revient dès demain.` : "Tout ce que tu as appris est à jour. Continue un fichier pour apprendre de nouvelles lignes."}</p>
+            <p className="font-display text-2xl font-semibold">{plan && (plan.errors.length || plan.lines.length || plan.tactics.length) ? "Séance terminée" : "Rien à revoir aujourd'hui ✓"}</p>
+            <p className="text-sm text-muted">{plan && (plan.errors.length || plan.lines.length || plan.tactics.length) ? `${[plan.errors.length ? `${plan.errors.length} erreur${plan.errors.length > 1 ? "s" : ""}` : "", plan.lines.length ? `${plan.lines.length} ligne${plan.lines.length > 1 ? "s" : ""} dans ${filesDue} fichier${filesDue > 1 ? "s" : ""}` : "", plan.tactics.length ? `${plan.tactics.length} position${plan.tactics.length > 1 ? "s" : ""} de tactique` : ""].filter(Boolean).join(", ")} revue${plan.errors.length + plan.lines.length + plan.tactics.length > 1 ? "s" : ""}, en commençant par tes erreurs d'hier. Ce que tu as raté revient dès demain.` : "Tout ce que tu as appris est à jour. Continue un fichier pour apprendre de nouvelles lignes."}</p>
             {doc && (() => { const n = nextToLearn(files, doc.drills ?? {}); return n ? (
               <a href={`/repertoire/cours/${n.file.course.id}#seance`} className="w-full rounded-xl border border-neon/50 bg-neon/10 px-4 py-3 text-sm transition hover:bg-neon/15">
                 <b className="text-neon">▶ Apprendre de nouvelles lignes</b> <span className="text-muted">· {n.file.base.name}, {n.fresh} jamais vue{n.fresh > 1 ? "s" : ""}</span>

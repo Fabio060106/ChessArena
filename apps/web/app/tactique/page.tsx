@@ -131,7 +131,10 @@ export default function TactiquePage() {
                 <p className="font-display text-2xl font-bold tabular sm:text-3xl">{t.due.length ? <><span className="text-neon">{t.due.length}</span> position{t.due.length > 1 ? "s" : ""} à revoir</> : t.all.length ? "Tout est revu ✓" : scan ? "Analyse en cours…" : "Aucune faute trouvée"}</p>
                 <p className="text-sm text-muted">{t.all.length ? `${plural(t.all.length, "exercice")} tiré${t.all.length > 1 ? "s" : ""} de ${plural(scanned, "partie")} · ${t.mastered} maîtrisé${t.mastered > 1 ? "s" : ""}` : `${plural(scanned, "partie")} analysée${scanned > 1 ? "s" : ""} sur ${games.length}`}{!t.due.length && t.all.length ? " · reviens demain, ou rejoue n'importe quelle position ci-dessous." : ""}</p>
               </div>
-              {t.due.length > 0 && <button type="button" onClick={() => setTraining(t.due)} className="neon-btn w-full rounded-xl px-6 py-3 text-base font-semibold sm:w-auto">▶ S&apos;entraîner</button>}
+              <div className="flex flex-col items-stretch gap-1.5 sm:items-end">
+                {t.due.length > 0 && <button type="button" onClick={() => setTraining(t.due)} className="neon-btn w-full rounded-xl px-6 py-3 text-base font-semibold sm:w-auto">▶ S&apos;entraîner</button>}
+                <a href="/repertoire/seance" className="text-center text-xs font-semibold text-muted hover:text-neon sm:text-right">Séance du jour complète (répertoire + tactique) →</a>
+              </div>
             </section>
 
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted" role="status">

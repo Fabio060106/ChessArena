@@ -8,6 +8,7 @@ import { RepertoireTabs } from "../../components/RepertoireTabs";
 import { asBases } from "../../lib/bases";
 import { asDoc, goalOf, GOALS, LINE_MASTERED, progressOf, streakOf, type RepertoireDoc } from "../../lib/repertoire";
 import { filesOf, nextToLearn } from "../../lib/files";
+import { dailyPlan } from "../../lib/session";
 import { getJson } from "../../lib/fetchRetry";
 import { saveRepertoire } from "../../lib/repertoireSync";
 
@@ -59,7 +60,8 @@ export default function RepertoirePage() {
     let total = 0, mastered = 0;
     const files = filesOf(bases);
     for (const f of files) for (const l of f.lines) { total++; if ((doc.drills?.[`${f.course.id}:${l.moves}`]?.streak ?? 0) >= LINE_MASTERED) mastered++; }
-    return { total, mastered, next: nextToLearn(files, doc.drills ?? {}) };
+    const plan = dailyPlan(doc, files.map((f) => ({ id: f.course.id, name: f.base.name, side: f.base.side as Color, lines: f.lines })));
+    return { total, mastered, next: nextToLearn(files, doc.drills ?? {}), plan };
   }, [doc, bases]);
   const [goalOpen, setGoalOpen] = useState(false);
   // l'objectif s'enregistre sur la progression la plus récente (une séance a pu avoir lieu dans un autre onglet)
@@ -112,12 +114,14 @@ export default function RepertoirePage() {
                 </div>
               ); })()}
             </div>
-            {todo && todo.length > 0 && (() => {
-              const e = todo.reduce((a, x) => a + x.err, 0), d = todo.reduce((a, x) => a + x.due, 0);
+            {mastery && (() => {
+              const p = mastery.plan, y = p.fromYesterday.errors + p.fromYesterday.lines + p.fromYesterday.tactics;
+              const parts = [p.errors.length ? <b key="e" className="text-danger">{p.errors.length} erreur{p.errors.length > 1 ? "s" : ""}</b> : null, p.lines.length ? <b key="l">{p.lines.length} ligne{p.lines.length > 1 ? "s" : ""}</b> : null, p.tactics.length ? <b key="t">{p.tactics.length} position{p.tactics.length > 1 ? "s" : ""} de tactique</b> : null].filter(Boolean);
+              if (!parts.length) return null;
               return (
                 <a href="/repertoire/seance" className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-neon/50 bg-neon/10 px-4 py-3 transition hover:bg-neon/15">
-                  <span className="font-display text-lg font-bold text-neon">▶ Tout réviser</span>
-                  <span className="text-sm">{e > 0 && <><b className="text-danger">{e} erreur{e > 1 ? "s" : ""}</b>{d ? " puis " : ""}</>}{d > 0 && <b>{d} ligne{d > 1 ? "s" : ""}</b>} à revoir dans {todo.length} fichier{todo.length > 1 ? "s" : ""}, en une seule séance</span>
+                  <span className="font-display text-lg font-bold text-neon">▶ Séance du jour</span>
+                  <span className="text-sm">{y > 0 ? <>D&apos;abord <b className="text-gold">{y} raté{y > 1 ? "s" : ""} hier</b>, puis </> : null}{parts.map((x, i) => <span key={i}>{i ? (i === parts.length - 1 ? " et " : ", ") : ""}{x}</span>)} à revoir, en une seule séance</span>
                 </a>
               );
             })()}

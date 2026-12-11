@@ -12,6 +12,7 @@ import { frSan } from "../../../lib/course";
 import { filesOf } from "../../../lib/files";
 import { activityOf, asDoc, bestStreakOf, curveOf, forecastOf, LINE_MASTERED, masteryOf, MISTAKE_MASTERED, streakOf, topMistakes, type RepertoireDoc } from "../../../lib/repertoire";
 import { getJson } from "../../../lib/fetchRetry";
+import { tacticsOf } from "../../../lib/tactics";
 
 type Weapon = { id: string; title: string; side: Color; lines: number };
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -88,6 +89,7 @@ export default function ProgresPage() {
     const fragile = rows.filter((r) => r.m.ok + r.m.fail >= 5).sort((a, b) => a.m.ok / (a.m.ok + a.m.fail) - b.m.ok / (b.m.ok + b.m.fail))[0];
     return {
       month: activityOf(doc, now.getDate(), now).filter((d) => d.active).length,
+      tacticsDue: tacticsOf(doc, now.getTime()).due.length,
       week: (() => {
         const a = activityOf(doc, 14, now), cur = a.slice(7), prev = a.slice(0, 7);
         const sum = (x: typeof a, k: "l" | "f") => x.reduce((t, d) => t + d[k], 0);
@@ -137,7 +139,7 @@ export default function ProgresPage() {
                   <p className="mt-1 text-sm text-muted">Ces 7 derniers jours : <b className="text-text">{plural(view.week.l, "ligne")}</b> revue{view.week.l > 1 ? "s" : ""}{view.week.prevL ? <> ({view.week.l >= view.week.prevL ? <span className="text-win">+{view.week.l - view.week.prevL}</span> : <span className="text-danger">−{view.week.prevL - view.week.l}</span>} par rapport à la semaine d&apos;avant)</> : null}{view.week.f ? <>, <b className="text-win">{plural(view.week.f, "erreur")} corrigée{view.week.f > 1 ? "s" : ""}</b></> : null}{view.week.m > 0 ? <>, <b className="text-gold">+{view.week.m}</b> ligne{view.week.m > 1 ? "s" : ""} maîtrisée{view.week.m > 1 ? "s" : ""}</> : null}.</p>
                 )}
               </div>
-              {view.tot.due + view.tot.errors > 0 && <a href="/repertoire/seance" className="neon-btn shrink-0 rounded-lg px-4 py-2 text-sm font-semibold">▶ Tout réviser</a>}
+              {view.tot.due + view.tot.errors + view.tacticsDue > 0 && <a href="/repertoire/seance" className="neon-btn shrink-0 rounded-lg px-4 py-2 text-sm font-semibold">▶ Séance du jour</a>}
             </header>
 
             <section aria-label="Chiffres clés" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
