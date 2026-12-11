@@ -6,7 +6,7 @@ import { PageHeader } from "../../components/PageHeader";
 import { StaticBoard } from "../../components/StaticBoard";
 import { TacticTrainer } from "../../components/TacticTrainer";
 import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
-import { addTactics, TACTIC_MASTERED, tacticsOf, type TacticCard } from "../../lib/tactics";
+import { addTactics, TACTIC_MASTERED, tacticThemes, tacticsOf, weakThemes, type TacticCard, type Theme } from "../../lib/tactics";
 import { scanGame } from "../../lib/tacticScan";
 import { canUseThreads, Engine, ENGINE_MT_URL } from "../../lib/engine";
 import { frSan, moveNumber } from "../../lib/course";
@@ -31,6 +31,7 @@ export default function TactiquePage() {
   const [err, setErr] = useState<string | null>(null);
   const [training, setTraining] = useState<Item[] | null>(null);
   const [filter, setFilter] = useState<"due" | "all" | "done">("due");
+  const [theme, setTheme] = useState<Theme | null>(null);
   const [shownN, setShownN] = useState(16);
   const dirty = useRef(false);
   const base = useRef<RepertoireDoc | null>(null);
@@ -130,10 +131,13 @@ export default function TactiquePage() {
     if (mine.length) setTraining(mine);
     else setFocusMsg(`Aucune faute nette dans ta partie contre ${g?.opponent ?? "ton adversaire"} : rien à corriger ✓`);
   }, [focus, doc, games, t]);
+  const themeOf = useMemo(() => new Map(t.all.map((c) => [c.key, tacticThemes(c)[0]!])), [t]);
+  const weak = useMemo(() => weakThemes(t.all), [t]);
   const list = useMemo(() => {
     const all = [...t.all].sort((a, b) => b.date.localeCompare(a.date) || a.ply - b.ply);
-    return filter === "due" ? t.due : filter === "done" ? all.filter((c) => c.streak >= TACTIC_MASTERED) : all;
-  }, [t, filter]);
+    const l = filter === "due" ? t.due : filter === "done" ? all.filter((c) => c.streak >= TACTIC_MASTERED) : all;
+    return theme ? l.filter((c) => themeOf.get(c.key) === theme) : l;
+  }, [t, filter, theme, themeOf]);
 
   if (training && doc) {
     return <main className="arena-app"><TacticTrainer key={training.map((x) => x.key).join(",")} items={training} update={update} onDone={() => setTraining(null)} /></main>;
@@ -187,6 +191,33 @@ export default function TactiquePage() {
               <span className="basis-full">L&apos;analyse tourne dans ton navigateur pendant que la page est ouverte ; tes parties et tes exercices restent privés.</span>
             </div>
 
+            {weak.length > 0 && t.all.length >= 3 && (
+              <section aria-label="Tes points faibles" className="panel p-4">
+                <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="font-display text-base font-semibold">Tes points faibles</h2>
+                  <span className="text-xs text-muted">Les thèmes que tu rates le plus dans tes parties · clique pour t&apos;y entraîner</span>
+                </div>
+                <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {weak.slice(0, 8).map((w) => (
+                    <li key={w.theme}>
+                      <button type="button" onClick={() => { setTheme(theme === w.theme ? null : w.theme); setFilter("all"); setShownN(16); }} aria-pressed={theme === w.theme}
+                        className={`flex w-full flex-col gap-1.5 rounded-xl p-3 text-left transition ${theme === w.theme ? "bg-neon/15 ring-1 ring-neon/60" : "bg-surface-2/60 hover:bg-surface-2"}`}>
+                        <span className="flex items-baseline justify-between gap-2"><b className="text-sm">{w.theme}</b><span className="text-xs text-muted tabular">{w.total} position{w.total > 1 ? "s" : ""}</span></span>
+                        <span className="flex h-1.5 overflow-hidden rounded-full bg-surface"><span className="bg-win" style={{ width: `${(100 * w.mastered) / w.total}%` }} /><span className="bg-danger/80" style={{ width: `${(100 * w.missed) / w.total}%` }} /></span>
+                        <span className="text-xs text-muted">{w.missed ? <><b className="text-danger">{w.missed}</b> à travailler</> : <span className="text-win">maîtrisé ✓</span>}{w.mastered ? ` · ${w.mastered} maîtrisée${w.mastered > 1 ? "s" : ""}` : ""}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {theme && (() => { const items = t.all.filter((c) => themeOf.get(c.key) === theme); return (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                    <button type="button" onClick={() => setTraining(items)} className="neon-btn rounded-lg px-4 py-2 font-semibold">▶ S&apos;entraîner : {theme} ({items.length})</button>
+                    <button type="button" onClick={() => setTheme(null)} className="text-xs text-muted hover:text-text">Tous les thèmes</button>
+                  </div>
+                ); })()}
+              </section>
+            )}
+
             {t.all.length > 0 && (
               <section aria-label="Tes positions" className="panel p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -206,7 +237,7 @@ export default function TactiquePage() {
                           <button type="button" onClick={() => setTraining([c])} className="flex w-full min-w-0 flex-col gap-2 rounded-xl bg-surface-2/60 p-1.5 text-left transition hover:bg-surface-2 sm:p-2.5" title="S'entraîner sur cette position">
                             <StaticBoard fen={c.fen} orientation={c.color} marks={c.last ? [{ square: c.last.slice(0, 2), color: "rgba(0,229,255,.35)" }, { square: c.last.slice(2, 4), color: "rgba(0,229,255,.35)" }] : []} label={`Position contre ${c.opp}`} />
                             <span className="min-w-0 px-0.5">
-                              <span className="block truncate text-xs text-muted">contre {c.opp} · {day(c.date)}</span>
+                              <span className="flex items-center justify-between gap-1 text-xs text-muted"><span className="truncate">contre {c.opp} · {day(c.date)}</span><span className="shrink-0 rounded bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-text">{themeOf.get(c.key)}</span></span>
                               <span className="block text-[13px] sm:text-sm">Tu as joué <b className="text-danger">{moveAt(c.ply, c.played)}</b>{c.mate ? <span className="text-gold"> · mat en {c.mate}</span> : null}</span>
                               <span className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted">
                                 <span className="tabular">{c.before} % → {c.after} %</span>

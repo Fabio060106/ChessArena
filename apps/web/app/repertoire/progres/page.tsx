@@ -12,7 +12,7 @@ import { frSan } from "../../../lib/course";
 import { filesOf } from "../../../lib/files";
 import { activityOf, asDoc, bestStreakOf, curveOf, forecastOf, LINE_MASTERED, masteryOf, MISTAKE_MASTERED, streakOf, topMistakes, type RepertoireDoc } from "../../../lib/repertoire";
 import { getJson } from "../../../lib/fetchRetry";
-import { tacticsOf } from "../../../lib/tactics";
+import { tacticsOf, weakThemes } from "../../../lib/tactics";
 
 type Weapon = { id: string; title: string; side: Color; lines: number };
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -223,6 +223,17 @@ export default function ProgresPage() {
                 })}
               </ul>
             </section>
+
+            {doc && (() => { const tt = tacticsOf(doc); if (!tt.all.length) return null; const w = weakThemes(tt.all).filter((x) => x.missed > 0).slice(0, 3); return (
+              <section aria-label="Tactique" className="panel flex flex-wrap items-center gap-x-6 gap-y-3 p-4">
+                <div className="min-w-0">
+                  <h2 className="font-display text-base font-semibold">Tactique</h2>
+                  <p className="text-sm text-muted">{tt.all.length} position{tt.all.length > 1 ? "s" : ""} ratée{tt.all.length > 1 ? "s" : ""} dans tes parties · <b className="text-win">{tt.mastered}</b> maîtrisée{tt.mastered > 1 ? "s" : ""}{tt.due.length ? <> · <b className="text-neon">{tt.due.length}</b> à revoir</> : null}</p>
+                </div>
+                {w.length > 0 && <div className="flex flex-wrap items-center gap-1.5 text-xs"><span className="text-muted">À travailler :</span>{w.map((x) => <span key={x.theme} className="rounded-full bg-danger/10 px-2.5 py-1 font-semibold text-danger">{x.theme} · {x.missed}</span>)}</div>}
+                <a href="/tactique" className="ml-auto text-sm font-semibold text-neon hover:underline">Ouvrir la Tactique →</a>
+              </section>
+            ); })()}
 
             <section aria-label="Tes erreurs les plus fréquentes" className="panel p-4">
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">

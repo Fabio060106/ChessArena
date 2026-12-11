@@ -1,3 +1,4 @@
+import { Chess } from "chess.js";
 import { INTERVALS_DAYS, addDay, bumpLog, type RepertoireDoc } from "./repertoire";
 
 /**
@@ -98,4 +99,88 @@ export function tacticsOf(doc: RepertoireDoc | null, now = Date.now()) {
   const all = Object.entries(doc?.tactics ?? {}).map(([key, c]) => ({ key, ...c }));
   const due = all.filter((c) => Date.parse(c.due) <= now).sort((a, b) => a.streak - b.streak || b.date.localeCompare(a.date) || a.ply - b.ply);
   return { all, due, mastered: all.filter((c) => c.streak >= TACTIC_MASTERED).length };
+}
+
+// ——— thèmes tactiques ———
+const VAL: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+export const THEMES = ["Mat", "Fourchette", "Clouage", "Pièce en prise", "Gain de matériel", "Promotion", "Attaque du roi", "Défense"] as const;
+export type Theme = (typeof THEMES)[number];
+
+/** Matériel (sans le roi) du camp `c`. */
+function material(ch: Chess, c: "w" | "b"): number {
+  let n = 0;
+  for (const row of ch.board()) for (const sq of row) if (sq && sq.color === c && sq.type !== "k") n += VAL[sq.type]!;
+  return n;
+}
+
+/**
+ * Le thème de l'exercice, d'après la position et la suite du bon coup : mat, fourchette, clouage, pièce en prise, gain
+ * de matériel, promotion, attaque du roi, ou défense (le bon coup sauve la position). Le premier est le principal.
+ */
+export function tacticThemes(c: Pick<TacticCard, "fen" | "line" | "best" | "mate" | "before" | "color">): Theme[] {
+  const out: Theme[] = [];
+  const me = c.color, them = me === "w" ? "b" : "w";
+  if (c.mate) out.push("Mat");
+  let ch: Chess;
+  try { ch = new Chess(c.fen); } catch { return out.length ? out : ["Défense"]; }
+  const first = c.line[0] && c.best.includes(c.line[0]) ? c.line[0] : c.best[0];
+  if (!first) return out.length ? out : ["Défense"];
+  const mat0 = material(ch, me) - material(ch, them);
+  let mv;
+  try { mv = ch.move(first); } catch { return out.length ? out : ["Défense"]; }
+  // pièce en prise : on prend une pièce non défendue, ou plus forte que celle qui prend
+  if (mv.captured) {
+    const defended = ch.attackers(mv.to, them).length > 0;
+    if (!defended || VAL[mv.captured]! > VAL[mv.piece]!) out.push("Pièce en prise");
+  }
+  if (mv.promotion) out.push("Promotion");
+  // fourchette : la pièce jouée attaque au moins deux cibles de valeur (roi compris) qu'elle peut gagner
+  {
+    const targets = [];
+    for (const row of ch.board()) for (const sq of row) {
+      if (!sq || sq.color !== them || sq.type === "p") continue;
+      if (!ch.attackers(sq.square, me).includes(mv.to)) continue;
+      const defended = ch.attackers(sq.square, them).length > 0;
+      if (sq.type === "k" || VAL[sq.type]! > VAL[mv.piece]! || !defended) targets.push(sq.square);
+    }
+    if (targets.length >= 2) out.push("Fourchette");
+  }
+  // clouage : une pièce adverse ne peut plus bouger sans découvrir son roi (ou sa dame) sur une ligne de la pièce jouée
+  if ("brq".includes(mv.piece)) {
+    for (const row of ch.board()) for (const sq of row) {
+      if (!sq || sq.color !== them || sq.type === "k" || out.includes("Clouage")) continue;
+      const probe = new Chess(ch.fen());
+      probe.remove(sq.square);
+      for (const r2 of probe.board()) for (const t of r2) {
+        if (!t || t.color !== them || (t.type !== "k" && t.type !== "q") || t.square === sq.square) continue;
+        if (probe.attackers(t.square, me).includes(mv.to) && !ch.attackers(t.square, me).includes(mv.to)) out.push("Clouage");
+      }
+    }
+  }
+  // la suite : gain de matériel, attaque du roi
+  const rest = new Chess(c.fen);
+  let checks = 0;
+  for (const san of c.line.slice(0, 6)) {
+    let m; try { m = rest.move(san); } catch { break; }
+    if (m.color === me && rest.inCheck()) checks++;
+  }
+  const gain = material(rest, me) - material(rest, them) - mat0;
+  if (gain >= 2 && !out.includes("Pièce en prise") && !out.includes("Fourchette")) out.push("Gain de matériel");
+  if (checks >= 2 && !out.includes("Mat")) out.push("Attaque du roi");
+  // rien de tout ça : le bon coup est un coup de défense (il sauve ce que ton coup a perdu)
+  if (!out.length) out.push(c.before >= 35 && gain < 2 ? "Défense" : "Gain de matériel");
+  return out;
+}
+
+/** Tes points faibles : par thème, le nombre d'exercices et combien sont encore ratés ou pas maîtrisés. */
+export function weakThemes(cards: ReadonlyArray<TacticCard>): Array<{ theme: Theme; total: number; missed: number; mastered: number }> {
+  const m = new Map<Theme, { total: number; missed: number; mastered: number }>();
+  for (const c of cards) {
+    const th = tacticThemes(c)[0]!;
+    const e = m.get(th) ?? { total: 0, missed: 0, mastered: 0 };
+    e.total++;
+    if (c.streak >= TACTIC_MASTERED) e.mastered++; else e.missed++;
+    m.set(th, e);
+  }
+  return [...m.entries()].map(([theme, e]) => ({ theme, ...e })).sort((a, b) => b.missed - a.missed || b.total - a.total);
 }

@@ -6,7 +6,7 @@ import { FocusBtn, FocusShell } from "./FocusShell";
 import { useSettings } from "../lib/settings";
 import { sanSound, sound } from "../lib/sound";
 import { frSan, moveNumber } from "../lib/course";
-import { reviewTactic, type TacticCard } from "../lib/tactics";
+import { reviewTactic, tacticThemes, type TacticCard } from "../lib/tactics";
 import type { RepertoireDoc } from "../lib/repertoire";
 
 type Item = TacticCard & { key: string };
@@ -108,7 +108,7 @@ export function TacticTrainer({ items, update, onDone }: { items: Item[]; update
       board={board(shown?.fen ?? item.fen, shown?.last ?? item.last, state !== "ok", arrows, item.color)}
       controls={state === "ok" ? (
         <>
-          <span className="min-w-0 truncate text-sm"><b className="text-win">✓ {moveAt(ply, tried?.san ?? item.best[0]!)}</b>{item.line.length > 1 && tried?.san === item.line[0] ? <span className="hidden text-muted sm:inline"> · {lineText(ply + 1, item.line.slice(1, 5))}</span> : null}</span>
+          <span className="min-w-0 truncate text-sm"><b className="text-win">✓ {moveAt(ply, tried?.san ?? item.best[0]!)}</b> <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] font-semibold">{tacticThemes(item)[0]}</span>{item.line.length > 1 && tried?.san === item.line[0] ? <span className="hidden text-muted sm:inline"> · {lineText(ply + 1, item.line.slice(1, 5))}</span> : null}</span>
           <FocusBtn primary label="Position suivante (Entrée)" onClick={next}>Suivante ▶</FocusBtn>
         </>
       ) : state === "wrong" ? (

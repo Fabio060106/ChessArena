@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acceptedMoves, addTactics, findMistakes, reviewTactic, tacticKey, tacticsOf, winOf } from "./tactics";
+import { tacticThemes, weakThemes, acceptedMoves, addTactics, findMistakes, reviewTactic, tacticKey, tacticsOf, winOf } from "./tactics";
 import { emptyDoc, mergeDocs } from "./repertoire";
 
 describe("tactique : trouver tes fautes", () => {
@@ -46,5 +46,18 @@ describe("tactique : taille limitée", () => {
     let doc = emptyDoc();
     for (let i = 0; i < 302; i++) doc = addTactics(doc, `g${i}`, [mk(i)], now);
     expect(Object.keys(doc.tactics!)).toHaveLength(300);
+  });
+});
+
+describe("thèmes tactiques", () => {
+  const c = (fen: string, line: string[], extra: Partial<{ mate: number; before: number; color: "w" | "b" }> = {}) => ({ fen, line, best: [line[0]!], before: 50, color: "w" as const, ...extra });
+  it("fourchette, pièce en prise, clouage, mat, défense", () => {
+    expect(tacticThemes(c("r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1", ["Nc7+", "Kd7", "Nxa8"]))[0]).toBe("Fourchette");
+    expect(tacticThemes(c("4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1", ["Rxd5"]))[0]).toBe("Pièce en prise");
+    expect(tacticThemes(c("4k3/8/2n5/8/8/8/8/4KB2 w - - 0 1", ["Bb5"]))).toContain("Clouage");
+    expect(tacticThemes(c("6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1", ["Ra8#"], { mate: 1 }))[0]).toBe("Mat");
+    expect(tacticThemes(c("r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3", ["g6", "Qf3", "Nf6"], { color: "b", before: 54 }))[0]).toBe("Défense");
+    const w = weakThemes([{ ...c("4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1", ["Rxd5"]), streak: 0 } as never, { ...c("4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1", ["Rxd5"]), streak: 3 } as never]);
+    expect(w).toEqual([{ theme: "Pièce en prise", total: 2, missed: 1, mastered: 1 }]);
   });
 });
