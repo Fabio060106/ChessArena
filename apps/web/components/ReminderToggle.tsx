@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import type { RepertoireDoc } from "../lib/repertoire";
 import { saveRepertoire } from "../lib/repertoireSync";
-import { deviceSubId, subscribeReminder, unsubscribeReminder } from "../lib/reminderClient";
+import { deviceSubId, reminderSupport, subscribeReminder, unsubscribeReminder } from "../lib/reminderClient";
+import { IosInstallHelp } from "./InstallApp";
 
 /**
  * Rappel du soir : une notification vers 19 h si tu ne t'es pas encore entraîné aujourd'hui (« ta série de 6 jours
@@ -12,6 +13,7 @@ export function ReminderToggle({ doc, onSaved }: { doc: RepertoireDoc; onSaved: 
   const [device, setDevice] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [iosHelp, setIosHelp] = useState(false);
   useEffect(() => { void deviceSubId().then(setDevice); }, []);
   const on = !!doc.reminder?.on && !!device && !!doc.reminder.subs[device];
   const toggle = async () => {
@@ -19,7 +21,7 @@ export function ReminderToggle({ doc, onSaved }: { doc: RepertoireDoc; onSaved: 
     try {
       if (!on) {
         const r = await subscribeReminder();
-        if ("error" in r) { setMsg({ ok: false, text: r.error }); return; }
+        if ("error" in r) { if (reminderSupport() === "ios-install") { setIosHelp(true); return; } setMsg({ ok: false, text: r.error }); return; }
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris";
         const next: RepertoireDoc = { ...doc, reminder: { on: true, tz, subs: { ...(doc.reminder?.subs ?? {}), [r.id]: r.sub } } };
         const s = await saveRepertoire(next, doc);
@@ -44,6 +46,7 @@ export function ReminderToggle({ doc, onSaved }: { doc: RepertoireDoc; onSaved: 
         className={`rounded-full px-2.5 py-1 text-xs font-semibold transition disabled:opacity-50 ${on ? "bg-neon/15 text-neon ring-1 ring-neon/50" : "text-muted ring-1 ring-line hover:text-text"}`}>
         {on ? "🔔 Rappel du soir" : "🔕 Me rappeler le soir"}
       </button>
+      {iosHelp && <IosInstallHelp onClose={() => setIosHelp(false)} />}
       {msg && <span role="status" className={`absolute right-0 top-full z-20 mt-1 w-64 rounded-lg border p-2 text-xs shadow-xl ${msg.ok ? "border-win/40 bg-surface text-text" : "border-danger/40 bg-surface text-text"}`}>{msg.text} <button type="button" onClick={() => setMsg(null)} className="ml-1 text-muted">✕</button></span>}
     </span>
   );

@@ -1,5 +1,7 @@
 "use client";
 import { AppearanceButton } from "./AppearancePanel";
+import { InstallBanner, InstallMenuItem } from "./InstallApp";
+import { QuickSearch, SearchButton, openQuickSearch } from "./QuickSearch";
 import { ThemeToggle } from "./ThemeToggle";
 import { ChallengeCenter } from "./ChallengeCenter";
 import { useSettings } from "../lib/settings";
@@ -101,7 +103,8 @@ export function SiteNav({ active }: { active?: (typeof LINKS)[number][0] }) {
       {more && (
         <div className="fixed inset-0 z-[95] sm:hidden" role="dialog" aria-label="Plus de rubriques">
           <button type="button" aria-label="Fermer" className="absolute inset-0 bg-ink/60" onClick={() => setMore(false)} />
-          <div className="panel absolute inset-x-2 bottom-2 flex flex-col gap-1 p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-2xl">
+          <div className="panel absolute inset-x-2 bottom-2 flex max-h-[85dvh] flex-col gap-1 overflow-y-auto p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-2xl">
+            <button type="button" onClick={() => { setMore(false); openQuickSearch(); }} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2.5 text-left text-sm text-muted hover:bg-surface-2">🔍 <span>Rechercher : page, fichier, ami, club…</span></button>
             {LINKS.filter(([h]) => !TABS.some(([t]) => t === h) && !isTraining(h)).map(([href, label]) => (
               <a key={href} href={href} aria-current={active === href ? "page" : undefined}
                 className={`rounded-lg px-3 py-3 text-sm font-semibold ${active === href ? "bg-surface-2 text-neon" : "text-text hover:bg-surface-2"}`}>{label}</a>
@@ -113,6 +116,7 @@ export function SiteNav({ active }: { active?: (typeof LINKS)[number][0] }) {
                   className={`rounded-lg px-3 py-2.5 text-sm font-semibold ${active === href ? "bg-surface-2 text-neon" : "text-text hover:bg-surface-2"}`}>{href === "/entrainement" ? "Présentation" : label}</a>
               ))}
             </div>
+            <InstallMenuItem />
             <div className="mt-1 flex gap-1 border-t border-line pt-2"><ThemeToggle /><AppearanceButton /></div>
           </div>
         </div>
@@ -133,6 +137,7 @@ export function SiteNav({ active }: { active?: (typeof LINKS)[number][0] }) {
             </a>
           </li>
         ))}
+        <li><SearchButton /></li>
         <li><ThemeToggle /></li>
         <li><AppearanceButton /></li>
       </ul>
@@ -150,6 +155,8 @@ export function SiteNav({ active }: { active?: (typeof LINKS)[number][0] }) {
         </div>
       )}
       <ChallengeCenter />
+      <InstallBanner />
+      <QuickSearch />
     </nav>
   );
 }

@@ -7,7 +7,12 @@ import { sound } from "../lib/sound";
  * quitter, et deux boutons discrets (les infos de la ligne, le plein écran). Les infos restent cachées tant qu'on ne
  * les demande pas : le joueur s'entraîne dans les meilleures conditions.
  */
-export function FocusShell({ progress, onExit, board, controls, panel, overlay, flash, errors = 0, flashKey, hint, onHint }: {
+/** Une touche tapée dans un champ (pense-bête…) n'est pas un raccourci. */
+export const typing = (e: KeyboardEvent) => { const el = e.target as HTMLElement | null; return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable); };
+
+export function FocusShell({ progress, onExit, board, controls, panel, overlay, flash, errors = 0, flashKey, hint, onHint, keys = [] }: {
+  /** raccourcis propres à cet exercice, affichés avec les raccourcis communs (⌨) */
+  keys?: ReadonlyArray<readonly [string, string]>;
   /** un conseil discret au-dessus de l'échiquier (première fois), qu'on ferme d'un clic */
   hint?: ReactNode;
   onHint?: () => void;
@@ -42,26 +47,45 @@ export function FocusShell({ progress, onExit, board, controls, panel, overlay, 
     document.addEventListener("fullscreenchange", onFs);
     return () => { document.body.style.overflow = prev; document.removeEventListener("fullscreenchange", onFs); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); };
   }, []);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && info) setInfo(false); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [info]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [help, setHelp] = useState(false);
   const toggleFull = () => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     else void document.documentElement.requestFullscreen?.().catch(() => {});
   };
+  // raccourcis communs : Échap ferme ce qui est ouvert, sinon quitte ; I les infos ; F le plein écran
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Escape") { e.preventDefault(); if (help) setHelp(false); else if (info) setInfo(false); else onExit(); }
+      else if ((e.key === "i" || e.key === "I") && panel) { e.preventDefault(); setInfo(!info); }
+      else if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFull(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+  const allKeys: ReadonlyArray<readonly [string, string]> = [...keys, ...(panel ? [["I", "infos de la ligne"] as const] : []), ["F", "plein écran"], ["Échap", "quitter"]];
   const ring = flash === "bad" ? "ring-4 ring-danger/70" : flash === "ok" ? "ring-4 ring-win/70" : "ring-0";
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label="Entraînement" onPointerDown={() => sound.unlock()} onKeyDown={() => sound.unlock()}>
       <div className="flex h-11 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)]">
-        <button type="button" onClick={onExit} aria-label="Quitter l'entraînement" title="Quitter" className="grid size-8 place-items-center rounded-lg text-lg text-muted hover:bg-surface-2 hover:text-text">✕</button>
+        <button type="button" onClick={onExit} aria-label="Quitter l'entraînement" title="Quitter (Échap)" className="grid size-8 place-items-center rounded-lg text-lg text-muted hover:bg-surface-2 hover:text-text">✕</button>
         <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Avancement de la séance">
           <div className="h-full rounded-full bg-neon transition-all duration-500" style={{ width: `${Math.round(progress * 100)}%` }} />
         </div>
         {errors > 0 && <span className="shrink-0 rounded-full bg-danger/15 px-2.5 py-0.5 text-sm font-bold tabular text-danger" title={`${errors} erreur${errors > 1 ? "s" : ""} pendant cette séance`} aria-label={`${errors} erreur${errors > 1 ? "s" : ""} pendant cette séance`}>✗ {errors}</span>}
-        {panel && <button type="button" onClick={() => setInfo(!info)} aria-pressed={info} aria-label="Infos de la ligne" title="Infos de la ligne" className={`grid size-8 place-items-center rounded-lg text-base ${info ? "bg-neon/15 text-neon" : "text-muted hover:bg-surface-2 hover:text-text"}`}>ⓘ</button>}
-        <button type="button" onClick={toggleFull} aria-pressed={full} aria-label={full ? "Quitter le plein écran" : "Plein écran"} title={full ? "Quitter le plein écran" : "Plein écran"} className="grid size-8 place-items-center rounded-lg text-base text-muted hover:bg-surface-2 hover:text-text">{full ? "⤡" : "⤢"}</button>
+        {panel && <button type="button" onClick={() => setInfo(!info)} aria-pressed={info} aria-label="Infos de la ligne" title="Infos de la ligne (I)" className={`grid size-8 place-items-center rounded-lg text-base ${info ? "bg-neon/15 text-neon" : "text-muted hover:bg-surface-2 hover:text-text"}`}>ⓘ</button>}
+        <span className="relative hidden md:block">
+          <button type="button" onClick={() => setHelp(!help)} aria-expanded={help} aria-label="Raccourcis clavier" title="Raccourcis clavier" className={`grid size-8 place-items-center rounded-lg text-base ${help ? "bg-neon/15 text-neon" : "text-muted hover:bg-surface-2 hover:text-text"}`}>⌨</button>
+          {help && (
+            <span role="dialog" aria-label="Raccourcis clavier" className="panel absolute right-0 top-full z-30 mt-1 flex w-64 flex-col gap-1.5 p-3 text-sm shadow-2xl">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">Raccourcis clavier</span>
+              {allKeys.map(([k, what]) => (
+                <span key={k + what} className="flex items-center justify-between gap-3"><span className="text-muted">{what}</span><kbd className="whitespace-nowrap rounded border border-line bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-text">{k}</kbd></span>
+              ))}
+            </span>
+          )}
+        </span>
+        <button type="button" onClick={toggleFull} aria-pressed={full} aria-label={full ? "Quitter le plein écran" : "Plein écran"} title={full ? "Quitter le plein écran (F)" : "Plein écran (F)"} className="grid size-8 place-items-center rounded-lg text-base text-muted hover:bg-surface-2 hover:text-text">{full ? "⤡" : "⤢"}</button>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center gap-4 px-3">
         <div className="relative w-[min(100%,calc(100dvh_-_120px))] min-w-0">

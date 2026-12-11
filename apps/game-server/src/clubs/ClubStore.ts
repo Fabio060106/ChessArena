@@ -96,6 +96,9 @@ export class PgClubStore implements ClubStore {
     return { ...summary(row), members, posts: posts.rows.map((p) => ({ id: String(p.id), author: p.author, body: p.body, createdAt: new Date(p.created_at).toISOString() })) };
   }
   async create(userId: string, name: string, description: string): Promise<ClubSummary> {
+    // double clic sur « Créer » : le même fondateur, le même nom → le club déjà créé, pas un doublon
+    const same = await this.pool.query<Row>(`${SELECT} WHERE c.created_by = $1 AND lower(c.name) = lower($2) LIMIT 1`, [userId, name]);
+    if (same.rows[0]) return summary(same.rows[0]);
     return withTx(this.pool, async (c) => {
       const owned = await c.query<{ n: string }>("SELECT count(*) AS n FROM clubs WHERE created_by = $1", [userId]);
       if (Number(owned.rows[0]!.n) >= CLUB_LIMITS.maxOwned) throw new ClubError("TOO_MANY_CLUBS");
@@ -173,6 +176,8 @@ export class InMemoryClubStore implements ClubStore {
     return { ...this.sum(slug), members, posts: [...c.posts].reverse().slice(0, 10) };
   }
   async create(userId: string, name: string, description: string) {
+    const same = [...this.clubs.entries()].find(([, c]) => c.createdBy === userId && c.name.toLowerCase() === name.toLowerCase());
+    if (same) return this.sum(same[0]);
     if ([...this.clubs.values()].filter((c) => c.createdBy === userId).length >= CLUB_LIMITS.maxOwned) throw new ClubError("TOO_MANY_CLUBS");
     const base = slugify(name);
     let slug = base;

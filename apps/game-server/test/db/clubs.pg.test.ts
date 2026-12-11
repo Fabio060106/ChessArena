@@ -2,12 +2,21 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { TIME_CONTROLS } from "@chessarena/shared";
 import { PgGameRepository } from "../../src/persistence/GameRepository.js";
-import { ClubError, PgClubStore, cleanName, slugify } from "../../src/clubs/ClubStore.js";
+import { ClubError, InMemoryClubStore, PgClubStore, cleanName, slugify } from "../../src/clubs/ClubStore.js";
 import { createTestDb, pgAvailable, type TestDb } from "@chessarena/testkit/testDb";
 
 let db: TestDb;
 let clubs: PgClubStore;
 let repo: PgGameRepository;
+
+describe("clubs — double clic sur « Créer »", () => {
+  it("même fondateur et même nom : le club existant, pas un doublon", async () => {
+    const m = new InMemoryClubStore(async () => ({ blitz: 1500, rapid: 1500, games: 0 }));
+    const a = await m.create("fabio", "Les Fous du Roi", "");
+    expect((await m.create("fabio", "les fous du roi", "")).slug).toBe(a.slug);
+    expect((await m.create("jo", "Les Fous du Roi", "")).slug).toBe("les-fous-du-roi-2");
+  });
+});
 
 describe("clubs — noms et adresses", () => {
   it("adresse lisible, sans accents ; nom contrôlé", () => {
@@ -32,6 +41,8 @@ describe.skipIf(!pgAvailable())("PgClubStore — clubs en base", () => {
     expect(a).toMatchObject({ slug: "echiquier-de-port-de-bouc", memberCount: 1, createdBy: "fabio" });
     const b = await clubs.create("jo", "Echiquier de Port de Bouc", "");
     expect(b.slug).toBe("echiquier-de-port-de-bouc-2");
+    // double clic : même fondateur, même nom → le même club
+    expect((await clubs.create("fabio", "Échiquier de Port-de-Bouc", "")).slug).toBe(a.slug);
     await clubs.join(a.slug, "marie");
     await expect(clubs.join(a.slug, "marie")).rejects.toMatchObject({ code: "ALREADY_MEMBER" });
     await expect(clubs.join("inconnu", "marie")).rejects.toMatchObject({ code: "UNKNOWN_CLUB" });

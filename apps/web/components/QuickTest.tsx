@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import type { Color } from "@chessarena/shared";
 import { GameBoard } from "./GameBoard";
-import { FocusBtn, FocusShell } from "./FocusShell";
+import { FocusBtn, FocusShell, typing } from "./FocusShell";
 import { useSettings } from "../lib/settings";
 import { sound } from "../lib/sound";
 import { frSan, moveNumber } from "../lib/course";
@@ -77,6 +77,7 @@ export function QuickTest({ items, sideOf, nameOf, update, onExit, onReviewError
   // clavier : Entrée / → pour passer après une erreur, « ? » pour « je ne sais pas »
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (state === "wrong" && (e.key === "Enter" || e.key === "ArrowRight" || e.key === " ")) { e.preventDefault(); next(); }
       else if (state === "ask" && (e.key === "?" || e.key.toLowerCase() === "h")) { e.preventDefault(); answer(null, null, null); }
     };
@@ -120,7 +121,7 @@ export function QuickTest({ items, sideOf, nameOf, update, onExit, onReviewError
       arrows={state === "wrong" ? [...(tried ? [{ from: tried.uci.slice(0, 2), to: tried.uci.slice(2, 4), color: "#ef4444" }] : []), ...(exp ? [{ ...exp, color: "#22c55e" }] : [])] : []} />
   );
   return (
-    <FocusShell progress={idx / items.length} onExit={onExit} board={board} errors={misses.length} flashKey={misses.length}
+    <FocusShell keys={[["? ou H", "je ne sais pas"], ["Entrée, Espace ou →", "position suivante"]]} progress={idx / items.length} onExit={onExit} board={board} errors={misses.length} flashKey={misses.length}
       flash={state === "wrong" ? "bad" : state === "ok" ? "ok" : null}
       controls={state === "wrong" ? (
         <>

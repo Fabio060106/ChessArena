@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import { GameBoard } from "./GameBoard";
-import { FocusBtn, FocusShell } from "./FocusShell";
+import { FocusBtn, FocusShell, typing } from "./FocusShell";
 import { useSettings } from "../lib/settings";
 import { sanSound, sound } from "../lib/sound";
 import { frSan, moveNumber } from "../lib/course";
@@ -76,6 +76,7 @@ export function TacticTrainer({ items, update, onDone }: { items: Item[]; update
   // clavier : « ? » je ne sais pas ; Entrée / → position suivante
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       if (state === "ok" && (e.key === "Enter" || e.key === "ArrowRight" || e.key === " ")) { e.preventDefault(); next(); }
       else if (state === "ask" && (e.key === "?" || e.key.toLowerCase() === "h")) { e.preventDefault(); answer(null, null, null); }
     };
@@ -103,7 +104,7 @@ export function TacticTrainer({ items, update, onDone }: { items: Item[]; update
   const arrows = state === "wrong" ? [...(tried ? [{ from: tried.uci.slice(0, 2), to: tried.uci.slice(2, 4), color: "#ef4444" }] : []), ...(exp ? [{ ...exp, color: "#22c55e" }] : [])] : [];
   const theme = item.mate ? `Mat en ${item.mate}` : null;
   return (
-    <FocusShell progress={idx / queue.length} onExit={onDone} errors={errs} flashKey={errs}
+    <FocusShell keys={[["? ou H", "je ne sais pas"], ["Entrée, Espace ou →", "position suivante"]]} progress={idx / queue.length} onExit={onDone} errors={errs} flashKey={errs}
       flash={state === "wrong" ? "bad" : state === "ok" ? "ok" : null}
       board={board(shown?.fen ?? item.fen, shown?.last ?? item.last, state !== "ok", arrows, item.color)}
       controls={state === "ok" ? (

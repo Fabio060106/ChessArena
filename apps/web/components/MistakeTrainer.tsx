@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import type { Color } from "@chessarena/shared";
 import { GameBoard } from "./GameBoard";
-import { FocusBtn, FocusShell } from "./FocusShell";
+import { FocusBtn, FocusShell, typing } from "./FocusShell";
 import { useSettings } from "../lib/settings";
 import { sound } from "../lib/sound";
 import { memoKey, reviewMistake, type MistakeCard, type RepertoireDoc } from "../lib/repertoire";
@@ -59,13 +59,26 @@ export function MistakeTrainer({ items, course: defaultCourse, color: defaultCol
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   const next = () => { if (timer.current) clearTimeout(timer.current); setIdx((i) => i + 1); };
-  // Entrée ou flèche droite pour passer à la suivante
+  // « Je ne sais pas » : comme une erreur, la flèche montre le bon coup et la position revient en fin de séance
+  const giveUp = () => {
+    if (state !== "ask" || !cur) return;
+    setTried(null); setState("wrong"); sound.play("wrong");
+    if (!cur.retry) {
+      setMissed((n) => n + 1);
+      update((d) => reviewMistake(d, cur.item.key, false));
+      setQueue((q) => [...q, { item: cur.item, retry: true }]);
+    }
+  };
+  // clavier : Entrée ou → position suivante ; « ? » je ne sais pas
   useEffect(() => {
-    if (state !== "ok") return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); next(); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (state === "ok" && (e.key === "Enter" || e.key === "ArrowRight" || e.key === " ")) { e.preventDefault(); next(); }
+      else if (state === "ask" && (e.key === "?" || e.key.toLowerCase() === "h")) { e.preventDefault(); giveUp(); }
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+  }); // eslint-disable-line react-hooks/exhaustive-deps
 
   // séance enchaînée : les erreurs finies, on passe directement à la suite
   useEffect(() => { if (!cur && autoFinish) { const t = setTimeout(onDone, 500); return () => clearTimeout(t); } }, [cur, autoFinish]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -124,7 +137,8 @@ export function MistakeTrainer({ items, course: defaultCourse, color: defaultCol
   return (
     <FocusShell progress={progress / 100} onExit={onDone} board={board} flash={state === "wrong" ? "bad" : state === "ok" ? "ok" : null}
       hint={state === "wrong" && memo ? <><b className="text-gold">📝 Ton pense-bête :</b> {memo}</> : null}
-      controls={state === "ok" ? <FocusBtn primary label="Position suivante" onClick={next}>▶▶</FocusBtn> : null}
+      keys={[["? ou H", "je ne sais pas"], ["Entrée ou →", "position suivante"]]}
+      controls={state === "ok" ? <FocusBtn primary label="Position suivante (Entrée)" onClick={next}>▶▶</FocusBtn> : state === "ask" ? <FocusBtn label="Je ne sais pas (?)" onClick={giveUp}>Je ne sais pas</FocusBtn> : null}
       panel={<>
         <div className="panel p-4">
           <div className="flex items-baseline justify-between gap-2 text-xs text-muted">
