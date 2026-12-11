@@ -52,7 +52,7 @@ export function ClubFiles({ slug, owner }: { slug: string; owner: boolean }) {
           })}
         </ul>
       ) : <p className="text-sm text-muted">Aucun fichier partagé pour l&apos;instant.</p>}
-      {owner && <p className="text-xs text-muted">Pour partager un de tes fichiers avec les membres : Répertoire → ⋯ du fichier → « Partager avec mon club ». Tes autres fichiers restent privés.</p>}
+      {owner && <p className="text-xs text-muted">Pour partager un de tes fichiers avec les membres : <a href="/repertoire" className="text-neon hover:underline">Répertoire</a> → ⋯ du fichier → « Partager avec mon club ». Tes autres fichiers restent privés.</p>}
       {msg && <p role="status" className="text-sm text-win">{msg}</p>}
     </section>
   );
