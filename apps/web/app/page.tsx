@@ -13,7 +13,7 @@ const flagEmoji = (c: string) => (c ? String.fromCodePoint(...[...c].map((x) => 
 function nextPath(): string {
   if (typeof window === "undefined") return "/play";
   const n = new URLSearchParams(window.location.search).get("next") ?? "";
-  return /^\/(play|history|repertoire|arme-secrete|direct|classement|profil|partie|amis|retransmissions|tournoi|tournois|club|clubs|analyse|defi|ordinateur|portefeuille|preparation)(\/[\w-]{1,64}){0,2}(\?[\w=&%,-]*)?$/.test(n) ? n : "/play";
+  return /^\/(play|history|repertoire|arme-secrete|tactique|entrainement|direct|classement|profil|partie|amis|retransmissions|tournoi|tournois|club|clubs|analyse|defi|ordinateur|portefeuille|preparation)(\/[\w-]{1,64}){0,2}(\?[\w=&%,-]*)?$/.test(n) ? n : "/play";
 }
 
 const KNOWN = "arena_has_account"; // ce navigateur a déjà un compte : on propose « Se connecter » d'abord
@@ -82,7 +82,7 @@ export default function Home() {
           <li>⚔️ Duels avec mise : le gagnant empoche le pot, 5 % de commission seulement</li>
           <li>🏛 La page de ton club : classement du mois, annonces, batailles contre d'autres clubs</li>
           <li>🔗 « Joue contre moi » : un lien WhatsApp, ton ami joue même sans compte</li>
-          <li>📚 Répertoire d'ouvertures construit à partir de tes parties</li>
+          <li>📚 L&apos;entraînement : tes fichiers ChessBase et Lichess sus par cœur, la tactique tirée de tes parties · <a href="/entrainement" className="font-semibold text-neon hover:underline">découvrir</a></li>
         </ul>
       </div>
       <div className="w-full">
@@ -192,8 +192,8 @@ export default function Home() {
             <li>🪙 Un portefeuille clair : chaque mise, chaque gain, chaque commission, ligne par ligne.</li>
             <li>🏛 Clubs : la page de ton club, son classement interne et ses tournois.</li>
             <li>🔍 Analyse de chaque partie avec Stockfish 19, et essai de tes propres coups.</li>
-            <li>📚 Répertoire d'ouvertures construit à partir de tes parties, avec exercices et armes secrètes analysées par Stockfish.</li>
-            <li>👁 Parties en direct, chat, revanche, profils et historique complet.</li>
+            <li>📚 L&apos;entraînement : tes fichiers ChessBase et Lichess à mémoriser, la tactique tirée de tes propres parties, tes progrès jour après jour · <a href="/entrainement" className="font-semibold text-neon hover:underline">découvrir</a>.</li>
+            <li>👁 Parties en direct, chat, revanche, profils ; ton historique reste privé.</li>
           </ul>
         </section>
         <div className="mt-4 lg:hidden"><LandingShowcase /></div>
