@@ -601,6 +601,34 @@ export interface FriendView {
   online: boolean;
   /** partie en cours (à regarder), sinon null */
   liveGameId: string | null;
+  /** il t'a aussi ajouté : vous voyez vos séries */
+  mutual?: boolean;
+  /** série de jours d'entraînement (amis réciproques seulement) */
+  streak?: number;
+  /** il s'est déjà entraîné aujourd'hui */
+  streakToday?: boolean;
+}
+
+/**
+ * Série de jours d'entraînement : les jours consécutifs jusqu'à aujourd'hui (ou hier, si la journée n'est pas
+ * finie). `days` et `today` au format AAAA-MM-JJ.
+ */
+export function streakFromDays(days: readonly string[], today: string): { days: number; today: boolean } {
+  const set = new Set(days);
+  const d = new Date(`${today}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return { days: 0, today: false };
+  const key = () => d.toISOString().slice(0, 10);
+  const has = set.has(key());
+  if (!has) d.setUTCDate(d.getUTCDate() - 1);
+  let n = 0;
+  while (set.has(key())) { n++; d.setUTCDate(d.getUTCDate() - 1); }
+  return { days: n, today: has };
+}
+
+/** La date du jour (AAAA-MM-JJ) dans un fuseau ; Paris si le fuseau est inconnu. */
+export function todayIn(tz: unknown, now = new Date()): string {
+  const fmt = (z: string) => new Intl.DateTimeFormat("en-CA", { timeZone: z, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  try { return fmt(typeof tz === "string" && tz ? tz : "Europe/Paris"); } catch { return fmt("Europe/Paris"); }
 }
 
 export interface ChallengeView {

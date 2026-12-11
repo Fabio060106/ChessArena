@@ -7,6 +7,7 @@ import { BasesManager } from "../../components/BasesManager";
 import { RepertoireTabs } from "../../components/RepertoireTabs";
 import { ReminderToggle } from "../../components/ReminderToggle";
 import { asBases } from "../../lib/bases";
+import { FriendStreaks } from "../../components/FriendStreaks";
 import { asDoc, goalOf, GOALS, LINE_MASTERED, progressOf, streakOf, type RepertoireDoc } from "../../lib/repertoire";
 import { filesOf, nextToLearn } from "../../lib/files";
 import { dailyPlan } from "../../lib/session";
@@ -116,6 +117,7 @@ export default function RepertoirePage() {
                 </div>
               ); })()}
             </div>
+            {doc && me && (() => { const st = streakOf(doc); return <div className="-mt-1 mb-2"><FriendStreaks compact me={{ userId: me, streak: st.days, today: st.today }} /></div>; })()}
             {mastery && (() => {
               const p = mastery.plan, y = p.fromYesterday.errors + p.fromYesterday.lines + p.fromYesterday.tactics;
               const parts = [p.errors.length ? <b key="e" className="text-danger">{p.errors.length} erreur{p.errors.length > 1 ? "s" : ""}</b> : null, p.lines.length ? <b key="l">{p.lines.length} ligne{p.lines.length > 1 ? "s" : ""}</b> : null, p.tactics.length ? <b key="t">{p.tactics.length} position{p.tactics.length > 1 ? "s" : ""} de tactique</b> : null].filter(Boolean);

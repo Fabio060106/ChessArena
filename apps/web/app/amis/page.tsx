@@ -6,6 +6,9 @@ import { ChallengeButton } from "../../components/ChallengeButton";
 import { LinkChallenge } from "../../components/LinkChallenge";
 import { useMe } from "../../hooks/useMe";
 import { flagEmoji } from "../../lib/profile";
+import { FriendStreaks } from "../../components/FriendStreaks";
+import { getJson } from "../../lib/fetchRetry";
+import { asDoc, streakOf } from "../../lib/repertoire";
 
 const ADD_ERRORS: Record<number, string> = {
   404: "Aucun joueur avec ce pseudo.",
@@ -20,6 +23,11 @@ export default function FriendsPage() {
   const [error, setError] = useState<string | null>(null);
   const [pseudo, setPseudo] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [mine, setMine] = useState<{ streak: number; today: boolean } | null>(null);
+  useEffect(() => {
+    if (!me) return;
+    void getJson<{ data: unknown }>("/api/repertoire").then((r) => { if (r.ok) { const st = streakOf(asDoc(r.data.data)); setMine({ streak: st.days, today: st.today }); } });
+  }, [me]);
 
   const load = useCallback(async () => {
     const r = await fetch("/api/friends", { cache: "no-store" }).catch(() => null);
@@ -70,6 +78,8 @@ export default function FriendsPage() {
 
         <LinkChallenge />
 
+        {friends && <FriendStreaks friends={friends} me={me && mine ? { userId: me.userId, ...mine } : null} />}
+
         <section className="panel p-4" aria-label="Mes amis">
           <h1 className="mb-1 font-display text-lg font-bold">Mes amis{friends ? ` (${friends.length})` : ""}</h1>
           <p className="mb-3 text-xs text-muted">
@@ -87,7 +97,7 @@ export default function FriendsPage() {
                     <a href={`/profil/${encodeURIComponent(f.userId)}`} className="font-semibold hover:underline">
                       {flagEmoji(f.flag ?? undefined) && <span className="mr-1">{flagEmoji(f.flag ?? undefined)}</span>}{f.userId}
                     </a>
-                    <span className="block text-xs text-muted">{f.liveGameId ? "en partie" : f.online ? "en ligne" : "hors ligne"} · Blitz {f.rating}</span>
+                    <span className="block text-xs text-muted">{f.liveGameId ? "en partie" : f.online ? "en ligne" : "hors ligne"} · Blitz {f.rating}{f.mutual ? ((f.streak ?? 0) > 0 ? <> · <b className={f.streakToday ? "text-gold" : ""}>🔥 {f.streak} j</b></> : null) : <span title="Vos séries d'entraînement s'affichent quand il t'ajoute aussi"> · ne t&apos;a pas encore ajouté</span>}</span>
                   </span>
                   {f.liveGameId
                     ? <a href={`/direct/${f.liveGameId}`} className="rounded-lg bg-surface-2 px-3 py-1.5 text-xs font-semibold hover:text-text">👁 Regarder</a>

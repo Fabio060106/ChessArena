@@ -11,6 +11,7 @@ import { io as connect, type Socket } from "socket.io-client";
 import type {
   ArenaJwtClaims, ChatAck, ChatMessage, ClientToServerEvents, GameOverEvent, LeaderboardResponse, LiveGameView, PlayerProfile, RematchAck, WatchAck, GameStartEvent, MoveAck, PresenceEvent, ServerToClientEvents, SngAck, SngSnapshot,
 } from "@chessarena/shared";
+import { todayIn } from "@chessarena/shared";
 import { createGameServer, type GameServer } from "../src/app.js";
 import { defaultConfig, type GameServerConfig } from "../src/config.js";
 import { InMemoryLedger } from "../src/settlement/ledger.js";
@@ -759,6 +760,25 @@ describe("amis et défis directs", () => {
     method, headers: { authorization: `Bearer ${token({ sub: user })}`, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined,
   });
   type Friend = { userId: string; online: boolean; liveGameId: string | null };
+
+  it("séries entre amis : seulement entre amis réciproques, le nombre de jours et rien d'autre", async () => {
+    for (const p of ["Serie_A", "Serie_B", "Serie_C"]) await signup(p);
+    const day = (n: number) => { const d = new Date(`${todayIn("Europe/Paris")}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+    await api("PUT", "/account/repertoire", "Serie_B", { data: { days: [day(0), day(1), day(2), day(5)], drills: { x: { box: 3 } } } });
+    await api("PUT", "/account/repertoire", "Serie_C", { data: { days: [day(1), day(2)] } });
+    await api("POST", "/account/friends", "Serie_A", { pseudo: "Serie_B" });
+    await api("POST", "/account/friends", "Serie_A", { pseudo: "Serie_C" });
+    type F = Friend & { mutual?: boolean; streak?: number; streakToday?: boolean };
+    let list = (await (await api("GET", "/account/friends", "Serie_A")).json()) as { friends: F[] };
+    // personne ne m'a ajouté : aucune série visible
+    expect(list.friends.map((f) => [f.userId, f.mutual, f.streak])).toEqual([["Serie_B", false, undefined], ["Serie_C", false, undefined]]);
+    await api("POST", "/account/friends", "Serie_B", { pseudo: "Serie_A" });
+    await api("POST", "/account/friends", "Serie_C", { pseudo: "Serie_A" });
+    list = (await (await api("GET", "/account/friends", "Serie_A")).json()) as { friends: F[] };
+    expect(list.friends.map((f) => [f.userId, f.mutual, f.streak, f.streakToday])).toEqual([["Serie_B", true, 3, true], ["Serie_C", true, 2, false]]);
+    expect(JSON.stringify(list)).not.toContain("drills");
+    await new Promise((r) => setTimeout(r, 1500));
+  });
 
   it("ajout par pseudo, présence, défi accepté → partie ; refus ; défi expiré si hors ligne", async () => {
     for (const p of ["Ami_A", "Ami_B", "Ami_C"]) await signup(p);

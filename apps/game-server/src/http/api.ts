@@ -6,7 +6,7 @@ import { parsePgnImport, PGN_IMPORT_MAX_BYTES } from "../imports/pgnImport.js";
 import { IMPORT_SPEEDS, importedToRepertoire, validLichessName, type ImportService, type ImportSpeed } from "../imports/lichessImport.js";
 import { REVIEW_MAX_BYTES, reviewStoreKey, validReview, type ReviewStore } from "../relay/ReviewStore.js";
 import { BASES_MAX_BYTES, REPERTOIRE_MAX_BYTES, SETTINGS_MAX_BYTES, type GameRepository } from "../persistence/GameRepository.js";
-import { TIME_CONTROLS, type ArenaJwtClaims, type DecisionRequest, type RgLimitKind, type TimeControlId } from "@chessarena/shared";
+import { TIME_CONTROLS, streakFromDays, todayIn, type ArenaJwtClaims, type DecisionRequest, type RgLimitKind, type TimeControlId } from "@chessarena/shared";
 import type { GameServerConfig } from "../config.js";
 import { CaseAlreadyResolvedError, CaseNotFoundError, type ModerationService } from "../fairplay/ModerationService.js";
 import { WithdrawalError, type WithdrawalService } from "../settlement/withdrawals.js";
@@ -727,8 +727,17 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
       return true;
     }
     if (url.pathname === "/account/friends" && req.method === "GET") {
-      const list = await need(d.repo).listFriends(claims.sub);
-      send(200, { friends: list.map((f) => ({ ...f, online: d.isOnline?.(f.userId) ?? false, liveGameId: d.liveGameOf?.(f.userId) ?? null })) });
+      const repo = need(d.repo);
+      const list = await repo.listFriends(claims.sub);
+      // séries entre amis : seulement entre amis réciproques, et rien d'autre que le nombre de jours
+      const back = await repo.friendedBy(claims.sub);
+      const train = await repo.trainingDays(list.filter((f) => back.has(f.userId)).map((f) => f.userId));
+      send(200, { friends: list.map((f) => {
+        const mutual = back.has(f.userId);
+        const t = mutual ? train.get(f.userId) : undefined;
+        const st = t ? streakFromDays(Array.isArray(t.days) ? t.days.filter((x): x is string => typeof x === "string") : [], todayIn(t.tz)) : null;
+        return { ...f, online: d.isOnline?.(f.userId) ?? false, liveGameId: d.liveGameOf?.(f.userId) ?? null, mutual, ...(mutual ? { streak: st?.days ?? 0, streakToday: st?.today ?? false } : {}) };
+      }) });
       return true;
     }
     if (url.pathname === "/account/friends" && req.method === "POST") {

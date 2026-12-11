@@ -47,6 +47,10 @@ export interface GameRepository {
   saveRepertoire(userId: string, data: unknown): Promise<{ updatedAt: string }>;
   /** rappel quotidien : les joueurs qui l'ont activé (réglage et jours d'entraînement, tirés de leur progression) */
   listReminders(): Promise<Array<{ userId: string; reminder: unknown; days: unknown }>>;
+  /** Jours d'entraînement (et fuseau du rappel) de quelques joueurs : de quoi calculer leur série, rien d'autre. */
+  trainingDays(userIds: string[]): Promise<Map<string, { days: unknown; tz: unknown }>>;
+  /** Les joueurs qui t'ont mis dans leurs amis (pour ne montrer la série qu'entre amis réciproques). */
+  friendedBy(userId: string): Promise<Set<string>>;
   getBases(userId: string): Promise<{ data: unknown; updatedAt: string } | null>;
   saveBases(userId: string, data: unknown): Promise<{ updatedAt: string }>;
   /** Réglages du joueur (apparence, son) : petits, retrouvés sur tous ses appareils. */
@@ -374,6 +378,16 @@ export class PgGameRepository implements GameRepository {
       "SELECT user_id, data->'reminder' AS r, data->'days' AS d FROM user_repertoire WHERE data ? 'reminder' AND (data->'reminder'->>'on') = 'true' LIMIT 20000");
     return r.rows.map((x) => ({ userId: x.user_id, reminder: x.r, days: x.d }));
   }
+  async trainingDays(userIds: string[]): Promise<Map<string, { days: unknown; tz: unknown }>> {
+    if (!userIds.length) return new Map();
+    const r = await this.pool.query<{ user_id: string; d: unknown; tz: unknown }>(
+      "SELECT user_id, data->'days' AS d, data->'reminder'->>'tz' AS tz FROM user_repertoire WHERE user_id = ANY($1::text[])", [userIds]);
+    return new Map(r.rows.map((x) => [x.user_id, { days: x.d, tz: x.tz }]));
+  }
+  async friendedBy(userId: string): Promise<Set<string>> {
+    const r = await this.pool.query<{ user_id: string }>("SELECT user_id FROM friendships WHERE friend_id = $1", [userId]);
+    return new Set(r.rows.map((x) => x.user_id));
+  }
 
   async getBases(userId: string): Promise<{ data: unknown; updatedAt: string } | null> {
     const r = await this.pool.query<{ data: unknown; updated_at: Date }>("SELECT data, updated_at FROM user_bases WHERE user_id = $1", [userId]);
@@ -568,6 +582,17 @@ export class InMemoryGameRepository implements GameRepository {
       if (d?.reminder && d.reminder.on === true) out.push({ userId, reminder: d.reminder, days: d.days ?? [] });
     }
     return out;
+  }
+  async trainingDays(userIds: string[]): Promise<Map<string, { days: unknown; tz: unknown }>> {
+    const out = new Map<string, { days: unknown; tz: unknown }>();
+    for (const id of userIds) {
+      const d = this.repertoires.get(id)?.data as { days?: unknown; reminder?: { tz?: unknown } } | undefined;
+      if (d) out.set(id, { days: d.days ?? [], tz: d.reminder?.tz ?? null });
+    }
+    return out;
+  }
+  async friendedBy(userId: string): Promise<Set<string>> {
+    return new Set([...this.friends].filter(([, set]) => set.has(userId)).map(([id]) => id));
   }
   async getRepertoire(userId: string): Promise<{ data: unknown; updatedAt: string } | null> {
     return this.repertoires.get(userId) ?? null;
