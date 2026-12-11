@@ -11,7 +11,7 @@ export default function PartiesPage() {
   const res = (r: string) => r.replace("1/2-1/2", "½-½");
   return (
     <main className="arena-app">
-      <PageHeader title="Parties commentées" active="/repertoire" />
+      <PageHeader title="Parties commentées" active="/parties" />
       <div className="mx-auto max-w-3xl px-3 py-4 sm:px-5">
         <h1 className="font-display text-2xl font-bold">Parties commentées</h1>
         <p className="mt-1 text-sm text-muted">Les grandes parties racontées comme dans un livre : les plans, les moments clés, les variantes et les diagrammes, vérifiés par Stockfish et Leela.</p>

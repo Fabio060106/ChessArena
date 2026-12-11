@@ -1,4 +1,5 @@
 import { Chess } from "chess.js";
+import type { TacticCard } from "./tactics";
 import type { Color, RepertoireGame } from "@chessarena/shared";
 import { classify, winPct, type MoveMark } from "./engine";
 
@@ -116,6 +117,10 @@ export interface RepertoireDoc {
   tests?: TestResult[];
   /** ton objectif du jour : lignes à travailler (10 par défaut) */
   goal?: number;
+  /** tactique : les positions de tes parties où tu as fauté (clé : « <partie>:<demi-coup> ») */
+  tactics?: Record<string, TacticCard>;
+  /** parties déjà analysées pour la tactique */
+  tscan?: string[];
   /** tes changements sur les cours tout faits : variantes promues ou retirées (par id de cours) */
   edits?: Record<string, { promote?: string[]; hide?: string[] }>;
 }
@@ -124,7 +129,7 @@ export const emptyDoc = (): RepertoireDoc => ({ v: 1, evals: {}, choices: {}, ca
 export function asDoc(x: unknown): RepertoireDoc {
   const d = x as Partial<RepertoireDoc> | null;
   if (!d || d.v !== 1) return emptyDoc();
-  return { v: 1, evals: d.evals ?? {}, choices: d.choices ?? {}, cards: d.cards ?? {}, drills: d.drills ?? {}, refs: d.refs ?? {}, mistakes: d.mistakes ?? {}, ...(d.edits ? { edits: d.edits } : {}), ...(Array.isArray(d.days) ? { days: d.days.filter((x): x is string => typeof x === "string") } : {}), ...(d.log && typeof d.log === "object" && !Array.isArray(d.log) ? { log: d.log } : {}), ...(Array.isArray(d.tests) ? { tests: d.tests } : {}), ...(typeof d.goal === "number" && d.goal > 0 ? { goal: d.goal } : {}) };
+  return { v: 1, evals: d.evals ?? {}, choices: d.choices ?? {}, cards: d.cards ?? {}, drills: d.drills ?? {}, refs: d.refs ?? {}, mistakes: d.mistakes ?? {}, ...(d.edits ? { edits: d.edits } : {}), ...(Array.isArray(d.days) ? { days: d.days.filter((x): x is string => typeof x === "string") } : {}), ...(d.log && typeof d.log === "object" && !Array.isArray(d.log) ? { log: d.log } : {}), ...(Array.isArray(d.tests) ? { tests: d.tests } : {}), ...(typeof d.goal === "number" && d.goal > 0 ? { goal: d.goal } : {}), ...(d.tactics && typeof d.tactics === "object" && !Array.isArray(d.tactics) ? { tactics: d.tactics } : {}), ...(Array.isArray(d.tscan) ? { tscan: d.tscan.filter((x): x is string => typeof x === "string") } : {}) };
 }
 
 const POINTS = { win: 1, draw: 0.5, loss: 0 } as const;
@@ -698,6 +703,9 @@ export function mergeDocs(mine: RepertoireDoc, remote: RepertoireDoc, base: Repe
   const evals = map(mine.evals, remote.evals, base?.evals, (x, y) => x.depth > y.depth);
   const choices = map(mine.choices, remote.choices, base?.choices, (x, y) => t(x.learnedAt) > t(y.learnedAt));
   const edits = map(mine.edits, remote.edits, base?.edits);
+  const tactics = map(mine.tactics, remote.tactics, base?.tactics, (x, y) => t(x.seen ?? x.created) > t(y.seen ?? y.created));
+  const tscan = [...new Set([...(mine.tscan ?? []), ...(remote.tscan ?? [])])];
+  if (tscan.length !== (mine.tscan ?? []).length) changed = true;
   // le journal : pour chaque jour, le plus grand des deux (chaque appareil ne fait qu'ajouter)
   let log = mine.log;
   for (const [day, rv] of Object.entries(remote.log ?? {})) {
@@ -715,5 +723,5 @@ export function mergeDocs(mine: RepertoireDoc, remote: RepertoireDoc, base: Repe
   const goal = mine.goal !== base?.goal ? mine.goal : remote.goal ?? mine.goal;
   if (goal !== mine.goal) changed = true;
   if (!changed) return mine;
-  return { ...mine, ...(drills ? { drills } : {}), ...(mistakes ? { mistakes } : {}), cards: cards ?? {}, evals: evals ?? {}, choices: choices ?? {}, ...(edits ? { edits } : {}), ...(log ? { log } : {}), ...(days.length ? { days } : {}), ...(tests ? { tests } : {}), ...(goal !== undefined ? { goal } : {}) };
+  return { ...mine, ...(drills ? { drills } : {}), ...(mistakes ? { mistakes } : {}), cards: cards ?? {}, evals: evals ?? {}, choices: choices ?? {}, ...(edits ? { edits } : {}), ...(tactics ? { tactics } : {}), ...(tscan.length ? { tscan: tscan.slice(-600) } : {}), ...(log ? { log } : {}), ...(days.length ? { days } : {}), ...(tests ? { tests } : {}), ...(goal !== undefined ? { goal } : {}) };
 }

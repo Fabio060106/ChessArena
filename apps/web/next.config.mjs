@@ -12,6 +12,8 @@ export default {
     ];
     return [
       { source: "/repertoire/cours/:path*", headers: isolate },
+      // tactique : l'analyse de tes parties tourne aussi sur plusieurs cœurs
+      { source: "/tactique", headers: isolate },
       { source: "/stockfish/:path*", headers: [...isolate, { key: "Cross-Origin-Resource-Policy", value: "same-origin" }] },
     ];
   },

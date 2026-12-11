@@ -1,0 +1,190 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { RepertoireGame } from "@chessarena/shared";
+import { PageHeader } from "../../components/PageHeader";
+import { StaticBoard } from "../../components/StaticBoard";
+import { TacticTrainer } from "../../components/TacticTrainer";
+import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
+import { addTactics, TACTIC_MASTERED, tacticsOf, type TacticCard } from "../../lib/tactics";
+import { scanGame } from "../../lib/tacticScan";
+import { canUseThreads, Engine, ENGINE_MT_URL } from "../../lib/engine";
+import { frSan, moveNumber } from "../../lib/course";
+import { getJson } from "../../lib/fetchRetry";
+import { afterSave, saveRepertoire } from "../../lib/repertoireSync";
+
+type Item = TacticCard & { key: string };
+const moveAt = (ply: number, san: string) => `${moveNumber(ply, true)}${frSan(san)}`;
+const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
+
+/**
+ * Tactique : uniquement tes parties jouées sur ChessAurum, et uniquement les positions où tu as fauté. Le site analyse
+ * tes parties avec Stockfish (dans ton navigateur), garde chaque faute comme un exercice « trouve le coup » et te les
+ * redemande en répétition espacée. Personne d'autre ne voit tes parties ni tes exercices.
+ */
+export default function TactiquePage() {
+  const router = useRouter();
+  const [me, setMe] = useState<string | null>(null);
+  const [doc, setDoc] = useState<RepertoireDoc | null>(null);
+  const [games, setGames] = useState<RepertoireGame[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [training, setTraining] = useState<Item[] | null>(null);
+  const [filter, setFilter] = useState<"due" | "all" | "done">("due");
+  const [shownN, setShownN] = useState(16);
+  const dirty = useRef(false);
+  const base = useRef<RepertoireDoc | null>(null);
+
+  useEffect(() => {
+    const back = () => router.replace(`/?next=${encodeURIComponent("/tactique")}`);
+    fetch("/api/session", { cache: "no-store" }).then(async (r) => (r.ok ? setMe(((await r.json()) as { userId: string }).userId) : back())).catch(back);
+  }, [router]);
+  useEffect(() => {
+    if (!me) return;
+    void getJson<{ data: unknown; games?: RepertoireGame[] }>("/api/repertoire", () => setErr("Le serveur se réveille, tes parties arrivent (jusqu'à une minute)…")).then((r) => {
+      if (!r.ok) { setErr("fail"); return; }
+      setErr(null);
+      const d = asDoc(r.data.data); base.current = d; setDoc(d);
+      // seulement les parties jouées sur ChessAurum (pas les imports), les plus récentes d'abord
+      setGames((r.data.games ?? []).filter((g) => !g.source).sort((a, b) => b.endedAt.localeCompare(a.endedAt)));
+    });
+  }, [me]);
+
+  // enregistrement (fusionné avec un autre appareil) au fil de l'analyse et des exercices
+  const update = useCallback((f: (d: RepertoireDoc) => RepertoireDoc) => { dirty.current = true; setDoc((d) => (d ? f(d) : d)); }, []);
+  useEffect(() => {
+    if (!dirty.current || !doc) return;
+    const t = setTimeout(() => {
+      dirty.current = false;
+      const snap = doc;
+      void saveRepertoire(snap, base.current).then((r) => { if (!r.ok) { dirty.current = true; return; } base.current = r.saved; setDoc((cur) => afterSave(cur, snap, r.saved)); });
+    }, 800);
+    return () => clearTimeout(t);
+  }, [doc]);
+  useEffect(() => {
+    const flush = () => { if (dirty.current && doc) void fetch("/api/repertoire", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: doc }), keepalive: true }).catch(() => {}); };
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, [doc]);
+
+  // ——— analyse de tes parties (Stockfish dans le navigateur), une partie après l'autre ———
+  const [paused, setPaused] = useState(false);
+  const [scan, setScan] = useState<{ game: RepertoireGame; step: number; total: number; done: number; left: number } | null>(null);
+  const todo = useMemo(() => {
+    if (!doc || !games) return null;
+    const seen = new Set(doc.tscan ?? []);
+    return games.filter((g) => !seen.has(g.gameId));
+  }, [doc, games]);
+  const started = useRef(false);
+  useEffect(() => {
+    if (!todo || paused || training || started.current || !todo.length) return;
+    started.current = true;
+    let stop = false;
+    const mt = canUseThreads();
+    const threads = mt ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)) : 1;
+    let engine: Engine;
+    try { engine = mt ? new Engine(ENGINE_MT_URL, 64, { threads }) : new Engine(undefined, 32); } catch { started.current = false; return; }
+    const list = [...todo];
+    void (async () => {
+      for (let i = 0; i < list.length && !stop; i++) {
+        const g = list[i]!;
+        setScan({ game: g, step: 0, total: 1, done: i, left: list.length - i });
+        const cards = await scanGame(engine, g, { quick: mt ? 11 : 9, deep: mt ? 17 : 14, stopped: () => stop, onStep: (step, total) => setScan((s) => (s ? { ...s, step, total } : s)) });
+        if (cards === null || stop) break;
+        update((d) => addTactics(d, g.gameId, cards));
+      }
+      if (!stop) setScan(null);
+    })();
+    return () => { stop = true; started.current = false; engine.terminate(); setScan(null); };
+  }, [todo === null, paused, training]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const t = useMemo(() => tacticsOf(doc), [doc]);
+  const list = useMemo(() => {
+    const all = [...t.all].sort((a, b) => b.date.localeCompare(a.date) || a.ply - b.ply);
+    return filter === "due" ? t.due : filter === "done" ? all.filter((c) => c.streak >= TACTIC_MASTERED) : all;
+  }, [t, filter]);
+
+  if (training && doc) {
+    return <main className="arena-app"><TacticTrainer key={training.map((x) => x.key).join(",")} items={training} update={update} onDone={() => setTraining(null)} /></main>;
+  }
+  const scanned = games && doc ? games.length - (todo?.length ?? 0) : 0;
+  return (
+    <main className="arena-app pb-16">
+      <PageHeader title="Tactique" active="/tactique" />
+      <div className="mx-auto flex max-w-[1100px] flex-col gap-5 px-3 sm:px-5">
+        <div>
+          <h1 className="font-display text-2xl font-bold">Tactique</h1>
+          <p className="text-sm text-muted">Uniquement tes parties jouées sur ChessAurum : chaque position où tu as fauté devient un exercice. Trouve le coup que tu n&apos;as pas vu ; le site te le redemande jusqu&apos;à ce que le réflexe soit acquis.</p>
+        </div>
+
+        {!doc || !games ? (
+          <div className="panel p-5 text-sm text-muted">{err === "fail" ? <span className="flex flex-col items-start gap-2"><span>Impossible de charger tes parties pour l&apos;instant.</span><button type="button" onClick={() => window.location.reload()} className="neon-btn rounded-lg px-3 py-1.5 font-semibold text-text">Réessayer</button></span> : err ?? "Chargement de tes parties…"}</div>
+        ) : !games.length ? (
+          <div className="panel flex flex-col items-start gap-3 p-5 text-sm">
+            <span className="text-muted">Tu n&apos;as pas encore de partie terminée sur ChessAurum. Joue : chaque faute deviendra un exercice, rien qu&apos;à toi.</span>
+            <a href="/play" className="neon-btn rounded-lg px-4 py-2 font-semibold">Jouer une partie</a>
+          </div>
+        ) : (
+          <>
+            <section className="panel flex flex-wrap items-center gap-4 p-5" aria-label="Ta séance">
+              <div className="min-w-0 flex-1">
+                <p className="font-display text-3xl font-bold tabular">{t.due.length ? <><span className="text-neon">{t.due.length}</span> position{t.due.length > 1 ? "s" : ""} à revoir</> : t.all.length ? "Tout est revu ✓" : scan ? "Analyse en cours…" : "Aucune faute trouvée"}</p>
+                <p className="text-sm text-muted">{t.all.length ? `${plural(t.all.length, "exercice")} tiré${t.all.length > 1 ? "s" : ""} de ${plural(scanned, "partie")} · ${t.mastered} maîtrisé${t.mastered > 1 ? "s" : ""}` : `${plural(scanned, "partie")} analysée${scanned > 1 ? "s" : ""} sur ${games.length}`}{!t.due.length && t.all.length ? " · reviens demain, ou rejoue n'importe quelle position ci-dessous." : ""}</p>
+              </div>
+              {t.due.length > 0 && <button type="button" onClick={() => setTraining(t.due)} className="neon-btn rounded-xl px-6 py-3 text-base font-semibold">▶ S&apos;entraîner</button>}
+            </section>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted" role="status">
+              {scan ? (
+                <>
+                  <span className="inline-block size-2 animate-pulse rounded-full bg-neon" aria-hidden />
+                  <span>Analyse de tes parties avec Stockfish : {scan.done + 1} / {scan.done + scan.left} · contre {scan.game.opponent} ({Math.round((100 * scan.step) / Math.max(1, scan.total))} %)</span>
+                  <button type="button" onClick={() => setPaused(true)} className="rounded-md border border-line px-2 py-0.5 hover:text-text">Pause</button>
+                </>
+              ) : todo && todo.length ? (
+                <><span>{plural(todo.length, "partie")} pas encore analysée{todo.length > 1 ? "s" : ""}.</span><button type="button" onClick={() => setPaused(false)} className="rounded-md border border-neon/50 px-2 py-0.5 font-semibold text-neon">Reprendre l&apos;analyse</button></>
+              ) : <span>Toutes tes parties sont analysées ✓ Les prochaines le seront dès que tu reviens ici.</span>}
+              <span className="basis-full">L&apos;analyse tourne dans ton navigateur pendant que la page est ouverte ; tes parties et tes exercices restent privés.</span>
+            </div>
+
+            {t.all.length > 0 && (
+              <section aria-label="Tes positions" className="panel p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-display text-base font-semibold">Tes positions</h2>
+                  <div className="flex gap-1 text-xs" role="group" aria-label="Filtrer">
+                    {([["due", `À revoir (${t.due.length})`], ["all", `Toutes (${t.all.length})`], ["done", `Maîtrisées (${t.mastered})`]] as const).map(([k, label]) => (
+                      <button key={k} type="button" aria-pressed={filter === k} onClick={() => { setFilter(k); setShownN(16); }} className={`rounded-lg px-2.5 py-1 font-semibold ${filter === k ? "bg-neon/15 text-neon ring-1 ring-neon/50" : "text-muted hover:bg-surface-2 hover:text-text"}`}>{label}</button>
+                    ))}
+                  </div>
+                </div>
+                {list.length ? (
+                  <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+                    {list.slice(0, shownN).map((c) => {
+                      const done = c.streak >= TACTIC_MASTERED, due = Date.parse(c.due) <= Date.now();
+                      return (
+                        <li key={c.key}>
+                          <button type="button" onClick={() => setTraining([c])} className="flex w-full min-w-0 flex-col gap-2 rounded-xl bg-surface-2/60 p-1.5 text-left transition hover:bg-surface-2 sm:p-2.5" title="S'entraîner sur cette position">
+                            <StaticBoard fen={c.fen} orientation={c.color} marks={c.last ? [{ square: c.last.slice(0, 2), color: "rgba(0,229,255,.35)" }, { square: c.last.slice(2, 4), color: "rgba(0,229,255,.35)" }] : []} label={`Position contre ${c.opp}`} />
+                            <span className="min-w-0 px-0.5">
+                              <span className="block truncate text-xs text-muted">contre {c.opp} · {day(c.date)}</span>
+                              <span className="block text-[13px] sm:text-sm">Tu as joué <b className="text-danger">{moveAt(c.ply, c.played)}</b>{c.mate ? <span className="text-gold"> · mat en {c.mate}</span> : null}</span>
+                              <span className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted">
+                                <span className="tabular">{c.before} % → {c.after} %</span>
+                                {done ? <span className="font-semibold text-win">maîtrisée ✓</span> : due ? <span className="font-semibold text-neon">à revoir</span> : <span>dans {Math.max(1, Math.ceil((Date.parse(c.due) - Date.now()) / 86_400_000))} j</span>}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : <p className="text-sm text-muted">{filter === "due" ? "Rien à revoir pour l'instant ✓" : "Aucune position ici pour l'instant."}</p>}
+                {list.length > shownN && <button type="button" onClick={() => setShownN((n) => n + 16)} className="mt-3 w-full rounded-lg border border-line px-3 py-2 text-sm text-muted hover:text-text">Voir plus ({list.length - shownN})</button>}
+              </section>
+            )}
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
