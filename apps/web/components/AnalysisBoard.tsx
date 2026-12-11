@@ -1,4 +1,5 @@
 "use client";
+import { SaveToRepertoire } from "./SaveToRepertoire";
 import { portrait, positionalGains } from "../lib/positional";
 import { Chess } from "chess.js";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -239,6 +240,7 @@ export function AnalysisBoard(p: Props) {
           Clavier : ← → coup par coup, ↑ ↓ début et fin, F pour retourner l'échiquier.
         </p>
       </div>
+      <SaveToRepertoire tree={tree} current={node} />
 
       {an.on && an.mainReady && (
         <div className="panel flex flex-col gap-2 p-3">

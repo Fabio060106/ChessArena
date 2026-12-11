@@ -201,6 +201,21 @@ export function splitChapters(pgn: string): Array<{ name: string | null; pgn: st
   });
 }
 
+/**
+ * Ajoute des lignes à un fichier : une ligne qui en prolonge une existante la remplace sur place (sa progression suit),
+ * une ligne déjà contenue dans une autre ne change rien, une nouvelle branche s'ajoute à la fin.
+ */
+export function mergeLines(old: readonly string[], add: readonly string[]): { lines: string[]; added: number; extended: number } {
+  const lines = [...old];
+  let added = 0, extended = 0;
+  for (const x of add) {
+    if (!x || lines.some((l) => l === x || l.startsWith(x + " "))) continue;
+    const at = lines.findIndex((l) => x.startsWith(l + " "));
+    if (at >= 0) { lines[at] = x; extended++; } else { lines.push(x); added++; }
+  }
+  return { lines, added, extended };
+}
+
 /** Nom comparable (sans accents, casse ni ponctuation). */
 export const sameName = (a: string, b: string) => {
   const n = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();

@@ -1,4 +1,4 @@
-import { parseBasePgn, baseToCourse, baseOpening, baseTrunk, isGenericName, movesText, sameName, splitChapters } from "./bases";
+import { parseBasePgn, baseToCourse, baseOpening, baseTrunk, isGenericName, mergeLines, movesText, sameName, splitChapters } from "./bases";
 import { OpeningBook } from "./openingBook";
 import { chapters, courseLines, invalidMoves } from "./course";
 import { describe, expect, it } from "vitest";
@@ -130,5 +130,13 @@ describe("bases de chapitres", () => {
     expect(splitChapters(`[StudyName "X"]\n${pgn}`)).toHaveLength(1);
     expect(splitChapters(pgn.replace(/\[Black "\?"\]/g, '[Black "Carlsen"]'))).toHaveLength(1);
     expect(sameName("Défense moderne", "defense  MODERNE")).toBe(true);
+  });
+});
+
+describe("ajouter des lignes à un fichier", () => {
+  it("prolonge sur place, ignore ce qui est déjà là, ajoute les nouvelles branches", () => {
+    const r = mergeLines(["e4 e5 Nf3", "e4 c5"], ["e4 e5 Nf3 Nc6 Bb5", "e4 c5", "e4", "d4 d5"]);
+    expect(r.lines).toEqual(["e4 e5 Nf3 Nc6 Bb5", "e4 c5", "d4 d5"]);
+    expect([r.added, r.extended]).toEqual([1, 1]);
   });
 });

@@ -16,7 +16,7 @@ import { Chess } from "chess.js";
 import { useSettings } from "../../../../lib/settings";
 import { asDoc, compareStudyOrder, emptyDoc, migrateGrown, MISTAKE_MASTERED, mistakesOf, pickNewLines, syncMistakes, type RepertoireDoc } from "../../../../lib/repertoire";
 import { loadMasterMeta, masterEval, masterMoves, scoreFor, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
-import { asBases, baseOpening, baseToCourse, isGenericName, BASE_LIMITS } from "../../../../lib/bases";
+import { asBases, baseOpening, baseToCourse, isGenericName, mergeLines, BASE_LIMITS } from "../../../../lib/bases";
 import { loadOpeningBook } from "../../../../lib/openingBook";
 import type { BasesDoc, UserBase } from "@chessarena/shared";
 import { isStale, saveBases, syncBase } from "../../../../lib/lichessSync";
@@ -185,9 +185,7 @@ function CourseView() {
     const walk = (x: CourseNode, sns: string[]) => { const here = x.m ? [...sns, x.m] : sns; if (x.dr && !x.k?.length) leaves.push(here.join(" ")); x.k?.forEach((k) => walk(k, here)); };
     walk(course.tree, []);
     // une ligne prolongée est remplacée sur place par sa suite ; les nouvelles branches s'ajoutent à la fin
-    const used = new Set<string>();
-    const lines = base.lines.map((l) => { const ext = leaves.find((x) => !used.has(x) && x.startsWith(l + " ")); if (ext) { used.add(ext); return ext; } return l; });
-    for (const x of leaves) if (!used.has(x) && !lines.includes(x)) lines.push(x);
+    const { lines } = mergeLines(base.lines, leaves);
     const nextBase: UserBase = { ...base, lines };
     const next: BasesDoc = { v: 1, bases: allBases.bases.map((x) => (x.id === base.id ? nextBase : x)) };
     setSavingDraft(true);
