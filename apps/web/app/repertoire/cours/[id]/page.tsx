@@ -14,7 +14,7 @@ import { MasterTable } from "../../../../components/MasterTable";
 import { RefGames } from "../../../../components/MasterExplorer";
 import { Chess } from "chess.js";
 import { useSettings } from "../../../../lib/settings";
-import { asDoc, compareStudyOrder, emptyDoc, migrateGrown, MISTAKE_MASTERED, mistakesOf, pickNewLines, syncMistakes, type RepertoireDoc } from "../../../../lib/repertoire";
+import { asDoc, compareStudyOrder, emptyDoc, LINE_MASTERED, migrateGrown, MISTAKE_MASTERED, mistakesOf, pickNewLines, syncMistakes, type RepertoireDoc } from "../../../../lib/repertoire";
 import { loadMasterMeta, masterEval, masterMoves, scoreFor, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
 import { asBases, baseOpening, baseToCourse, isGenericName, BASE_LIMITS } from "../../../../lib/bases";
 import { loadOpeningBook } from "../../../../lib/openingBook";
@@ -22,7 +22,7 @@ import type { BasesDoc, UserBase } from "@chessarena/shared";
 import { isStale, saveBases, syncBase } from "../../../../lib/lichessSync";
 import { getJson, putJson } from "../../../../lib/fetchRetry";
 import { afterSave, saveRepertoire } from "../../../../lib/repertoireSync";
-import { applyEdits, branchDepth, promoteAt, removeAt, arrowsAt, chapters, courseLines, searchMoves, courseMistakes, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
+import { applyEdits, branchDepth, promoteAt, removeAt, arrowsAt, chapters, courseLines, searchMoves, linesThrough, courseMistakes, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
 
 /**
  * Cours de répertoire « comme un livre » : l'arbre complet des variantes avec les signes et les commentaires du coach,
@@ -529,6 +529,20 @@ function CourseView() {
                   <button type="button" aria-pressed={engineOn} onClick={() => setEngineOn(!engineOn)} title={engineOn ? "Éteindre l'ordinateur" : "Allumer l'ordinateur (Stockfish)"}
                     className={`rounded-lg px-3 py-2 text-sm font-semibold ${engineOn ? "bg-neon/20 text-neon ring-1 ring-neon/50" : "bg-surface-2 text-muted hover:text-text"}`}>{engineOn ? "Ordi ✓" : "Allumer l'ordi"}</button>
                 </div>
+                {!game && path.length > 0 && !pending && (() => {
+                  // les lignes qui passent par cette position : où tu en es, et s'entraîner dessus tout de suite
+                  const through = linesThrough(lines, path);
+                  if (!through.length) return null;
+                  const st = { m: 0, bad: 0, fresh: 0 };
+                  for (const l of through) { const d = doc.drills?.[l.key]; if (!d) st.fresh++; else if (d.streak >= LINE_MASTERED) st.m++; else if (d.streak === 0 && d.fail > 0) st.bad++; }
+                  const here = `${moveNumber(sans.length - 1, true)}${frSan(sans[sans.length - 1]!)}`;
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2/60 px-3 py-2 text-xs">
+                      <span className="text-muted">Depuis {here} : <b className="text-text">{through.length} ligne{through.length > 1 ? "s" : ""}</b>{st.m ? <> · <span className="text-gold">{st.m} maîtrisée{st.m > 1 ? "s" : ""}</span></> : null}{st.bad ? <> · <span className="text-danger">{st.bad} ratée{st.bad > 1 ? "s" : ""}</span></> : null}{st.fresh ? <> · {st.fresh} jamais vue{st.fresh > 1 ? "s" : ""}</> : null}</span>
+                      <button type="button" disabled={!docReady} onClick={() => { setDrillCustom({ title: `Depuis ${here}`, lines: through }); setTab("rejouer"); setDrillOn(true); }} className="rounded-lg border border-neon/50 px-2.5 py-1 font-semibold text-neon hover:bg-neon/10 disabled:opacity-50">⚡ S&apos;entraîner sur ces lignes</button>
+                    </div>
+                  );
+                })()}
                 {!personal && <p className="text-center text-xs text-muted"><span className="text-win">vert</span> : {game ? "le coup de la partie" : "la suite du cours"} · <span className="text-muted">gris</span> : {game ? "les variantes d'analyse" : "les autres variantes"} · <span style={{ color: "#3b82f6" }}>bleu</span> : le plan · <span className="text-gold">orange</span> : l'idée du coach{engineOn ? <> · <span style={{ color: "#c084fc" }}>violet</span> : le coup de l'ordinateur</> : null} · cases encadrées : avant-postes (vert), faiblesses (rouge), roi exposé (orange)</p>}
                 <p className="hidden text-center text-xs text-muted lg:block">Clavier : ← → pour reculer ou avancer (à un embranchement, tu choisis la suite avec ↑ ↓ puis Entrée) · molette sur l'échiquier pour faire défiler</p>
               </section>
