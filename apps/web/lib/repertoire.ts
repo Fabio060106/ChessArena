@@ -462,11 +462,18 @@ export function migrateGrown(doc: RepertoireDoc, courseId: string, lines: Readon
   for (const [k, d] of Object.entries(drills)) {
     if (!k.startsWith(`${courseId}:`) || keys.has(k)) continue;
     const moves = k.slice(courseId.length + 1);
-    const longer = lines.filter((l) => l.moves.startsWith(moves + " ") && !drills[l.key]);
-    if (!longer.length) continue;
+    const longer = lines.filter((l) => l.moves.startsWith(moves + " ") && !drills[l.key] && !out?.[l.key]);
+    // l'inverse : la ligne a été raccourcie (fichier arrêté à un coup donné) ; sa progression passe à la ligne courte
+    const shorter = longer.length ? [] : lines.filter((l) => moves.startsWith(l.moves + " ") && !drills[l.key] && !out?.[l.key]);
+    if (!longer.length && !shorter.length) continue;
     out ??= { ...drills };
     const plies = moves.split(" ").length;
     for (const l of longer) out[l.key] = { ...d, grown: d.grown !== undefined ? Math.min(d.grown, plies) : plies };
+    for (const l of shorter.slice(0, 1)) {
+      const n = l.moves.split(" ").length;
+      const { grown: _g, miss, ...rest } = d;
+      out[l.key] = { ...rest, ...(miss !== undefined && miss < n ? { miss } : {}), ...(d.grown !== undefined && d.grown < n ? { grown: d.grown } : {}) };
+    }
     delete out[k];
   }
   return out ? { ...doc, drills: out } : doc;

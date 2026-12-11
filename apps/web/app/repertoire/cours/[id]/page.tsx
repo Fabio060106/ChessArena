@@ -290,7 +290,13 @@ function CourseView() {
   // le coup courant reste visible dans le texte
   useEffect(() => { document.querySelector("[data-current=true]")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [path]);
 
-  const lines = useMemo(() => (course ? courseLines(course, lv) : []), [course, lv]);
+  // tes fichiers : l'entraînement s'arrête au 20e coup par défaut (au-delà, ce sont souvent des parties modèles) ;
+  // la lecture montre tout. Réglage gardé sur cet appareil (0 = jusqu'au bout).
+  const [cap, setCapState] = useState(20);
+  useEffect(() => { try { const v = localStorage.getItem("arena.fileCap"); if (v !== null && !Number.isNaN(Number(v))) setCapState(Number(v)); } catch { /* rien */ } }, []);
+  const setCap = (v: number) => { setCapState(v); try { localStorage.setItem("arena.fileCap", String(v)); } catch { /* rien */ } };
+  const maxPly = personal && cap > 0 ? (course?.side === "w" ? 2 * cap - 1 : 2 * cap) : undefined;
+  const lines = useMemo(() => (course ? courseLines(course, lv, maxPly) : []), [course, lv, maxPly]);
   const chaps = useMemo(() => (course ? chapters(course, lv) : []), [course, lv]);
   const drillLines = useMemo(() => {
     const chosen = drillCustom ? drillCustom.lines : drillChapter === "all" ? lines : drillChapter === "erreurs" ? lines.filter((l) => { const d = doc.drills?.[l.key]; return !!d && d.streak === 0 && d.fail > 0; }) : lines.filter((l) => { const c = chaps.find((x) => x.title === drillChapter); return c && c.path.every((v, i) => l.path[i] === v); });
@@ -574,6 +580,13 @@ function CourseView() {
                   {today.fresh.length > 0 && <span className="rounded-lg bg-neon/10 px-3 py-1.5"><b className="text-neon">{today.fresh.length}</b> nouvelle{today.fresh.length > 1 ? "s" : ""} ligne{today.fresh.length > 1 ? "s" : ""} à découvrir</span>}
                 </div>
                 <button type="button" onClick={() => startSession()} className="neon-btn self-start rounded-xl px-6 py-3 text-base font-semibold">{today.due.length ? "Commencer la séance" : "Continuer à apprendre"}</button>
+                {personal && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                    <span>Lignes travaillées jusqu&apos;au coup :</span>
+                    {[15, 20, 25, 30, 0].map((v) => <Chip key={v} on={cap === v} onClick={() => setCap(v)}>{v || "la fin"}</Chip>)}
+                    <span className="basis-full sm:basis-auto">Au-delà, ce sont souvent des parties modèles : elles restent dans « Lire ».</span>
+                  </div>
+                )}
                 <p className="text-sm text-muted">Pas de limite : {today.due.length ? "d'abord ce que tu as raté et ce qui est à revoir, puis " : ""}les lignes nouvelles à la suite, à ton rythme. Arrête quand tu veux (✕), tout est gardé. Le site te redemande chaque ligne au bon moment : plus tard si tu la sais, dès demain si tu t&apos;es trompé.</p>
               </>
             ) : (

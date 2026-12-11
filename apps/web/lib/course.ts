@@ -108,14 +108,15 @@ export function moveNumber(ply: number, force: boolean): string {
 export interface CourseLine { key: string; name: string; moves: string; note: string; path: number[] }
 
 /** Toutes les lignes du cours (de la racine à chaque fin de variante), nommées par leurs titres de chapitre. */
-export function courseLines(course: Course, level = 4): CourseLine[] {
+export function courseLines(course: Course, level = 4, maxPly?: number): CourseLine[] {
   const out: CourseLine[] = [];
   const walk = (n: CourseNode, path: number[], sans: string[], titles: string[], notes: string[]) => {
     const t = n.t ? [...titles, n.t] : titles;
     const c = n.c ? [...notes, n.c] : notes;
-    const kids = visibleKids(n, level).filter((x) => !x.node.e);
+    // au-delà de maxPly (la fin de la théorie d'un fichier : souvent des parties entières), la ligne s'arrête
+    const kids = maxPly !== undefined && sans.length >= maxPly ? [] : visibleKids(n, level).filter((x) => !x.node.e);
     if (!kids.length) {
-      if (n.x) return; // transposition : la ligne est déjà dans le cours
+      if (n.x && !(maxPly !== undefined && sans.length >= maxPly)) return; // transposition : la ligne est déjà dans le cours
       const tail = sans.slice(-2).map((s, i, a) => { const ply = sans.length - a.length + i; return `${moveNumber(ply, i === 0)}${frSan(s)}`; }).join(" ");
       out.push({ key: `${course.id}:${sans.join(" ")}`, name: `${t.slice(-2).join(" · ") || course.title} — ${tail}`, moves: sans.join(" "), note: c.slice(-2).join(" ") || course.intro, path });
       return;

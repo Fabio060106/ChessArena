@@ -196,3 +196,13 @@ describe("cours approfondi", () => {
     expect(reviewLine(next, lines[0]!.key, true).drills![lines[0]!.key]!.grown).toBeUndefined();
   });
 });
+
+describe("fichier arrêté à un coup donné", () => {
+  it("la progression d'une ligne longue passe à la ligne raccourcie", () => {
+    const d = { streak: 3, due: "2026-12-20T00:00:00.000Z", ok: 3, fail: 0, last: "2026-12-01T00:00:00.000Z", miss: 30 };
+    const doc: RepertoireDoc = { ...emptyDoc(), drills: { "base-x:e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6": d } };
+    const next = migrateGrown(doc, "base-x", [{ key: "base-x:e4 e5 Nf3 Nc6", moves: "e4 e5 Nf3 Nc6" }]);
+    expect(Object.keys(next.drills!)).toEqual(["base-x:e4 e5 Nf3 Nc6"]);
+    expect(next.drills!["base-x:e4 e5 Nf3 Nc6"]).toEqual({ streak: 3, due: d.due, ok: 3, fail: 0, last: d.last });
+  });
+});

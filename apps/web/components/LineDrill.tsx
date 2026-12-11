@@ -91,6 +91,12 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
   }, [phase, chain, idx, order, errors]);
   useEffect(() => { if (!prev) return; const t = setTimeout(() => setPrev(null), 6000); return () => clearTimeout(t); }, [prev]);
 
+  /** arrêter la ligne ici : ce qui a été joué compte (sans faute : réussie), puis la suivante */
+  const skipRest = () => {
+    if (phase !== "play" || !cur) return;
+    setWrong(null); setPhase("end");
+    update((d) => reviewLine(d, cur.key, errors === 0, new Date(), firstMiss ?? undefined));
+  };
   // lecture au clavier : ← → pour parcourir la ligne, Entrée pour la jouer
   useEffect(() => {
     if (phase !== "read") return;
@@ -132,8 +138,12 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
       <FocusBtn label="Coup suivant" disabled={ply >= sans.length} onClick={() => setPly((p) => p + 1)}>▶</FocusBtn>
       <FocusBtn primary label="À moi de jouer la ligne" onClick={() => { setPly(skip); setPhase("play"); }}>À moi</FocusBtn>
     </>
-  ) : phase === "play" && !wrong && expected && turnOf(fen) === color ? (
-    <FocusBtn label="Je ne sais plus : montre-moi le coup" onClick={() => { setErrors((e) => e + 1); setFirstMiss((m) => m ?? ply); setWrong(expected.san); }}>?</FocusBtn>
+  ) : phase === "play" ? (
+    <>
+      {!wrong && expected && turnOf(fen) === color && <FocusBtn label="Je ne sais plus : montre-moi le coup" onClick={() => { setErrors((e) => e + 1); setFirstMiss((m) => m ?? ply); setWrong(expected.san); }}>?</FocusBtn>}
+      {/* la suite de la ligne ne t'intéresse pas (partie modèle, fin de théorie) : on passe à la ligne suivante */}
+      {ply > skip && ply < sans.length && <FocusBtn label="Passer à la ligne suivante (ce que tu as joué compte)" onClick={skipRest}>⏭</FocusBtn>}
+    </>
   ) : phase === "end" && !(chain && !last) ? (
     last ? null : <FocusBtn primary label="Ligne suivante" onClick={() => setIdx(idx + 1)}>▶▶</FocusBtn>
   ) : null;
