@@ -45,11 +45,13 @@ export function findMistakes(cps: readonly number[], color: "w" | "b", opts: { m
   const minLoss = opts.minLoss ?? 18, skip = opts.skipPlies ?? 4, max = opts.max ?? 4;
   const mine = (cp: number) => (color === "w" ? winOf(cp) : 100 - winOf(cp));
   const out: Array<{ ply: number; before: number; after: number; loss: number }> = [];
-  for (let ply = skip; ply + 1 < cps.length; ply++) {
+  for (let ply = 1; ply + 1 < cps.length; ply++) {
     const mover = ply % 2 === 0 ? "w" : "b";
     if (mover !== color) continue;
     const before = mine(cps[ply]!), after = mine(cps[ply + 1]!);
     const loss = before - after;
+    // dans les tout premiers coups, seulement les vraies gaffes (mat, pièce perdue)
+    if (ply < skip && loss < 30) continue;
     // déjà perdu, ou encore largement gagnant après le coup : pas un exercice utile
     if (loss < minLoss || before < 8 || after > 90) continue;
     out.push({ ply, before, after, loss });

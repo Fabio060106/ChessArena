@@ -61,3 +61,12 @@ describe("thèmes tactiques", () => {
     expect(w).toEqual([{ theme: "Pièce en prise", total: 2, missed: 1, mastered: 1 }]);
   });
 });
+
+describe("tactique : gaffes dès l'ouverture", () => {
+  it("une gaffe énorme dans les premiers coups compte (1.e4 f6 2.d4 g5 ?? 3.Dh5#)", () => {
+    // Noirs : position 3 (après 2.d4) à peu près égale, puis mat en 1 après 2…g5
+    expect(findMistakes([20, 60, 90, 100, 10000, 10000], "b").map((m) => m.ply)).toEqual([3]);
+    // une petite imprécision au 1er coup reste ignorée
+    expect(findMistakes([20, 30, 120, 130, 140], "b")).toEqual([]);
+  });
+});
