@@ -174,6 +174,11 @@ export function BasesManager({ doc, onChange, progress, adding, setAdding, top, 
   const panel = useRef<HTMLElement | null>(null);
   useEffect(() => { if (open) panel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [open, adding]);
   const bases = doc?.bases ?? [];
+  const rename = (id: string, raw: string) => {
+    const nm = raw.trim();
+    if (!nm) return;
+    void save({ v: 1, bases: bases.map((x) => (x.id === id ? { ...x, name: nm.slice(0, 60) } : x)) }).then((ok) => ok && setRenaming(null));
+  };
   const setSide = (b: UserBase, side: Color) => void save({ v: 1, bases: bases.map((x) => (x.id === b.id ? { ...x, side } : x)) });
 
   const row = (b: UserBase) => {
@@ -191,11 +196,25 @@ export function BasesManager({ doc, onChange, progress, adding, setAdding, top, 
         <div className="flex items-center gap-3 px-3 py-2.5">
           <div className="min-w-0 flex-1">
             {/* toute la ligne ouvre la séance : un fichier se rejoue à tout moment */}
-            <a href={href} className="flex items-baseline gap-2 font-semibold leading-snug after:absolute after:inset-0 after:content-['']">
-              <span className="line-clamp-2 sm:truncate">{title}</span>
-              {isNew && <span className="shrink-0 rounded-full bg-neon/15 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-neon">Nouveau</span>}
-              {b.source?.lichess && <span className="shrink-0 rounded-full bg-surface-2 px-1.5 py-px text-[10px] font-semibold text-muted" title={`Connecté à une étude Lichess · à jour ${ago(b.source.syncedAt)}`}>Lichess</span>}
-            </a>
+            {renaming?.id === b.id ? (
+              // renommer directement sur la carte : Entrée pour garder, Échap pour annuler
+              <form className="relative z-10 flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); rename(b.id, renaming.name); }}>
+                <input autoFocus value={renaming.name} onChange={(e) => setRenaming({ id: b.id, name: e.target.value })} onKeyDown={(e) => { if (e.key === "Escape") setRenaming(null); }} onFocus={(e) => e.currentTarget.select()}
+                  maxLength={60} aria-label="Nouveau nom du fichier" className="min-w-0 flex-1 rounded-md border border-neon/60 bg-surface-2 px-2 py-1 text-sm font-semibold" />
+                <button type="submit" disabled={!renaming.name.trim() || busy} aria-label="Garder ce nom" className="rounded-md bg-neon/15 px-2 py-1 text-sm font-semibold text-neon disabled:opacity-50">✓</button>
+                <button type="button" onClick={() => setRenaming(null)} aria-label="Annuler" className="rounded-md px-1.5 py-1 text-sm text-muted hover:text-text">✕</button>
+              </form>
+            ) : (
+              <div className="flex items-baseline gap-2">
+                <a href={href} className="flex min-w-0 items-baseline gap-2 font-semibold leading-snug after:absolute after:inset-0 after:content-['']">
+                  <span className="line-clamp-2 sm:truncate">{title}</span>
+                </a>
+                <button type="button" onClick={() => { setRenaming({ id: b.id, name: title }); setMenuFor(null); }} aria-label={`Renommer ${title}`} title="Renommer"
+                  className="relative z-10 shrink-0 rounded px-1 text-sm leading-none text-muted hover:bg-surface-2 hover:text-neon">✎</button>
+                {isNew && <span className="shrink-0 rounded-full bg-neon/15 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-neon">Nouveau</span>}
+                {b.source?.lichess && <span className="shrink-0 rounded-full bg-surface-2 px-1.5 py-px text-[10px] font-semibold text-muted" title={`Connecté à une étude Lichess · à jour ${ago(b.source.syncedAt)}`}>Lichess</span>}
+              </div>
+            )}
             {sub && <p className="truncate text-xs text-muted" title={movesText(op.trunk)}>{sub}</p>}
             <div className="mt-1.5 flex items-center gap-2 text-xs">
               <span className="h-1 w-20 shrink-0 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Lignes apprises"><span className="block h-full rounded-full bg-win" style={{ width: `${pct}%` }} /></span>
@@ -215,15 +234,7 @@ export function BasesManager({ doc, onChange, progress, adding, setAdding, top, 
                 {SIDES.map((c) => <button key={c} type="button" aria-pressed={b.side === c} onClick={() => b.side !== c && setSide(b, c)} className={`rounded-md border px-2 py-0.5 font-semibold ${b.side === c ? "border-neon/60 bg-neon/10 text-neon" : "border-line text-muted hover:text-text"}`}>les {sideLabel(c)}</button>)}
               </span>
             </div>
-            {renaming?.id === b.id ? (
-              <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); const nm = renaming.name.trim(); if (nm) void save({ v: 1, bases: bases.map((x) => (x.id === b.id ? { ...x, name: nm.slice(0, 60) } : x)) }).then((ok) => ok && setRenaming(null)); }}>
-                <input autoFocus value={renaming.name} onChange={(e) => setRenaming({ id: b.id, name: e.target.value })} maxLength={60} placeholder="ex. Najdorf 6.Df3" aria-label="Nouveau nom du fichier" className="min-w-0 flex-1 rounded-lg border border-line bg-surface-2 px-2 py-1 text-xs" />
-                <button type="submit" disabled={!renaming.name.trim() || busy} className="rounded-lg border border-neon/50 px-2 py-0.5 font-semibold text-neon disabled:opacity-50">Renommer</button>
-                <button type="button" onClick={() => setRenaming(null)} className="text-muted hover:text-text">Annuler</button>
-              </form>
-            ) : (
-              <button type="button" onClick={() => setRenaming({ id: b.id, name: title })} className="self-start text-muted hover:text-text hover:underline">Renommer</button>
-            )}
+            <button type="button" onClick={() => { setRenaming({ id: b.id, name: title }); setMenuFor(null); }} className="self-start text-muted hover:text-text hover:underline">Renommer</button>
             {b.source?.lichess ? (
               <div className="flex flex-wrap items-center gap-2 text-muted">
                 <span>Connecté à <a href={b.source.lichess.startsWith("http") ? b.source.lichess : `https://${b.source.lichess}`} target="_blank" rel="noreferrer" className="text-neon hover:underline">son étude Lichess</a> (à jour {ago(b.source.syncedAt)}) : les changements arrivent tout seuls.</span>
