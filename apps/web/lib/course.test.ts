@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { arrowsAt, chapters, courseLines, courseMistakes, followGame, invalidMoves, linesThrough, nodeAt, type Course } from "./course";
+import { type CourseNode, applyEdits, arrowsAt, branchDepth, chapters, courseLines, courseMistakes, followGame, promoteAt, removeAt, invalidMoves, linesThrough, nodeAt, type Course } from "./course";
 const c = JSON.parse(readFileSync(new URL("../public/courses/london.json", import.meta.url), "utf8")) as Course;
 describe("cours du Londres", () => {
   it("tous les coups sont légaux", () => { expect(invalidMoves(c)).toEqual([]); });
@@ -59,3 +59,25 @@ describe("cours noir", () => {
   });
 });
 
+
+describe("promouvoir ou supprimer une variante", () => {
+  const t: CourseNode = { m: "", k: [{ m: "e4", k: [{ m: "e5", k: [{ m: "Nf3" }] }, { m: "c5", k: [{ m: "Nf3" }, { m: "c3" }] }] }] };
+  it("promouvoir : la variante passe en tête à son dernier embranchement", () => {
+    expect(branchDepth(t, [0, 1, 1])).toBe(2);
+    const r = promoteAt(t, [0, 1, 1])!;
+    expect(r.tree.k![0]!.k![1]!.k!.map((k) => k.m)).toEqual(["c3", "Nf3"]);
+    expect(r.path).toEqual([0, 1, 0]);
+    expect(r.sans).toBe("e4 c5 c3");
+    expect(promoteAt(t, [0, 0, 0])).toBeNull();
+  });
+  it("supprimer : le coup et sa suite disparaissent", () => {
+    const r = removeAt(t, [0, 1])!;
+    expect(r.tree.k![0]!.k!.map((k) => k.m)).toEqual(["e5"]);
+    expect(r.path).toEqual([0]);
+  });
+  it("les changements se rejouent par coups sur un cours reconstruit", () => {
+    const e = applyEdits(t, { promote: ["e4 c5"], hide: ["e4 c5 c3"] });
+    expect(e.k![0]!.k!.map((k) => k.m)).toEqual(["c5", "e5"]);
+    expect(e.k![0]!.k![0]!.k!.map((k) => k.m)).toEqual(["Nf3"]);
+  });
+});

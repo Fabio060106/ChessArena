@@ -103,13 +103,15 @@ export interface RepertoireDoc {
   refs?: Partial<Record<Color, string>>;
   /** erreurs de répertoire tirées des parties (clé : « <id du cours>|<coups avant l'erreur> ») */
   mistakes?: Record<string, MistakeCard>;
+  /** tes changements sur les cours tout faits : variantes promues ou retirées (par id de cours) */
+  edits?: Record<string, { promote?: string[]; hide?: string[] }>;
 }
 export const emptyDoc = (): RepertoireDoc => ({ v: 1, evals: {}, choices: {}, cards: {}, drills: {}, refs: {}, mistakes: {} });
 
 export function asDoc(x: unknown): RepertoireDoc {
   const d = x as Partial<RepertoireDoc> | null;
   if (!d || d.v !== 1) return emptyDoc();
-  return { v: 1, evals: d.evals ?? {}, choices: d.choices ?? {}, cards: d.cards ?? {}, drills: d.drills ?? {}, refs: d.refs ?? {}, mistakes: d.mistakes ?? {} };
+  return { v: 1, evals: d.evals ?? {}, choices: d.choices ?? {}, cards: d.cards ?? {}, drills: d.drills ?? {}, refs: d.refs ?? {}, mistakes: d.mistakes ?? {}, ...(d.edits ? { edits: d.edits } : {}) };
 }
 
 const POINTS = { win: 1, draw: 0.5, loss: 0 } as const;

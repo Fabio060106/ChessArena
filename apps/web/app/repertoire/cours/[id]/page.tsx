@@ -16,12 +16,12 @@ import { Chess } from "chess.js";
 import { useSettings } from "../../../../lib/settings";
 import { asDoc, compareStudyOrder, emptyDoc, migrateGrown, MISTAKE_MASTERED, mistakesOf, pickNewLines, syncMistakes, type RepertoireDoc } from "../../../../lib/repertoire";
 import { loadMasterMeta, masterEval, masterMoves, scoreFor, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
-import { asBases, baseOpening, baseToCourse, isGenericName, mergeLines, BASE_LIMITS } from "../../../../lib/bases";
+import { asBases, baseOpening, baseToCourse, isGenericName, BASE_LIMITS } from "../../../../lib/bases";
 import { loadOpeningBook } from "../../../../lib/openingBook";
 import type { BasesDoc, UserBase } from "@chessarena/shared";
 import { isStale, saveBases, syncBase } from "../../../../lib/lichessSync";
 import { getJson, putJson } from "../../../../lib/fetchRetry";
-import { arrowsAt, chapters, courseLines, courseMistakes, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
+import { applyEdits, branchDepth, promoteAt, removeAt, arrowsAt, chapters, courseLines, courseMistakes, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
 
 /**
  * Cours de répertoire « comme un livre » : l'arbre complet des variantes avec les signes et les commentaires du coach,
@@ -46,6 +46,11 @@ function CourseView() {
   const [leave, setLeave] = useState<{ tab?: Tab; href?: string } | null>(null);
   const [editMsg, setEditMsg] = useState<string | null>(null);
   const [savingDraft, setSavingDraft] = useState(false);
+  // promouvoir ou supprimer une variante : dans ton fichier (à enregistrer), ou sur un cours tout fait (gardé dans ta progression)
+  const [editCount, setEditCount] = useState(0);
+  const [raw, setRaw] = useState<Course | null>(null);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [lastEdit, setLastEdit] = useState<{ kind: "promote" | "hide"; sans: string } | null>(null);
   const leaving = useRef(false);
   const [tab, setTab] = useState<Tab>("cours");
   // lien direct vers une rubrique : …#rejouer pour s'entraîner tout de suite
@@ -108,7 +113,7 @@ function CourseView() {
       });
       return;
     }
-    fetch(`/courses/${id}.json`).then((r) => (r.ok ? r.json() : null)).then(setCourse).catch(() => setCourse(null));
+    fetch(`/courses/${id}.json`).then((r) => (r.ok ? r.json() : null)).then((c: Course | null) => { setRaw(c); if (!c) setCourse(null); }).catch(() => setCourse(null));
   }, [id, personal, loadTry]);
   useEffect(() => { void loadMasterMeta().then(setMeta); }, []);
   const [games, setGames] = useState<RepertoireGame[]>([]);
@@ -153,6 +158,8 @@ function CourseView() {
 
   // ——— jouer de nouveaux coups dans ton fichier (« Lire ») ———
   const draftCount = useMemo(() => { let n = 0; const walk = (x: CourseNode) => { if (x.dr) n++; x.k?.forEach(walk); }; if (course && orig) walk(course.tree); return n; }, [course, orig]);
+  // changements pas encore enregistrés dans ton fichier : coups ajoutés, variantes promues ou supprimées
+  const pending = orig ? draftCount + editCount : 0;
   /** un coup joué sur l'échiquier : s'il est déjà dans le fichier on y va, sinon il s'ajoute (en orange) */
   const playMove = (from: string, to: string) => {
     if (!course || !personal) return false;
@@ -177,15 +184,55 @@ function CourseView() {
     setCourse({ ...course, tree: cut(course.tree, 0) });
     setPath(parent);
   };
-  const discardDraft = () => { if (orig) { setCourse(orig); setOrig(null); setPath((p) => (pathVisible(orig.tree, p, 4) ? p : [])); } };
+  const discardDraft = () => { if (orig) { setCourse(orig); setOrig(null); setEditCount(0); setPath((p) => (pathVisible(orig.tree, p, 4) ? p : [])); } };
+  // les cours tout faits : tes changements s'appliquent à la copie affichée
+  useEffect(() => {
+    if (personal || raw === null) return;
+    const edited = applyEdits(raw.tree, doc.edits?.[raw.id]);
+    setCourse({ ...raw, tree: edited });
+  }, [raw, doc.edits, personal]);
+  const courseEdits = !personal && course ? doc.edits?.[course.id] : undefined;
+  const editsCount = (courseEdits?.promote?.length ?? 0) + (courseEdits?.hide?.length ?? 0);
+  /** promouvoir la variante affichée, ou la supprimer avec toute sa suite */
+  const editVariation = (kind: "promote" | "hide") => {
+    if (!course) return;
+    const r = kind === "promote" ? promoteAt(course.tree, path, lv) : removeAt(course.tree, path);
+    setConfirmDel(false);
+    if (!r) return;
+    if (personal) {
+      if (!orig) setOrig(course);
+      setCourse({ ...course, tree: r.tree }); setPath(r.path); setEditCount((n) => n + 1); setEditMsg(null);
+      return;
+    }
+    update((d) => {
+      const e = d.edits?.[course.id] ?? {};
+      const next = kind === "promote" ? { ...e, promote: [...(e.promote ?? []).filter((x) => x !== r.sans), r.sans] } : { ...e, hide: [...(e.hide ?? []).filter((x) => x !== r.sans), r.sans] };
+      return { ...d, edits: { ...(d.edits ?? {}), [course.id]: next } };
+    });
+    setPath(r.path);
+    setLastEdit({ kind, sans: r.sans });
+  };
+  const undoEdit = () => {
+    if (!course || !lastEdit) return;
+    update((d) => {
+      const e = d.edits?.[course.id] ?? {};
+      const next = lastEdit.kind === "promote" ? { ...e, promote: (e.promote ?? []).filter((x) => x !== lastEdit.sans) } : { ...e, hide: (e.hide ?? []).filter((x) => x !== lastEdit.sans) };
+      return { ...d, edits: { ...(d.edits ?? {}), [course.id]: next } };
+    });
+    setLastEdit(null);
+  };
+  const resetEdits = () => { if (!course) return; update((d) => { const { [course.id]: _x, ...rest } = d.edits ?? {}; return { ...d, edits: rest }; }); setLastEdit(null); setPath([]); };
   /** enregistre les coups ajoutés : chaque nouvelle fin de ligne devient une ligne du fichier (et entre dans les révisions) */
   const saveDraft = async () => {
-    if (!course || !base || !allBases || !draftCount) return true;
-    const leaves: string[] = [];
-    const walk = (x: CourseNode, sns: string[]) => { const here = x.m ? [...sns, x.m] : sns; if (x.dr && !x.k?.length) leaves.push(here.join(" ")); x.k?.forEach((k) => walk(k, here)); };
+    if (!course || !base || !allBases || !orig) return true;
+    // le fichier devient exactement l'arbre affiché : chaque fin de variante est une ligne, dans l'ordre (principale d'abord)
+    const lines: string[] = [];
+    const walk = (x: CourseNode, sns: string[]) => { const here = x.m ? [...sns, x.m] : sns; if (!x.k?.length) { if (here.length) lines.push(here.join(" ")); return; } x.k.forEach((k) => walk(k, here)); };
     walk(course.tree, []);
-    // une ligne prolongée est remplacée sur place par sa suite ; les nouvelles branches s'ajoutent à la fin
-    const { lines } = mergeLines(base.lines, leaves);
+    if (!lines.length) { setEditMsg("Un fichier doit garder au moins une ligne."); return false; }
+    const before = new Set(base.lines);
+    const leaves = lines.filter((l) => !before.has(l));
+    const gone = base.lines.filter((l) => !lines.includes(l) && !lines.some((x) => x.startsWith(l + " "))).length;
     const nextBase: UserBase = { ...base, lines };
     const next: BasesDoc = { v: 1, bases: allBases.bases.map((x) => (x.id === base.id ? nextBase : x)) };
     setSavingDraft(true);
@@ -194,18 +241,23 @@ function CourseView() {
     if (!r.ok) { setEditMsg("Enregistrement impossible pour l'instant : réessaie dans un instant."); return false; }
     setAllBases(next); setBase(nextBase);
     const c = baseToCourse(nextBase);
-    setCourse({ ...c, title: course.title }); setOrig(null);
+    setCourse({ ...c, title: course.title }); setOrig(null); setEditCount(0);
     setPath((p) => (pathVisible(c.tree, p, 4) ? p : []));
-    setEditMsg(`Enregistré : ${leaves.length} ligne${leaves.length > 1 ? "s" : ""} ${leaves.length > 1 ? "ajoutées ou prolongées" : "ajoutée ou prolongée"}. ${leaves.length > 1 ? "Elles entrent" : "Elle entre"} dans tes révisions.`);
+    // la progression des lignes supprimées disparaît (celle des lignes prolongées ou raccourcies suit)
+    update((d) => {
+      const drills = Object.fromEntries(Object.entries(d.drills ?? {}).filter(([k]) => { if (!k.startsWith(`${course.id}:`)) return true; const m = k.slice(course.id.length + 1); return lines.some((l) => l === m || l.startsWith(m + " ") || m.startsWith(l + " ")); }));
+      return Object.keys(drills).length === Object.keys(d.drills ?? {}).length ? d : { ...d, drills };
+    });
+    setEditMsg(`Enregistré${leaves.length ? ` : ${leaves.length} ligne${leaves.length > 1 ? "s" : ""} ajoutée${leaves.length > 1 ? "s" : ""} ou prolongée${leaves.length > 1 ? "s" : ""}${leaves.length ? " (dans tes révisions)" : ""}` : ""}${gone ? `${leaves.length ? "," : " :"} ${gone} supprimée${gone > 1 ? "s" : ""}` : ""}.`);
     return true;
   };
   // quitter « Lire » (autre onglet, autre page) avec des coups pas encore enregistrés : on demande
   const goTab = (k: Tab) => {
-    if (k !== "cours" && draftCount > 0) { setLeave({ tab: k }); return; }
+    if (k !== "cours" && pending > 0) { setLeave({ tab: k }); return; }
     setTab(k); setDrillOn(false); setDrillCustom(null); setMistOn(null); setModelFocus(null);
   };
   useEffect(() => {
-    if (!draftCount) return;
+    if (!pending) return;
     const onBefore = (e: BeforeUnloadEvent) => { if (leaving.current) return; e.preventDefault(); e.returnValue = ""; };
     const onClick = (e: MouseEvent) => {
       const a = (e.target as HTMLElement | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
@@ -218,7 +270,7 @@ function CourseView() {
     window.addEventListener("beforeunload", onBefore);
     document.addEventListener("click", onClick, true);
     return () => { window.removeEventListener("beforeunload", onBefore); document.removeEventListener("click", onClick, true); };
-  }, [draftCount]);
+  }, [pending]);
   const finishLeave = async (save: boolean) => {
     const to = leave;
     if (save && !(await saveDraft())) return;
@@ -467,18 +519,42 @@ function CourseView() {
               </section>
             </div>
             <div className="flex min-w-0 flex-col gap-3">
-              {personal && (draftCount > 0 || editMsg) && (
-                <div role="status" className={`flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm ${draftCount ? "border-gold/50 bg-gold/10" : "border-win/40 bg-win/10"}`}>
-                  <span className="min-w-0 flex-1">{draftCount ? <><b className="text-gold">{draftCount} coup{draftCount > 1 ? "s" : ""} ajouté{draftCount > 1 ? "s" : ""}</b> (en orange dans le texte), pas encore enregistré{draftCount > 1 ? "s" : ""}.{editMsg ? ` ${editMsg}` : ""}</> : editMsg}</span>
-                  {draftCount > 0 && <>
+              {personal && (pending > 0 || editMsg) && (
+                <div role="status" className={`flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm ${pending ? "border-gold/50 bg-gold/10" : "border-win/40 bg-win/10"}`}>
+                  <span className="min-w-0 flex-1">{pending ? <><b className="text-gold">{[draftCount ? `${draftCount} coup${draftCount > 1 ? "s" : ""} ajouté${draftCount > 1 ? "s" : ""}` : "", editCount ? `${editCount} variante${editCount > 1 ? "s" : ""} promue${editCount > 1 ? "s" : ""} ou supprimée${editCount > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ")}</b>{draftCount ? " (en orange dans le texte)" : ""}, pas encore enregistré.{editMsg ? ` ${editMsg}` : ""}</> : editMsg}</span>
+                  {pending > 0 && <>
                     <button type="button" disabled={savingDraft} onClick={() => void saveDraft()} className="neon-btn rounded-lg px-3 py-1 text-sm font-semibold disabled:opacity-50">{savingDraft ? "Enregistrement…" : "Enregistrer"}</button>
                     {node?.dr && !node.k?.length && <button type="button" onClick={undoMove} className="rounded-lg border border-line px-2 py-1 text-xs text-muted hover:text-text">Retirer ce coup</button>}
-                    <button type="button" onClick={discardDraft} className="rounded-lg px-2 py-1 text-xs text-muted hover:text-danger">Tout effacer</button>
+                    <button type="button" onClick={discardDraft} className="rounded-lg px-2 py-1 text-xs text-muted hover:text-danger">Tout annuler</button>
                   </>}
-                  {!draftCount && <button type="button" onClick={() => setEditMsg(null)} aria-label="Fermer" className="text-muted hover:text-text">×</button>}
+                  {!pending && <button type="button" onClick={() => setEditMsg(null)} aria-label="Fermer" className="text-muted hover:text-text">×</button>}
                 </div>
               )}
-              {personal && !draftCount && !editMsg && <p className="text-xs text-muted">Joue un coup sur l&apos;échiquier pour l&apos;ajouter à ton fichier : à la fin, tu choisis de l&apos;enregistrer (il entre dans tes révisions) ou non.</p>}
+              {!personal && lastEdit && (
+                <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-2/60 px-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1">{lastEdit.kind === "hide" ? "Variante supprimée de ton cours (et de tes révisions)." : "Variante promue : c'est maintenant la suite principale."}</span>
+                  <button type="button" onClick={undoEdit} className="rounded-lg border border-line px-2 py-1 text-xs font-semibold hover:text-text">Annuler</button>
+                  <button type="button" onClick={() => setLastEdit(null)} aria-label="Fermer" className="text-muted hover:text-text">×</button>
+                </div>
+              )}
+              {!game && path.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-muted">Cette variante :</span>
+                  <button type="button" disabled={branchDepth(course.tree, path, lv) < 0} onClick={() => editVariation("promote")} title="Elle devient la suite principale à son embranchement"
+                    className="rounded-lg bg-surface-2 px-2.5 py-1 font-semibold text-muted hover:text-text disabled:opacity-40">⬆ Promouvoir</button>
+                  {confirmDel ? (
+                    <span className="flex flex-wrap items-center gap-1.5 rounded-lg border border-danger/50 bg-danger/10 px-2 py-1">
+                      Supprimer <b>{moveNumber(path.length - 1, true)}{frSan(node?.m ?? "")}</b> et toute sa suite ?
+                      <button type="button" onClick={() => editVariation("hide")} className="rounded bg-danger/20 px-2 py-0.5 font-semibold text-danger">Supprimer</button>
+                      <button type="button" onClick={() => setConfirmDel(false)} className="px-1 text-muted hover:text-text">Non</button>
+                    </span>
+                  ) : (
+                    <button type="button" onClick={() => setConfirmDel(true)} title="Supprime ce coup et tout ce qui suit" className="rounded-lg bg-surface-2 px-2.5 py-1 font-semibold text-muted hover:text-danger">🗑 Supprimer</button>
+                  )}
+                  {!personal && editsCount > 0 && <button type="button" onClick={resetEdits} className="ml-auto text-muted hover:text-text hover:underline">Rétablir le cours d&apos;origine ({editsCount} changement{editsCount > 1 ? "s" : ""})</button>}
+                </div>
+              )}
+              {personal && !pending && !editMsg && <p className="text-xs text-muted">Joue un coup sur l&apos;échiquier pour l&apos;ajouter à ton fichier, ou promeus / supprime une variante : à la fin, tu choisis d&apos;enregistrer (les nouvelles lignes entrent dans tes révisions) ou non.</p>}
               {engineOn && <CourseEngine fen={fen} onBest={setEngBest} onOff={() => setEngineOn(false)} analyseHref={(pv) => {
                 const c = new Chess(); const ucis: string[] = [];
                 for (const s of sans) { try { const m = c.move(s); ucis.push(m.from + m.to + (m.promotion ?? "")); } catch { break; } }
@@ -674,11 +750,11 @@ function CourseView() {
         <p className="mt-6 text-xs text-muted">{course.source}</p>
       </div>
       {leave && (
-        <div className="fixed inset-0 z-[110] grid place-items-center bg-ink/70 p-4 backdrop-blur-sm" role="dialog" aria-label="Enregistrer les coups ajoutés ?">
+        <div className="fixed inset-0 z-[110] grid place-items-center bg-ink/70 p-4 backdrop-blur-sm" role="dialog" aria-label="Enregistrer les changements ?">
           <div className="panel flex w-full max-w-md flex-col gap-3 p-5">
-            <h2 className="font-display text-lg font-semibold">Enregistrer tes coups ?</h2>
-            <p className="text-sm">Tu as ajouté <b className="text-gold">{draftCount} coup{draftCount > 1 ? "s" : ""}</b> à « {course.title} ».</p>
-            <p className="text-sm text-muted">Enregistrés, ils font partie de ton fichier et entrent dans tes révisions. Sinon, ils sont effacés.{base?.source?.lichess ? " Attention : ce fichier est connecté à une étude Lichess, ses mises à jour remplaceront tes ajouts." : ""}</p>
+            <h2 className="font-display text-lg font-semibold">Enregistrer tes changements ?</h2>
+            <p className="text-sm">Tu as modifié « {course.title} » : <b className="text-gold">{[draftCount ? `${draftCount} coup${draftCount > 1 ? "s" : ""} ajouté${draftCount > 1 ? "s" : ""}` : "", editCount ? `${editCount} variante${editCount > 1 ? "s" : ""} promue${editCount > 1 ? "s" : ""} ou supprimée${editCount > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ")}</b>.</p>
+            <p className="text-sm text-muted">Enregistré, ton fichier change pour de bon : les nouvelles lignes entrent dans tes révisions, les variantes supprimées en sortent. Sinon, tout revient comme avant.{base?.source?.lichess ? " Attention : ce fichier est connecté à une étude Lichess, ses mises à jour remplaceront tes ajouts." : ""}</p>
             {editMsg && <p className="text-sm text-danger">{editMsg}</p>}
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={savingDraft} onClick={() => void finishLeave(true)} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50">{savingDraft ? "Enregistrement…" : "Enregistrer"}</button>

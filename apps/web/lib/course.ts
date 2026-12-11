@@ -265,3 +265,67 @@ export function linesThrough(lines: readonly CourseLine[], path: readonly number
   const dist = (l: CourseLine) => l.path.slice(path.length).reduce((a, v, i) => a + v * (20 - Math.min(i, 19)), 0);
   return [...through].sort((a, b) => dist(a) - dist(b)).slice(0, max);
 }
+
+/** Tes changements sur un cours tout fait : variantes promues (devenues principales) et variantes retirées. */
+export interface CourseEdits { promote?: string[]; hide?: string[] }
+
+/** Le dernier embranchement de la ligne où l'on n'est pas sur la suite principale (indice dans le chemin), ou -1. */
+export function branchDepth(tree: CourseNode, path: readonly number[], level = 4): number {
+  let n: CourseNode | undefined = tree;
+  let at = -1;
+  for (let d = 0; d < path.length && n; d++) {
+    const vis = visibleKids(n, level);
+    if (vis.findIndex((x) => x.i === path[d]) > 0) at = d;
+    n = n.k?.[path[d]!];
+  }
+  return at;
+}
+
+/** Promouvoir : la variante du coup affiché devient la suite principale à son embranchement. */
+export function promoteAt(tree: CourseNode, path: readonly number[], level = 4): { tree: CourseNode; path: number[]; sans: string } | null {
+  const d = branchDepth(tree, path, level);
+  if (d < 0) return null;
+  const parentPath = path.slice(0, d);
+  const idx = path[d]!;
+  const move = (n: CourseNode, depth: number): CourseNode => {
+    if (depth < parentPath.length) return { ...n, k: n.k!.map((k, i) => (i === parentPath[depth] ? move(k, depth + 1) : k)) };
+    const k = [...n.k!];
+    const [x] = k.splice(idx, 1);
+    return { ...n, k: [x!, ...k] };
+  };
+  // le nouveau chemin : le coup promu passe en tête, ses frères qui le précédaient reculent d'un cran
+  const next = [...path];
+  next[d] = 0;
+  return { tree: move(tree, 0), path: next, sans: sansAt(tree, path.slice(0, d + 1)).join(" ") };
+}
+
+/** Supprimer : le coup affiché et toute sa suite disparaissent ; on revient au coup d'avant. */
+export function removeAt(tree: CourseNode, path: readonly number[]): { tree: CourseNode; path: number[]; sans: string } | null {
+  if (!path.length) return null;
+  const parentPath = path.slice(0, -1);
+  const idx = path[path.length - 1]!;
+  const cut = (n: CourseNode, depth: number): CourseNode => (depth < parentPath.length
+    ? { ...n, k: n.k!.map((k, i) => (i === parentPath[depth] ? cut(k, depth + 1) : k)) }
+    : { ...n, k: n.k!.filter((_, i) => i !== idx) });
+  return { tree: cut(tree, 0), path: parentPath, sans: sansAt(tree, path).join(" ") };
+}
+
+/** Applique tes changements (par coups, donc stables quand le cours est reconstruit) à l'arbre d'un cours. */
+export function applyEdits(tree: CourseNode, e?: CourseEdits | null): CourseNode {
+  if (!e || (!e.promote?.length && !e.hide?.length)) return tree;
+  let t = tree;
+  const pathOf = (sans: string): number[] | null => {
+    const out: number[] = []; let n: CourseNode | undefined = t;
+    for (const m of sans.split(" ")) { const i: number = (n?.k ?? []).findIndex((k) => k.m === m); if (i < 0) return null; out.push(i); n = n!.k![i]; }
+    return out;
+  };
+  for (const s of e.promote ?? []) {
+    const p = pathOf(s);
+    if (!p?.length || p[p.length - 1] === 0) continue;
+    const parentPath = p.slice(0, -1), idx = p[p.length - 1]!;
+    const move = (n: CourseNode, d: number): CourseNode => (d < parentPath.length ? { ...n, k: n.k!.map((k, i) => (i === parentPath[d] ? move(k, d + 1) : k)) } : (() => { const k = [...n.k!]; const [x] = k.splice(idx, 1); return { ...n, k: [x!, ...k] }; })());
+    t = move(t, 0);
+  }
+  for (const s of e.hide ?? []) { const p = pathOf(s); if (p) t = removeAt(t, p)!.tree; }
+  return t;
+}

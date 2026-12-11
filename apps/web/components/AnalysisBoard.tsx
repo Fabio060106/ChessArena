@@ -223,8 +223,8 @@ export function AnalysisBoard(p: Props) {
           <p className="flex-1 text-sm font-semibold">Coups et variantes</p>
           {n.parent && (
             <>
-              {canPromote && <button type="button" onClick={() => setTree(promote(tree, n.id))} className="rounded-lg bg-surface-2 px-2.5 py-1 text-xs text-muted hover:text-text" title="Cette variante devient la suite principale">⬆ Remonter la variante</button>}
-              {!locked && <button type="button" onClick={() => { const r = remove(tree, n.id); setTree(r.tree); setNode(r.id); }} className="rounded-lg bg-surface-2 px-2.5 py-1 text-xs text-muted hover:text-danger" title="Supprime ce coup et tout ce qui suit">🗑 Supprimer à partir d'ici</button>}
+              {canPromote && <button type="button" onClick={() => setTree(promote(tree, n.id))} className="rounded-lg bg-surface-2 px-2.5 py-1 text-xs text-muted hover:text-text" title="Cette variante devient la suite principale">⬆ Promouvoir la variante</button>}
+              {!locked && <button type="button" onClick={() => { const r = remove(tree, n.id); setTree(r.tree); setNode(r.id); }} className="rounded-lg bg-surface-2 px-2.5 py-1 text-xs text-muted hover:text-danger" title="Supprime ce coup et tout ce qui suit">🗑 Supprimer la variante</button>}
             </>
           )}
         </div>
