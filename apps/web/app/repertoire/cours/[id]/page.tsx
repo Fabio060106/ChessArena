@@ -21,6 +21,7 @@ import { loadOpeningBook } from "../../../../lib/openingBook";
 import type { BasesDoc, UserBase } from "@chessarena/shared";
 import { isStale, saveBases, syncBase } from "../../../../lib/lichessSync";
 import { getJson, putJson } from "../../../../lib/fetchRetry";
+import { afterSave, saveRepertoire } from "../../../../lib/repertoireSync";
 import { applyEdits, branchDepth, promoteAt, removeAt, arrowsAt, chapters, courseLines, searchMoves, courseMistakes, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
 
 /**
@@ -75,6 +76,8 @@ function CourseView() {
   const [drillOn, setDrillOn] = useState(false);
   const [drillChapter, setDrillChapter] = useState<string>("all");
   const dirty = useRef(false);
+  // la dernière version de ta progression que l'on sait enregistrée (pour fusionner avec un autre appareil)
+  const repBase = useRef<RepertoireDoc | null>(null);
   const wheelAt = useRef(0);
   // niveau du joueur : choisi une fois, gardé sur cet appareil ; tant qu'il n'est pas choisi, tout l'arbre est montré
   const [level, setLevelState] = useState<number | null>(null);
@@ -125,7 +128,7 @@ function CourseView() {
     if (withDoc) setDocError(false);
     void getJson<{ data: unknown; games?: RepertoireGame[] }>("/api/repertoire", () => setWaking(true)).then((r) => {
       setWaking(false);
-      if (r.ok) { if (withDoc) { setDoc(asDoc(r.data.data)); setDocReady(true); } setGames(r.data.games ?? []); }
+      if (r.ok) { if (withDoc) { const d = asDoc(r.data.data); repBase.current = d; setDoc(d); setDocReady(true); } setGames(r.data.games ?? []); }
       else if (withDoc && r.status !== 401) setDocError(true);
     });
   }, []);
@@ -139,7 +142,12 @@ function CourseView() {
     const t = setTimeout(() => {
       dirty.current = false;
       setSaveState("saving");
-      void putJson("/api/repertoire", doc).then((r) => { if (!r.ok) dirty.current = true; setSaveState(r.ok ? "saved" : "error"); });
+      const snap = doc;
+      void saveRepertoire(snap, repBase.current).then((r) => {
+        setSaveState(r.ok ? "saved" : "error");
+        if (!r.ok) { dirty.current = true; return; }
+        repBase.current = r.saved; setDoc((cur) => afterSave(cur, snap, r.saved) ?? cur);
+      });
     }, 800);
     return () => clearTimeout(t);
   }, [doc, docReady]);

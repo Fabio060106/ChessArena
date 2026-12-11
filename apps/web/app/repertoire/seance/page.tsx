@@ -9,7 +9,8 @@ import { asBases, sideLabel } from "../../../lib/bases";
 import { frSan } from "../../../lib/course";
 import { filesOf, nextToLearn } from "../../../lib/files";
 import { asDoc, mistakesOf, type RepertoireDoc } from "../../../lib/repertoire";
-import { getJson, putJson } from "../../../lib/fetchRetry";
+import { getJson } from "../../../lib/fetchRetry";
+import { afterSave, saveRepertoire } from "../../../lib/repertoireSync";
 
 /**
  * « Tout réviser » : une seule séance pour tous tes fichiers. D'abord tes erreurs (les positions où tu t'es trompé),
@@ -24,6 +25,8 @@ export default function SeancePage() {
   const [err, setErr] = useState<string | null>(null);
   const [phase, setPhase] = useState<"loading" | "errors" | "lines" | "done">("loading");
   const dirty = useRef(false);
+  // la dernière version de ta progression que l'on sait enregistrée (pour fusionner avec un autre appareil)
+  const base = useRef<RepertoireDoc | null>(null);
 
   useEffect(() => {
     const back = () => router.replace(`/?next=${encodeURIComponent("/repertoire/seance")}`);
@@ -34,7 +37,7 @@ export default function SeancePage() {
     const wait = () => setErr("Le serveur se réveille, ta séance arrive (jusqu'à une minute)…");
     void Promise.all([getJson<{ data: unknown }>("/api/bases", wait), getJson<{ data: unknown }>("/api/repertoire", wait)]).then(([b, r]) => {
       if (!b.ok || !r.ok) { setErr("fail"); return; }
-      setErr(null); setBases(asBases(b.data.data)); setDoc(asDoc(r.data.data));
+      setErr(null); setBases(asBases(b.data.data)); const d = asDoc(r.data.data); base.current = d; setDoc(d);
     });
   }, [me]);
 
@@ -61,7 +64,11 @@ export default function SeancePage() {
   const update = useCallback((f: (d: RepertoireDoc) => RepertoireDoc) => { dirty.current = true; setDoc((d) => (d ? f(d) : d)); }, []);
   useEffect(() => {
     if (!dirty.current || !doc) return;
-    const t = setTimeout(() => { dirty.current = false; void putJson("/api/repertoire", doc).then((r) => { if (!r.ok) dirty.current = true; }); }, 600);
+    const t = setTimeout(() => {
+      dirty.current = false;
+      const snap = doc;
+      void saveRepertoire(snap, base.current).then((r) => { if (!r.ok) { dirty.current = true; return; } base.current = r.saved; setDoc((cur) => afterSave(cur, snap, r.saved)); });
+    }, 600);
     return () => clearTimeout(t);
   }, [doc]);
   useEffect(() => {

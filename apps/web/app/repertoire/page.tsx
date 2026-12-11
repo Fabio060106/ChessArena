@@ -8,7 +8,8 @@ import { RepertoireTabs } from "../../components/RepertoireTabs";
 import { asBases } from "../../lib/bases";
 import { asDoc, goalOf, GOALS, LINE_MASTERED, progressOf, streakOf, type RepertoireDoc } from "../../lib/repertoire";
 import { filesOf, nextToLearn } from "../../lib/files";
-import { getJson, putJson } from "../../lib/fetchRetry";
+import { getJson } from "../../lib/fetchRetry";
+import { saveRepertoire } from "../../lib/repertoireSync";
 
 /**
  * Le répertoire : l'outil de mémorisation. Le joueur importe ses fichiers (ChessBase, études Lichess, PGN), chacun se
@@ -61,7 +62,12 @@ export default function RepertoirePage() {
     return { total, mastered, next: nextToLearn(files, doc.drills ?? {}) };
   }, [doc, bases]);
   const [goalOpen, setGoalOpen] = useState(false);
-  const setGoal = (n: number) => { if (!doc) return; const next = { ...doc, goal: n }; setDoc(next); setGoalOpen(false); void putJson("/api/repertoire", next); };
+  // l'objectif s'enregistre sur la progression la plus récente (une séance a pu avoir lieu dans un autre onglet)
+  const setGoal = (n: number) => {
+    if (!doc) return;
+    setDoc({ ...doc, goal: n }); setGoalOpen(false);
+    void saveRepertoire({ ...doc, goal: n }, doc).then((r) => { if (r.ok) setDoc(r.saved); });
+  };
   const empty = !!bases && bases.bases.length === 0;
   const steps = (
     <ol className="grid gap-2 text-sm sm:grid-cols-3">

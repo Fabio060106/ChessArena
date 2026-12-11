@@ -668,3 +668,52 @@ export function goalOf(doc: RepertoireDoc | null, now = new Date()): { goal: num
   const done = (g?.l ?? 0) + (g?.f ?? 0);
   return { goal, done, reached: done >= goal };
 }
+
+/**
+ * Fusion de ta progression quand elle a changé ailleurs (autre onglet, téléphone) depuis le dernier enregistrement :
+ * `base` est la version que cet appareil savait enregistrée. Une ligne revue des deux côtés garde la révision la plus
+ * récente ; ce qui est nouveau de l'autre côté arrive ; ce que tu as supprimé ici reste supprimé (sauf si l'autre côté
+ * l'a modifié entre-temps). Rend `mine` tel quel si rien ne change.
+ */
+export function mergeDocs(mine: RepertoireDoc, remote: RepertoireDoc, base: RepertoireDoc | null): RepertoireDoc {
+  let changed = false;
+  const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+  function map<T>(m: Record<string, T> | undefined, r: Record<string, T> | undefined, b: Record<string, T> | undefined, newer?: (x: T, y: T) => boolean): Record<string, T> | undefined {
+    if (!r) return m;
+    let out: Record<string, T> | null = null;
+    for (const [k, rv] of Object.entries(r)) {
+      const mv = m?.[k];
+      let take = false;
+      if (mv !== undefined) take = !!newer && newer(rv, mv) && !same(rv, mv);
+      else { const bv = b?.[k]; take = bv === undefined || !same(bv, rv); }
+      if (take) { out ??= { ...(m ?? {}) }; out[k] = rv; }
+    }
+    if (out) { changed = true; return out; }
+    return m;
+  }
+  const t = (x: string | null | undefined) => (x ? Date.parse(x) : 0);
+  const drills = map(mine.drills, remote.drills, base?.drills, (x, y) => t(x.last) > t(y.last));
+  const mistakes = map(mine.mistakes, remote.mistakes, base?.mistakes, (x, y) => t(x.last ?? x.created) > t(y.last ?? y.created));
+  const cards = map(mine.cards, remote.cards, base?.cards, (x, y) => t(x.lastReview) > t(y.lastReview));
+  const evals = map(mine.evals, remote.evals, base?.evals, (x, y) => x.depth > y.depth);
+  const choices = map(mine.choices, remote.choices, base?.choices, (x, y) => t(x.learnedAt) > t(y.learnedAt));
+  const edits = map(mine.edits, remote.edits, base?.edits);
+  // le journal : pour chaque jour, le plus grand des deux (chaque appareil ne fait qu'ajouter)
+  let log = mine.log;
+  for (const [day, rv] of Object.entries(remote.log ?? {})) {
+    const mv = log?.[day];
+    const next: DayLog = mv ? { l: Math.max(mv.l, rv.l), ok: Math.max(mv.ok, rv.ok), e: Math.max(mv.e, rv.e), f: Math.max(mv.f, rv.f), ...(mv.s !== undefined || rv.s !== undefined ? { s: Math.max(mv.s ?? 0, rv.s ?? 0) } : {}), ...(mv.m !== undefined || rv.m !== undefined ? { m: Math.max(mv.m ?? 0, rv.m ?? 0) } : {}) } : rv;
+    if (!mv || !same(mv, next)) { log = { ...(log ?? {}), [day]: next }; changed = true; }
+  }
+  const days = [...new Set([...(mine.days ?? []), ...(remote.days ?? [])])].sort().slice(-120);
+  if (days.length !== (mine.days ?? []).length) changed = true;
+  const seenT = new Set((mine.tests ?? []).map((x) => x.d));
+  const extraT = (remote.tests ?? []).filter((x) => !seenT.has(x.d));
+  const tests = extraT.length ? [...(mine.tests ?? []), ...extraT].sort((a, b) => a.d.localeCompare(b.d)).slice(-30) : mine.tests;
+  if (extraT.length) changed = true;
+  // l'objectif : celui que tu viens de choisir ici, sinon celui choisi ailleurs
+  const goal = mine.goal !== base?.goal ? mine.goal : remote.goal ?? mine.goal;
+  if (goal !== mine.goal) changed = true;
+  if (!changed) return mine;
+  return { ...mine, ...(drills ? { drills } : {}), ...(mistakes ? { mistakes } : {}), cards: cards ?? {}, evals: evals ?? {}, choices: choices ?? {}, ...(edits ? { edits } : {}), ...(log ? { log } : {}), ...(days.length ? { days } : {}), ...(tests ? { tests } : {}), ...(goal !== undefined ? { goal } : {}) };
+}

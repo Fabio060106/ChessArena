@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import type { RepertoireGame } from "@chessarena/shared";
-import { activityOf, bestStreakOf, curveOf, forecastOf, masteryOf, topMistakes, compareStudyOrder, migrateGrown, mistakesOf, recordDrillMistake, streakOf, todayOf, pickNewLines, reviewMistake, syncMistakes, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
+import { activityOf, bestStreakOf, curveOf, mergeDocs, recordTest, forecastOf, masteryOf, topMistakes, compareStudyOrder, migrateGrown, mistakesOf, recordDrillMistake, streakOf, todayOf, pickNewLines, reviewMistake, syncMistakes, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
 
 const g = (pgn: string, color: "w" | "b", outcome: RepertoireGame["outcome"], i = 0): RepertoireGame => ({
   gameId: `g${i}-${pgn.length}`, endedAt: new Date(2026, 10, 1 + i).toISOString(), color, opponent: "papa", outcome, timeControl: "blitz_3_0", pgn,
@@ -258,5 +258,28 @@ describe("journal et statistiques", () => {
     doc = recordDrillMistake(doc, "base-b", ["d4"], "f5", "d5", now);
     const top = topMistakes(doc, (id) => id.startsWith("base-"));
     expect(top.map((t) => [t.courseId, t.weight])).toEqual([["base-a", 2], ["base-b", 1]]);
+  });
+});
+
+describe("fusion entre appareils", () => {
+  const at = (x: string) => new Date(`${x}T12:00:00`);
+  it("garde les révisions des deux côtés, la plus récente gagne, les suppressions restent", () => {
+    let base = reviewLine(emptyDoc(), "base-a:e4", true, at("2026-12-01"));
+    base = reviewLine(base, "base-a:d4", true, at("2026-12-01"));
+    // ici : on revoit e4 le 10, et on supprime d4 (ligne retirée du fichier)
+    let mine = reviewLine(base, "base-a:e4", false, at("2026-12-10"));
+    const { "base-a:d4": _gone, ...rest } = mine.drills!; mine = { ...mine, drills: rest };
+    // ailleurs : on revoit e4 le 9 et une nouvelle ligne c4 le 9, puis un test éclair
+    let remote = reviewLine(base, "base-a:e4", true, at("2026-12-09"));
+    remote = reviewLine(remote, "base-a:c4", true, at("2026-12-09"));
+    remote = recordTest(remote, { n: 10, ok: 7, ms: 1000 }, at("2026-12-09"));
+    const m = mergeDocs(mine, remote, base);
+    expect(Object.keys(m.drills!).sort()).toEqual(["base-a:c4", "base-a:e4"]);
+    expect(m.drills!["base-a:e4"]!.streak).toBe(0);
+    expect(m.days).toEqual(["2026-12-01", "2026-12-09", "2026-12-10"]);
+    expect(m.tests).toHaveLength(1);
+    expect(m.log!["2026-12-09"]!.l).toBe(2);
+    // rien de neuf de l'autre côté : le même document
+    expect(mergeDocs(m, m, m)).toBe(m);
   });
 });
