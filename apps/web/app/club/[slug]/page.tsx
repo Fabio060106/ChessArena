@@ -6,6 +6,7 @@ import { ShareButtons } from "../../../components/ShareButtons";
 import { PageHeader } from "../../../components/PageHeader";
 import { TournamentCardView } from "../../../components/TournamentCard";
 import { useMe } from "../../../hooks/useMe";
+import { ClubFiles } from "../../../components/ClubFiles";
 
 interface ClubPage { club: ClubDetail; member: boolean; tournaments: TournamentsPageResponse; season?: ClubSeason }
 
@@ -72,6 +73,8 @@ function Club() {
                 </section>
 
                 {(club.posts.length > 0 || club.createdBy === me?.userId) && <Posts slug={club.slug} posts={club.posts} owner={club.createdBy === me?.userId} onChange={load} />}
+
+                {member && <ClubFiles slug={club.slug} owner={club.createdBy === me?.userId} />}
 
                 {has ? (
                   <section aria-label="Tournois du club" className="flex flex-col gap-2">

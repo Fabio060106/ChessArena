@@ -366,6 +366,16 @@ describe("tournois créés par les joueurs, historique, HUD", () => {
     expect(page.club.members.map((m) => m.userId).sort()).toEqual(["cl-mate", "cl-owner"]);
     expect(page.tournaments.upcoming.map((c) => c.club?.slug)).toEqual([club.slug]);
     expect((await api("cl-out", "/account/clubs/inconnu")).status).toBe(404);
+    // le fichier du club : le fondateur partage un fichier ; les membres le voient, pas les autres ; ses autres fichiers restent privés
+    const bases = { v: 1, bases: [
+      { id: "f-club", name: "Le Londres du club", side: "w", lines: ["d4 d5 Bf4"], createdAt: "2026-12-11", clubs: [club.slug] },
+      { id: "f-perso", name: "Ma prépa secrète", side: "b", lines: ["e4 c5"], createdAt: "2026-12-11" },
+    ] };
+    expect((await api("cl-owner", "/account/bases", { method: "PUT", body: { data: bases } })).status).toBe(200);
+    const files = (await (await api("cl-mate", `/account/clubs/${club.slug}/files`)).json()) as import("@chessarena/shared").ClubFilesResponse;
+    expect(files.by).toBe("cl-owner");
+    expect(files.files.map((f) => f.name)).toEqual(["Le Londres du club"]);
+    expect((await api("cl-out", `/account/clubs/${club.slug}/files`)).status).toBe(403);
     const pub = await fetch(`${url}/public/clubs/${club.slug}`);
     expect(await pub.json()).toEqual({ name: "Les Fous du Roi", description: "Club du mardi", memberCount: 2, createdBy: "cl-owner" });
     if (t.ok) owner.emit("sng:unregister", { tournamentId: t.snapshot.id }, () => {});

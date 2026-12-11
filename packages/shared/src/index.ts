@@ -1113,6 +1113,10 @@ export interface UserBase {
   notes?: Record<string, BaseNote>;
   /** base connectée à une étude Lichess : elle se met à jour quand l'étude change */
   source?: { lichess: string; syncedAt: string };
+  /** fichier partagé avec ces clubs (le fondateur du club le partage à ses membres) */
+  clubs?: string[];
+  /** copie d'un fichier partagé par un club : d'où il vient (pour le mettre à jour) */
+  fromClub?: { slug: string; by: string; id: string; syncedAt: string };
 }
 /** Annotation d'un coup dans une base importée : commentaire, symboles, flèches et cases (export ChessBase [%cal]/[%csl]). */
 export interface BaseNote {
@@ -1127,3 +1131,5 @@ export interface BaseNote {
   h?: Record<string, string>;
 }
 export interface BasesDoc { v: 1; bases: UserBase[] }
+/** GET /account/clubs/:slug/files : les fichiers que le fondateur partage avec les membres du club. */
+export interface ClubFilesResponse { by: string; files: Array<Pick<UserBase, "id" | "name" | "side" | "lines" | "notes" | "createdAt">> }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { BasesDoc, Color, UserBase } from "@chessarena/shared";
 import { baseOpening, baseTreePgn, baseTrunk, guessSide, isGenericName, movesText, parseBasePgn, pgnInfo, sameName, sideLabel, splitChapters, BASE_LIMITS } from "../lib/bases";
 import { loadOpeningBook, type OpeningBook } from "../lib/openingBook";
+import { ClubShareRow } from "./ClubShareRow";
 import { fetchStudy, saveBases, saveBasesMerged, syncBase, syncStale } from "../lib/lichessSync";
 
 /** place disponible pour tous les fichiers d'un joueur (le serveur accepte 4 Mo) */
@@ -250,6 +251,8 @@ export function BasesManager({ doc, onChange, progress, adding, setAdding, top, 
               <button type="button" onClick={() => { setRenaming({ id: b.id, name: title }); setMenuFor(null); }} className="text-muted hover:text-text hover:underline">Renommer</button>
               <button type="button" onClick={() => downloadPgn(b)} className="text-muted hover:text-text hover:underline" title="Toutes les variantes et tes annotations, à ouvrir dans ChessBase ou Lichess">Télécharger en PGN (ChessBase)</button>
             </div>
+            <ClubShareRow base={b} onChange={(clubs) => void save({ v: 1, bases: bases.map((x) => { if (x.id !== b.id) return x; const { clubs: _c, ...rest } = x; return clubs.length ? { ...rest, clubs } : rest; }) })} />
+            {b.fromClub && <p className="text-muted">Fichier du club <a href={`/club/${b.fromClub.slug}`} className="text-neon hover:underline">{b.fromClub.slug}</a>, partagé par {b.fromClub.by} : mets-le à jour depuis la page du club.</p>}
             {b.source?.lichess ? (
               <div className="flex flex-wrap items-center gap-2 text-muted">
                 <span>Connecté à <a href={b.source.lichess.startsWith("http") ? b.source.lichess : `https://${b.source.lichess}`} target="_blank" rel="noreferrer" className="text-neon hover:underline">son étude Lichess</a> (à jour {ago(b.source.syncedAt)}) : les changements arrivent tout seuls.</span>

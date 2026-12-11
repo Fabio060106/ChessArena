@@ -11,3 +11,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
   const body = action === "join" || action === "leave" ? "{}" : (await req.text()).slice(0, 4096);
   return proxyToGameServer(req, `/account/clubs/${slug}/${action}`, { method: "POST", body });
 }
+
+/** Les fichiers que le fondateur partage avec le club (membres seulement). */
+export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: string; action: string }> }) {
+  const { slug, action } = await ctx.params;
+  if (!/^[a-z0-9-]{2,48}$/.test(slug) || action !== "files") return NextResponse.json({ error: "requête invalide" }, { status: 400 });
+  return proxyToGameServer(req, `/account/clubs/${slug}/files`);
+}

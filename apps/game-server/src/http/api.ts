@@ -535,7 +535,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
       }
       return true;
     }
-    const cm = url.pathname.match(/^\/account\/clubs\/([a-z0-9-]{2,48})(?:\/(join|leave|describe|post|unpost))?$/);
+    const cm = url.pathname.match(/^\/account\/clubs\/([a-z0-9-]{2,48})(?:\/(join|leave|describe|post|unpost|files))?$/);
     if (cm) {
       const c = need(d.clubs);
       const slug = cm[1]!;
@@ -552,6 +552,18 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
             tournaments: { upcoming: live.upcoming.filter(ofClub).map(tournamentCard), running: live.running.filter(ofClub).map(tournamentCard), finished: finished.slice(0, 10).map(tournamentCard) },
             season: clubSeason(finished, slug),
           });
+          return true;
+        }
+        // le fichier du club : les fichiers que le fondateur partage, visibles des seuls membres
+        if (cm[2] === "files" && req.method === "GET") {
+          const club = await c.get(slug);
+          if (!club) throw new HttpError(404, "UNKNOWN_CLUB");
+          if (club.createdBy !== claims.sub && !(await c.isMember(slug, claims.sub))) throw new HttpError(403, "MEMBERS_ONLY");
+          const saved = await need(d.repo).getBases(club.createdBy);
+          const all = ((saved?.data as { bases?: unknown[] } | null)?.bases ?? []) as Array<{ id?: unknown; name?: unknown; side?: unknown; lines?: unknown; notes?: unknown; createdAt?: unknown; clubs?: unknown }>;
+          const files = all.filter((b) => Array.isArray(b.clubs) && b.clubs.includes(slug) && typeof b.id === "string" && Array.isArray(b.lines))
+            .map((b) => ({ id: b.id, name: b.name, side: b.side, lines: b.lines, notes: b.notes ?? {}, createdAt: b.createdAt }));
+          send(200, { by: club.createdBy, files });
           return true;
         }
         if (cm[2] === "join" && req.method === "POST") { await c.join(slug, claims.sub); send(200, { ok: true }); return true; }
