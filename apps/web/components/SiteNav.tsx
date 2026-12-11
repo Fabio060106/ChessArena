@@ -23,6 +23,19 @@ const LINKS = [
   ["/profil", "Mon profil"],
 ] as const;
 
+/** L'entraînement : un seul onglet sur ordinateur, avec ses outils dans un menu. */
+const TRAINING = ["/entrainement", "/repertoire", "/tactique", "/arme-secrete", "/parties"] as const;
+const isTraining = (h: string) => (TRAINING as readonly string[]).includes(h);
+/** les outils dans l'ordre du menu (présentation d'abord) */
+const TRAINING_LINKS = () => TRAINING.map((h) => [h, LINKS.find(([x]) => x === h)?.[1] ?? h] as const);
+const TRAINING_HINT: Record<string, string> = {
+  "/entrainement": "Présentation et accès à tous les outils",
+  "/repertoire": "Tes fichiers ChessBase et Lichess à mémoriser",
+  "/tactique": "Les positions ratées dans tes parties",
+  "/arme-secrete": "Des répertoires tout faits",
+  "/parties": "Les grandes parties commentées",
+};
+
 /** Barre d'onglets du téléphone : les 4 rubriques principales, le reste dans « Plus ». */
 const TABS = [
   ["/play", "Jouer", "♟"],
@@ -42,6 +55,17 @@ export function SiteNav({ active }: { active?: (typeof LINKS)[number][0] }) {
     return () => window.removeEventListener("keydown", esc);
   }, [more]);
   const inMore = !!active && !TABS.some(([h]) => h === active);
+  // menu « Entraînement » (ordinateur) : affiché par-dessus la page, sous l'onglet
+  const [train, setTrain] = useState<{ left: number; top: number } | null>(null);
+  useEffect(() => {
+    if (!train) return;
+    const close = () => setTrain(null);
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    window.addEventListener("keydown", esc);
+    window.addEventListener("scroll", close, { passive: true });
+    window.addEventListener("resize", close);
+    return () => { window.removeEventListener("keydown", esc); window.removeEventListener("scroll", close); window.removeEventListener("resize", close); };
+  }, [train]);
   // la barre d'onglets s'efface quand on descend dans la page et revient dès qu'on remonte (ou en haut de page)
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
@@ -78,16 +102,30 @@ export function SiteNav({ active }: { active?: (typeof LINKS)[number][0] }) {
         <div className="fixed inset-0 z-[95] sm:hidden" role="dialog" aria-label="Plus de rubriques">
           <button type="button" aria-label="Fermer" className="absolute inset-0 bg-ink/60" onClick={() => setMore(false)} />
           <div className="panel absolute inset-x-2 bottom-2 flex flex-col gap-1 p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-2xl">
-            {LINKS.filter(([h]) => !TABS.some(([t]) => t === h)).map(([href, label]) => (
+            {LINKS.filter(([h]) => !TABS.some(([t]) => t === h) && !isTraining(h)).map(([href, label]) => (
               <a key={href} href={href} aria-current={active === href ? "page" : undefined}
                 className={`rounded-lg px-3 py-3 text-sm font-semibold ${active === href ? "bg-surface-2 text-neon" : "text-text hover:bg-surface-2"}`}>{label}</a>
             ))}
+            <p className="mt-1 border-t border-line px-3 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Entraînement</p>
+            <div className="grid grid-cols-2 gap-1">
+              {TRAINING_LINKS().map(([href, label]) => (
+                <a key={href} href={href} aria-current={active === href ? "page" : undefined}
+                  className={`rounded-lg px-3 py-2.5 text-sm font-semibold ${active === href ? "bg-surface-2 text-neon" : "text-text hover:bg-surface-2"}`}>{href === "/entrainement" ? "Présentation" : label}</a>
+              ))}
+            </div>
             <div className="mt-1 flex gap-1 border-t border-line pt-2"><ThemeToggle /><AppearanceButton /></div>
           </div>
         </div>
       )}
       <ul className="hidden w-max gap-1 sm:flex">
-        {LINKS.map(([href, label]) => (
+        {LINKS.filter(([h]) => !isTraining(h) || h === "/entrainement").map(([href, label]) => href === "/entrainement" ? (
+          <li key={href}>
+            <button type="button" aria-expanded={!!train} aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setTrain(train ? null : { left: r.left, top: r.bottom + 4 }); }}
+              className={`flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold ${active && isTraining(active) ? "bg-surface-2 text-text ring-1 ring-neon/40" : "text-muted hover:bg-surface-2 hover:text-text"}`}>
+              Entraînement <span aria-hidden className="text-[10px]">▾</span>
+            </button>
+          </li>
+        ) : (
           <li key={href}>
             <a href={href} aria-current={active === href ? "page" : undefined}
               className={`block whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold ${active === href ? "bg-surface-2 text-text ring-1 ring-neon/40" : "text-muted hover:bg-surface-2 hover:text-text"}`}>
@@ -98,6 +136,19 @@ export function SiteNav({ active }: { active?: (typeof LINKS)[number][0] }) {
         <li><ThemeToggle /></li>
         <li><AppearanceButton /></li>
       </ul>
+      {train && (
+        <div className="fixed inset-0 z-[90] hidden sm:block" onClick={() => setTrain(null)}>
+          <div role="menu" aria-label="Entraînement" onClick={(e) => e.stopPropagation()} className="panel absolute flex w-80 flex-col gap-0.5 p-1.5 shadow-2xl" style={{ left: Math.max(8, Math.min(train.left, window.innerWidth - 328)), top: train.top }}>
+            {TRAINING_LINKS().map(([href, label]) => (
+              <a key={href} role="menuitem" href={href} aria-current={active === href ? "page" : undefined}
+                className={`rounded-lg px-3 py-2 ${active === href ? "bg-surface-2" : "hover:bg-surface-2"}`}>
+                <span className={`block text-sm font-semibold ${active === href ? "text-neon" : "text-text"}`}>{href === "/entrainement" ? "Présentation" : label}</span>
+                <span className="block text-xs text-muted">{TRAINING_HINT[href]}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
       <ChallengeCenter />
     </nav>
   );
