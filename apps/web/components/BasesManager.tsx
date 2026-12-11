@@ -18,7 +18,7 @@ const SIDES = ["w", "b"] as const;
 export function BasesManager({ doc, onChange, progress, adding, setAdding, top, status }: {
   doc: BasesDoc | null;
   onChange: (d: BasesDoc) => void;
-  progress: (id: string) => { learned: number; due: number };
+  progress: (id: string) => { learned: number; due: number; mistakes?: number };
   /** panneau d'import ouvert (éventuellement depuis la colonne d'un camp) */
   adding: Color | boolean;
   setAdding: (v: Color | boolean) => void;
@@ -220,6 +220,7 @@ export function BasesManager({ doc, onChange, progress, adding, setAdding, top, 
               <span className="h-1 w-20 shrink-0 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Lignes apprises"><span className="block h-full rounded-full bg-win" style={{ width: `${pct}%` }} /></span>
               <span className="tabular text-muted">{learned}/{b.lines.length}</span>
               {pr.due > 0 ? <b className="text-gold">{pr.due} à revoir</b> : learned === b.lines.length && learned > 0 ? <span className="text-win">tout est su ✓</span> : null}
+              {(pr.mistakes ?? 0) > 0 && <a href={`/repertoire/cours/base-${b.id}#erreurs`} className="relative z-10 rounded-full bg-danger/15 px-2 py-px font-bold text-danger hover:bg-danger/25" title="Les positions où tu t'es trompé : à revoir">✗ {pr.mistakes} erreur{pr.mistakes! > 1 ? "s" : ""}</a>}
             </div>
           </div>
           <a href={href} className={`relative z-10 shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold ${pr.due ? "neon-btn" : "border border-neon/50 text-neon hover:bg-neon/10"}`}>{pr.due ? "Réviser" : learned ? "Continuer" : "Commencer"}</a>

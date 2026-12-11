@@ -47,7 +47,7 @@ export default function RepertoirePage() {
   // ce qu'il y a à revoir aujourd'hui dans tes fichiers
   const todo = useMemo(() => {
     if (!doc || !bases) return null;
-    return bases.bases.map((b) => ({ b, due: progressOf(doc, `base-${b.id}`).due })).filter((x) => x.due > 0).sort((a, b) => b.due - a.due);
+    return bases.bases.map((b) => { const p = progressOf(doc, `base-${b.id}`); return { b, due: p.due, err: p.mistakes }; }).filter((x) => x.due > 0 || x.err > 0).sort((a, b) => b.err - a.err || b.due - a.due);
   }, [doc, bases]);
   const started = !!doc && Object.keys(doc.drills ?? {}).some((k) => k.startsWith("base-"));
   const empty = !!bases && bases.bases.length === 0;
@@ -77,10 +77,12 @@ export default function RepertoirePage() {
             <h2 className="mb-2 font-display text-base font-semibold">Aujourd&apos;hui</h2>
             {!todo ? <p className="text-sm text-muted">Chargement de ta progression…</p> : todo.length ? (
               <ul className="divide-y divide-line/60">
-                {todo.slice(0, 6).map(({ b, due }) => (
-                  <li key={b.id} className="flex items-center gap-3 py-2">
-                    <span className="min-w-0 flex-1 text-sm"><b className="block truncate sm:inline">{b.name}</b><span className="hidden text-muted sm:inline"> · </span><span>{due} ligne{due > 1 ? "s" : ""} à revoir</span></span>
-                    <a href={`/repertoire/cours/base-${b.id}#seance`} className="neon-btn shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold">Réviser</a>
+                {todo.slice(0, 8).map(({ b, due, err }) => (
+                  <li key={b.id} className="flex flex-wrap items-center gap-2 py-2">
+                    <span className="min-w-0 flex-1 text-sm"><b className="block truncate sm:inline">{b.name}</b><span className="hidden text-muted sm:inline"> · </span>
+                      {err > 0 && <b className="text-danger">✗ {err} erreur{err > 1 ? "s" : ""} à revoir</b>}{err > 0 && due > 0 ? <span className="text-muted"> · </span> : null}{due > 0 && <span>{due} ligne{due > 1 ? "s" : ""} à revoir</span>}</span>
+                    {err > 0 && <a href={`/repertoire/cours/base-${b.id}#erreurs`} className="shrink-0 rounded-lg bg-danger/20 px-3 py-1.5 text-sm font-semibold text-danger hover:bg-danger/30">Revoir mes erreurs</a>}
+                    {due > 0 && <a href={`/repertoire/cours/base-${b.id}#seance`} className="neon-btn shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold">Réviser</a>}
                   </li>
                 ))}
               </ul>

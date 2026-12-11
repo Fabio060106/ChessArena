@@ -435,6 +435,9 @@ function CourseView() {
   }, [docReady, course, foundMistakes, doc, update]);
   const mist = useMemo(() => mistakesOf(doc, course?.id ?? id), [doc, course, id]);
   const [mistOn, setMistOn] = useState<typeof mist.due | null>(null);
+  // « Revoir mes erreurs maintenant » à la fin d'une séance : on ouvre « Tes erreurs » et on lance l'exercice
+  const [startErr, setStartErr] = useState(false);
+  useEffect(() => { if (startErr && tab === "erreurs" && docReady) { setStartErr(false); if (mist.due.length) setMistOn(mist.due); } }, [startErr, tab, docReady, mist.due]);
   // parties modèles de forts joueurs, par variante
   const [models, setModels] = useState<CourseModels | null>(null);
   const [modelFocus, setModelFocus] = useState<string | null>(null);
@@ -470,9 +473,9 @@ function CourseView() {
           <span className="text-xs text-muted">{level == null ? "Tout l'arbre est affiché tant que tu n'as pas choisi." : `${LEVELS[lv - 1]!.hint} · ${lines.length} variantes. Monte de niveau quand tu progresses.`}</span>
         </div>}
         <div className={`mb-3 flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1 ${game ? "hidden" : ""}`} role="tablist" aria-label="Rubriques du cours">
-          {([["cours", "Lire"], ["rejouer", "S'entraîner"], ...(models && Object.keys(models.lines).length ? [["plans", "Plans et parties modèles"] as const] : course.plans.length || course.ideas.length ? [["plans", "Plans et idées"] as const] : []), ...(personal ? [] : [["erreurs", mist.due.length ? `Tes erreurs (${mist.due.length})` : "Tes erreurs"] as const, ["parties", "Tes parties"] as const]), ...(gaps.length && !personal ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
+          {([["cours", "Lire"], ["rejouer", "S'entraîner"], ...(models && Object.keys(models.lines).length ? [["plans", "Plans et parties modèles"] as const] : course.plans.length || course.ideas.length ? [["plans", "Plans et idées"] as const] : []), ...(game ? [] : [["erreurs", mist.due.length ? `Tes erreurs (${mist.due.length})` : "Tes erreurs"] as const]), ...(personal ? [] : [["parties", "Tes parties"] as const]), ...(gaps.length && !personal ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => goTab(k)}
-              className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"}`}>{l}</button>
+              className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"} ${k === "erreurs" && mist.due.length ? "!text-danger ring-1 ring-danger/50" : ""}`}>{l}</button>
           ))}
         </div>
 
@@ -642,6 +645,13 @@ function CourseView() {
 
         {tab === "rejouer" && !drillOn && (
           <section className="panel flex flex-col gap-3 p-4 sm:p-5">
+            {docReady && mist.due.length > 0 && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-danger/50 bg-danger/10 p-3">
+                <span className="text-2xl" aria-hidden>✗</span>
+                <span className="min-w-0 flex-1 text-sm"><b className="text-danger">{mist.due.length} erreur{mist.due.length > 1 ? "s" : ""} à revoir</b> — les positions où tu t&apos;es trompé{personal ? "" : " (à l'entraînement ou dans tes parties)"}. Corrige-les d&apos;abord pour qu&apos;elles ne reviennent plus.</span>
+                <button type="button" onClick={() => { setTab("erreurs"); setMistOn(mist.due); }} className="rounded-lg bg-danger/20 px-4 py-2 text-sm font-semibold text-danger hover:bg-danger/30">Revoir mes erreurs</button>
+              </div>
+            )}
             <h2 className="font-display text-xl font-semibold">Ta séance du jour</h2>
             {!docReady ? (docError ? (
               <div className="flex flex-col items-start gap-2 text-sm">
@@ -700,7 +710,7 @@ function CourseView() {
             <div className="panel flex flex-col gap-3 p-4 sm:p-5">
               <div>
                 <h2 className="font-display text-xl font-semibold">Tes erreurs à corriger</h2>
-                <p className="mt-1 text-sm text-muted">Les positions de tes parties où tu as quitté ton répertoire, comme des exercices de tactique sur tes propres positions : trouve le coup du cours. Chacune revient les jours suivants jusqu&apos;à ce que le bon coup soit automatique (maîtrisée après {MISTAKE_MASTERED} réussites d&apos;affilée).</p>
+                <p className="mt-1 text-sm text-muted">Les positions où tu t&apos;es trompé{personal ? " à l'entraînement" : ", à l'entraînement ou dans tes parties (quand tu as quitté ton répertoire)"}, comme des exercices de tactique sur tes propres positions : trouve le bon coup. Chacune revient les jours suivants jusqu&apos;à ce que le bon coup soit automatique (maîtrisée après {MISTAKE_MASTERED} réussites d&apos;affilée).</p>
               </div>
               {!docReady ? <p className="text-sm text-muted">{docError ? "Impossible de charger ta progression pour l'instant." : waking ? "Le serveur se réveille, ça peut prendre jusqu'à une minute…" : "Chargement de ta progression…"}</p> : mist.all.length ? (
                 <>
@@ -714,7 +724,7 @@ function CourseView() {
                     : <p className="text-sm"><b className="text-win">Rien à revoir aujourd&apos;hui.</b> {mist.later[0] ? `Prochaine erreur à revoir ${dueLabel(mist.later[0].due)}.` : ""}</p>}
                 </>
               ) : (
-                <p className="text-sm text-muted">Aucune erreur pour l&apos;instant{games.length ? " : dans tes parties récentes, tu as suivi ton répertoire jusqu'au bout ou c'est ton adversaire qui en est sorti." : "."} {!games.length && <button type="button" onClick={() => setTab("parties")} className="font-semibold text-neon hover:underline">Connecte tes parties Lichess →</button>}</p>
+                <p className="text-sm text-muted">Aucune erreur pour l&apos;instant. Chaque coup raté à l&apos;entraînement arrive ici{personal ? "" : ", ainsi que les positions de tes parties où tu as quitté ton répertoire"}.{!personal && !games.length && <> <button type="button" onClick={() => setTab("parties")} className="font-semibold text-neon hover:underline">Connecte tes parties Lichess →</button></>}</p>
               )}
             </div>
             {mist.all.length > 0 && (
@@ -725,7 +735,7 @@ function CourseView() {
                   const days = Math.ceil((Date.parse(m.due) - Date.now()) / 86_400_000);
                   return (
                     <div key={m.key} className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line/60 py-2 text-sm last:border-0">
-                      <span className="min-w-0">Après <b>{before.map((x, i) => `${moveNumber(i, i === 0)}${frSan(x)}`).join(" ") || "le début"}</b>, tu as joué <b className="text-danger">{moveNumber(before.length, true)}{frSan(m.played)}</b> au lieu de <b className="text-win">{m.expected.map(frSan).join(" ou ")}</b>{m.times > 1 ? ` (${m.times} fois)` : ""}</span>
+                      <span className="min-w-0">Après <b>{before.map((x, i) => `${moveNumber(i, i === 0)}${frSan(x)}`).join(" ") || "le début"}</b>, {m.played ? <>tu as joué <b className="text-danger">{moveNumber(before.length, true)}{frSan(m.played)}</b> au lieu de</> : "tu avais oublié"} <b className="text-win">{m.expected.map((x) => `${moveNumber(before.length, true)}${frSan(x)}`).join(" ou ")}</b>{m.times > 1 ? ` (${m.times} fois)` : ""} <span className="text-xs text-muted">· {m.src === "drill" ? "à l'entraînement" : "dans tes parties"}</span></span>
                       <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${m.streak >= MISTAKE_MASTERED ? "bg-win/10 text-win" : days <= 0 ? "bg-gold/10 text-gold" : "bg-surface-2 text-muted"}`}>{m.streak >= MISTAKE_MASTERED ? "✓ maîtrisée" : days <= 0 ? "à revoir" : days === 1 ? "demain" : `dans ${days} j`}</span>
                     </div>
                   );
@@ -742,6 +752,7 @@ function CourseView() {
         )}
         {tab === "rejouer" && drillOn && drillCustom && <p className="mb-2 text-sm text-muted"><b className="text-text">{drillCustom.title}</b> · {drillCustom.lines.length} ligne{drillCustom.lines.length > 1 ? "s" : ""}</p>}
         {tab === "rejouer" && drillOn && <LineDrill key={drillCustom?.title ?? drillChapter} lines={drillLines} context={lines} color={side} doc={doc} update={update} onDone={() => { setDrillOn(false); setDrillCustom(null); }} fmt={frSan}
+          onReviewErrors={() => { setDrillOn(false); setDrillCustom(null); setTab("erreurs"); setStartErr(true); }}
           afterLine={(l) => {
             const n = models?.lines[l.moves]?.length ?? 0;
             return n ? <button type="button" onClick={() => { setModelFocus(l.moves); setDrillOn(false); setDrillCustom(null); setTab("plans"); window.scrollTo({ top: 0 }); }} className="mt-2 text-left text-sm font-semibold text-neon hover:underline">Voir comment de forts joueurs mènent la suite : {n} partie{n > 1 ? "s" : ""} modèle{n > 1 ? "s" : ""} →</button> : null;

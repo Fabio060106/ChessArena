@@ -83,8 +83,10 @@ export interface LineDrill {
 export interface MistakeCard {
   /** coups de la partie jusqu'à la position (SAN, séparés par des espaces) */
   before: string;
-  /** coup joué dans tes parties */
+  /** coup joué à la place (vide : tu ne te souvenais plus du coup) */
   played: string;
+  /** d'où vient l'erreur : tes parties (par défaut) ou l'entraînement */
+  src?: "game" | "drill";
   /** coup(s) du cours dans cette position */
   expected: string[];
   /** nombre de parties où tu as joué ce coup */
@@ -491,4 +493,17 @@ export function progressOf(doc: RepertoireDoc | null, id: string, now = Date.now
   }
   for (const [k, m] of Object.entries(doc?.mistakes ?? {})) if (k.startsWith(`${id}|`) && Date.parse(m.due) <= now) mistakes++;
   return { learned, due, mistakes };
+}
+
+/**
+ * Une erreur à l'entraînement : la position devient une carte « Tes erreurs » à revoir tout de suite (puis les jours
+ * suivants), comme celles tirées de tes parties. `played` vide : tu as demandé le coup (« Je ne sais plus »).
+ */
+export function recordDrillMistake(doc: RepertoireDoc, courseId: string, before: readonly string[], played: string, expected: string, now = new Date()): RepertoireDoc {
+  const key = `${courseId}|drill|${before.join(" ")}`;
+  const cur = doc.mistakes?.[key];
+  const card: MistakeCard = cur
+    ? { ...cur, played: played || cur.played, expected: [expected], times: cur.times + 1, streak: 0, due: now.toISOString(), fail: cur.fail + 1, last: now.toISOString() }
+    : { before: before.join(" "), played, expected: [expected], times: 1, src: "drill", streak: 0, due: now.toISOString(), ok: 0, fail: 1, last: now.toISOString(), created: now.toISOString() };
+  return { ...doc, mistakes: { ...(doc.mistakes ?? {}), [key]: card } };
 }

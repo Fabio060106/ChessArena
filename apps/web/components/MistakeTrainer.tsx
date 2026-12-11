@@ -122,7 +122,7 @@ export function MistakeTrainer({ items, course, color, update, onDone }: {
           {state === "ask" && (
             <>
               <p className="mt-2 font-display text-lg font-semibold">À toi : quel est le coup de ton répertoire ?</p>
-              <p className="mt-1 text-sm">Dans tes parties, tu as joué ici <b className="text-danger">{moveAt(ply, item.played)}</b>{item.times > 1 ? <> ({item.times} fois)</> : null}. Ce n&apos;est pas le coup du cours.</p>
+              <p className="mt-1 text-sm">{item.src === "drill" ? "À l'entraînement" : "Dans tes parties"}, {item.played ? <>tu as joué ici <b className="text-danger">{moveAt(ply, item.played)}</b></> : "tu avais oublié le coup ici"}{item.times > 1 ? <> ({item.times} fois)</> : null}.{item.played ? " Ce n'est pas le bon coup." : ""}</p>
             </>
           )}
           {state === "wrong" && (

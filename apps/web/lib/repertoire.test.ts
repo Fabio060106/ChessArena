@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import type { RepertoireGame } from "@chessarena/shared";
-import { compareStudyOrder, migrateGrown, mistakesOf, pickNewLines, reviewMistake, syncMistakes, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
+import { compareStudyOrder, migrateGrown, mistakesOf, recordDrillMistake, pickNewLines, reviewMistake, syncMistakes, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
 
 const g = (pgn: string, color: "w" | "b", outcome: RepertoireGame["outcome"], i = 0): RepertoireGame => ({
   gameId: `g${i}-${pgn.length}`, endedAt: new Date(2026, 10, 1 + i).toISOString(), color, opponent: "papa", outcome, timeControl: "blitz_3_0", pgn,
@@ -204,5 +204,16 @@ describe("fichier arrêté à un coup donné", () => {
     const next = migrateGrown(doc, "base-x", [{ key: "base-x:e4 e5 Nf3 Nc6", moves: "e4 e5 Nf3 Nc6" }]);
     expect(Object.keys(next.drills!)).toEqual(["base-x:e4 e5 Nf3 Nc6"]);
     expect(next.drills!["base-x:e4 e5 Nf3 Nc6"]).toEqual({ streak: 3, due: d.due, ok: 3, fail: 0, last: d.last });
+  });
+});
+
+describe("erreurs à l'entraînement", () => {
+  it("deviennent des cartes à revoir tout de suite, et s'additionnent", () => {
+    const now = new Date("2026-12-11T10:00:00Z");
+    let doc = recordDrillMistake(emptyDoc(), "base-x", ["e4", "e5"], "Bc4", "Nf3", now);
+    doc = recordDrillMistake(doc, "base-x", ["e4", "e5"], "", "Nf3", now);
+    const m = mistakesOf(doc, "base-x", now);
+    expect(m.due).toHaveLength(1);
+    expect(m.due[0]).toMatchObject({ before: "e4 e5", played: "Bc4", expected: ["Nf3"], times: 2, src: "drill", streak: 0 });
   });
 });

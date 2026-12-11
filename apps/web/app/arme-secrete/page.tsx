@@ -52,7 +52,7 @@ export default function ArmeSecretePage() {
       if (!current) continue;
       const p = progressOf(doc, current.id);
       if (p.due) out.push({ key: `${current.id}:due`, title: current.title, what: `${p.due} ligne${p.due > 1 ? "s" : ""} à revoir`, href: `/repertoire/cours/${current.id}#seance`, cta: "Réviser" });
-      if (p.mistakes) out.push({ key: `${current.id}:err`, title: current.title, what: `${p.mistakes} erreur${p.mistakes > 1 ? "s" : ""} de tes parties à corriger`, href: `/repertoire/cours/${current.id}#erreurs`, cta: "Corriger" });
+      if (p.mistakes) out.push({ key: `${current.id}:err`, title: current.title, what: `${p.mistakes} erreur${p.mistakes > 1 ? "s" : ""} à revoir`, href: `/repertoire/cours/${current.id}#erreurs`, cta: "Corriger" });
     }
     return out;
   }, [doc, weapons]);

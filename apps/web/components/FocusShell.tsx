@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
  * quitter, et deux boutons discrets (les infos de la ligne, le plein écran). Les infos restent cachées tant qu'on ne
  * les demande pas : le joueur s'entraîne dans les meilleures conditions.
  */
-export function FocusShell({ progress, onExit, board, controls, panel, overlay, flash }: {
+export function FocusShell({ progress, onExit, board, controls, panel, overlay, flash, errors = 0, flashKey }: {
   /** avancement de la séance, de 0 à 1 */
   progress: number;
   onExit: () => void;
@@ -19,6 +19,10 @@ export function FocusShell({ progress, onExit, board, controls, panel, overlay, 
   overlay?: ReactNode;
   /** retour visuel : bon coup, erreur */
   flash?: "ok" | "bad" | null;
+  /** erreurs de la séance (compteur rouge en haut) */
+  errors?: number;
+  /** change à chaque erreur : l'échiquier tremble */
+  flashKey?: number;
 }) {
   const [info, setInfoState] = useState(false);
   const [full, setFull] = useState(false);
@@ -49,12 +53,13 @@ export function FocusShell({ progress, onExit, board, controls, panel, overlay, 
         <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Avancement de la séance">
           <div className="h-full rounded-full bg-neon transition-all duration-500" style={{ width: `${Math.round(progress * 100)}%` }} />
         </div>
+        {errors > 0 && <span className="shrink-0 rounded-full bg-danger/15 px-2.5 py-0.5 text-sm font-bold tabular text-danger" title={`${errors} erreur${errors > 1 ? "s" : ""} pendant cette séance`} aria-label={`${errors} erreur${errors > 1 ? "s" : ""} pendant cette séance`}>✗ {errors}</span>}
         {panel && <button type="button" onClick={() => setInfo(!info)} aria-pressed={info} aria-label="Infos de la ligne" title="Infos de la ligne" className={`grid size-8 place-items-center rounded-lg text-base ${info ? "bg-neon/15 text-neon" : "text-muted hover:bg-surface-2 hover:text-text"}`}>ⓘ</button>}
         <button type="button" onClick={toggleFull} aria-pressed={full} aria-label={full ? "Quitter le plein écran" : "Plein écran"} title={full ? "Quitter le plein écran" : "Plein écran"} className="grid size-8 place-items-center rounded-lg text-base text-muted hover:bg-surface-2 hover:text-text">{full ? "⤡" : "⤢"}</button>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center gap-4 px-3">
         <div className="relative w-[min(100%,calc(100dvh_-_120px))] min-w-0">
-          <div className={`rounded-md transition-shadow duration-300 ${ring}`}>{board}</div>
+          <div key={flash === "bad" ? `bad-${flashKey ?? 0}` : "ok"} className={`rounded-md transition-shadow duration-300 ${ring} ${flash === "bad" ? "animate-[arena-shake_.45s_ease-in-out]" : ""}`}>{board}</div>
           {overlay && <div className="absolute inset-0 z-10 grid place-items-center bg-ink/60 p-4 backdrop-blur-[2px]">{overlay}</div>}
         </div>
         {info && panel && (
