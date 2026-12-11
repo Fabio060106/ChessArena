@@ -13,7 +13,7 @@ const flagEmoji = (c: string) => (c ? String.fromCodePoint(...[...c].map((x) => 
 function nextPath(): string {
   if (typeof window === "undefined") return "/play";
   const n = new URLSearchParams(window.location.search).get("next") ?? "";
-  return /^\/(play|history|repertoire|arme-secrete|tactique|entrainement|direct|classement|profil|partie|amis|retransmissions|tournoi|tournois|club|clubs|analyse|defi|ordinateur|portefeuille|preparation)(\/[\w-]{1,64}){0,2}(\?[\w=&%,-]*)?$/.test(n) ? n : "/play";
+  return /^\/(play|history|bienvenue|semaine|repertoire|arme-secrete|tactique|entrainement|direct|classement|profil|partie|amis|retransmissions|tournoi|tournois|club|clubs|analyse|defi|ordinateur|portefeuille|preparation)(\/[\w-]{1,64}){0,2}(\?[\w=&%,-]*)?$/.test(n) ? n : "/play";
 }
 
 const KNOWN = "arena_has_account"; // ce navigateur a déjà un compte : on propose « Se connecter » d'abord
@@ -57,6 +57,12 @@ export default function Home() {
     setBusy(false); setSlow(false);
     if (r?.ok) {
       try { localStorage.setItem(KNOWN, "1"); } catch { /* ignoré */ }
+      if (mode === "signup") {
+        // nouveau joueur : une question, puis son plan « Bien démarrer » (sauf s'il arrive par une invitation)
+        try { localStorage.setItem("ca.start.new", "1"); } catch { /* ignoré */ }
+        const next = nextPath();
+        return router.replace(next === "/play" ? "/bienvenue" : next);
+      }
       return router.replace(nextPath());
     }
     const d = r ? ((await r.json().catch(() => ({}))) as { error?: string; code?: string }) : {};
@@ -182,6 +188,11 @@ export default function Home() {
             <button type="button" onClick={() => switchTo("login")} className="text-center text-sm text-muted hover:text-text">← Retour à la connexion</button>
           )}
         </form>
+
+        {/* essayer avant de s'inscrire, comme sur les sites récents */}
+        {mode === "signup" && !invited && (
+          <a href="/entrainement" className="mt-3 block text-center text-sm text-muted hover:text-text">Pas encore décidé ? <span className="font-semibold text-neon">Essaie l&apos;entraînement sans compte →</span></a>
+        )}
 
         {/* présentation publique (lue aussi par les moteurs de recherche) */}
         <section className="mt-6 text-sm text-muted lg:sr-only" aria-label="Présentation">

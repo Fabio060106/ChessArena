@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useSettings } from "../lib/settings";
 
 const KEY = "arena.welcome.v1";
 
@@ -14,10 +15,12 @@ export function markWelcomed(): void {
  */
 export function WelcomeCard({ className = "" }: { className?: string }) {
   const [show, setShow] = useState(false);
+  const [settings] = useSettings();
   useEffect(() => {
-    try { setShow(localStorage.getItem(KEY) !== "1"); } catch { setShow(false); }
+    try { setShow(localStorage.getItem(KEY) !== "1" && localStorage.getItem("ca.start.new") !== "1"); } catch { setShow(false); }
   }, []);
-  if (!show) return null;
+  // nouveau joueur avec son plan « Bien démarrer » : c'est la carte du plan qui s'affiche
+  if (!show || settings.start) return null;
   const close = () => { markWelcomed(); setShow(false); };
   return (
     <div className={className}>

@@ -24,9 +24,13 @@ export interface Settings {
   autoQueen: boolean;
   /** son + vibration quand il reste peu de temps (seuil selon la cadence) */
   timeAlert: boolean;
+  /** premier passage guidé : ce qui amène le joueur (choisi à l'inscription) et si la liste « Bien démarrer » est fermée */
+  start?: { goal: StartGoal; closed: boolean };
   /** date du dernier changement (ms) : la version la plus récente gagne entre les appareils */
   updatedAt: number;
 }
+export type StartGoal = "jouer" | "tournois" | "ouvertures" | "tactique";
+const START_GOALS: readonly StartGoal[] = ["jouer", "tournois", "ouvertures", "tactique"];
 
 const KEY = "arena.settings.v1";
 export const DEFAULT_SETTINGS: Settings = { boardTheme: "cyberpunk", pieceSet: "arena", palette: "neon", soundOn: true, volume: 0.7, coordinates: true, ui: "arena", largeText: false, autoQueen: false, timeAlert: true, updatedAt: 0 };
@@ -52,6 +56,7 @@ export function parseSettings(raw: string | null): Settings {
       largeText: v.largeText === true,
       autoQueen: v.autoQueen === true,
       timeAlert: v.timeAlert !== false,
+      ...(v.start && typeof v.start === "object" && START_GOALS.includes(v.start.goal) ? { start: { goal: v.start.goal, closed: v.start.closed === true } } : {}),
       updatedAt: typeof v.updatedAt === "number" && v.updatedAt > 0 && Number.isFinite(v.updatedAt) ? v.updatedAt : 0,
     };
   } catch {

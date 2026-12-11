@@ -1,5 +1,6 @@
 "use client";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { StartCard, StartPill } from "../../components/StartGuide";
 import { WeekNudge } from "../../components/WeekNudge";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Color } from "@chessarena/shared";
@@ -239,6 +240,7 @@ function Arena({ userId, flag, dev, inviteId, wantTournament = false }: { userId
           <span className={view.connected ? "hidden sm:inline" : ""}>{view.connected ? "connecté" : "reconnexion…"}</span>
         </span>
         <div className="ml-auto flex items-center gap-1.5">
+          <StartPill />
           <BalancePill />
           <FlipButton onFlip={flip} className="!px-2 !py-1 text-xs" />
           {!dev && (
@@ -258,6 +260,7 @@ function Arena({ userId, flag, dev, inviteId, wantTournament = false }: { userId
       {!playing && <RelayBanner className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
       {!playing && !inTournament && <OfficialBanner className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
       {view.phase === "idle" && !inTournament && <WeekNudge className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
+      {view.phase === "idle" && !inTournament && <StartCard className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
       {view.phase === "idle" && !inTournament && <WelcomeCard className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
 
       <div className="mx-auto grid max-w-[1400px] gap-4 px-2 pb-6 sm:px-3 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:px-6">
