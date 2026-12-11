@@ -397,6 +397,16 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
     }
 
     const claims = auth(req, d.cfg);
+    // ─── Confidentialité des parties ─────────────────────────────────────────────
+    const adminUser = (u: string) => d.cfg.adminUsers.some((a) => a.toLowerCase() === u.toLowerCase()) || isModerator(claims);
+    const inTournament = (snap: SngSnapshot, u: string) => snap.createdBy === u || snap.players.some((p) => p.userId === u);
+    /** une partie terminée : ses deux joueurs ; si c'est une partie de tournoi, ses participants et son organisateur ; l'arbitrage */
+    const canSeeGame = async (g: { player?: string; opponent: string; tournamentId: string | null }, u: string) => {
+      if (g.player === u || g.opponent === u || adminUser(u)) return true;
+      if (!g.tournamentId || !d.tournaments) return false;
+      const snap = d.tournaments.live(g.tournamentId) ?? await d.tournaments.store.load(g.tournamentId);
+      return !!snap && inTournament(snap, u);
+    };
     const sessionMode = async () => {
       if (!d.geo) return { mode: "PLAY_MONEY_ONLY" as const, reason: "REAL_MONEY_DISABLED" as const };
       const u = d.pool ? (await d.pool.query<{ country: string | null }>("SELECT country FROM users WHERE id = $1", [claims.sub])).rows[0] : undefined;
@@ -481,6 +491,9 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
     if (pub && req.method === "GET") {
       const g = await need(d.repo).getGamePublic(pub[1]!, claims.sub);
       if (!g) throw new HttpError(404, "NOT_FOUND");
+      // confidentialité : l'historique d'un joueur n'est visible que de lui. Une partie se voit par ses deux joueurs,
+      // et, pour une partie de tournoi, par les participants et l'organisateur de ce tournoi (et par l'arbitrage).
+      if (!(await canSeeGame(g, claims.sub))) throw new HttpError(404, "NOT_FOUND");
       send(200, g);
       return true;
     }
@@ -575,6 +588,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
       const t = need(d.tournaments);
       const snap = t.live(tpm[1]!) ?? await t.store.load(tpm[1]!);
       if (!snap) throw new HttpError(404, "NOT_FOUND");
+      // confidentialité : les parties du tournoi, pour ses participants et son organisateur seulement
+      if (!inTournament(snap, claims.sub) && !adminUser(claims.sub)) throw new HttpError(403, "PRIVATE");
       const where = new Map<string, string>();
       snap.rounds.forEach((r, ri) => r.forEach((m) => m.games.forEach((g, gi) => {
         // arena : une seule « ronde » ; KO : revanche / Armageddon numérotés .2, .3
@@ -628,6 +643,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
       const repo = need(d.repo);
       const p = await repo.getProfile(pseudo);
       if (!p) throw new HttpError(404, "NOT_FOUND");
+      // confidentialité : on ne voit que son propre historique
+      if (p.userId !== claims.sub) throw new HttpError(403, "PRIVATE");
       send(200, { games: await repo.listGames(p.userId, 30, before ?? undefined) });
       return true;
     }
@@ -645,6 +662,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
       const repo = need(d.repo);
       const p = await repo.getProfile(pseudo);
       if (!p) throw new HttpError(404, "NOT_FOUND");
+      // confidentialité : tirées de l'historique du joueur, donc réservées au joueur lui-même
+      if (p.userId !== claims.sub) throw new HttpError(403, "PRIVATE");
       // parties du site + parties publiques importées de Lichess (jamais les fichiers PGN personnels)
       const [site, imported] = await Promise.all([repo.listRepertoireGames(p.userId, 200), repo.listImportedGames(p.userId, 300)]);
       send(200, openingTree(p.userId, [...site, ...imported.filter((g) => g.source === "lichess").map(importedToRepertoire)]));
@@ -656,7 +675,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
       try { pseudo = decodeURIComponent(pm[1]!); } catch { throw new HttpError(400, "BAD_PSEUDO"); }
       const p = await need(d.repo).getProfile(pseudo);
       if (!p) throw new HttpError(404, "NOT_FOUND");
-      send(200, { ...p, liveGameId: d.liveGameOf?.(p.userId) ?? null });
+      // confidentialité : les dernières parties ne sont montrées qu'au joueur lui-même
+      send(200, { ...p, recent: p.userId === claims.sub ? p.recent : [], liveGameId: d.liveGameOf?.(p.userId) ?? null });
       return true;
     }
     // ─── Amis : liste personnelle avec présence (en ligne, en partie) ─────────────

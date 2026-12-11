@@ -39,6 +39,8 @@ export function GameReplay({ gameId, me: viewer, publicView = false, initial }: 
     if (cached) setG(cached);
     fetchWake(publicView ? `/api/games/${gameId}` : `/api/history/${gameId}`)
       .then(async (r) => {
+        // partie d'un autre joueur devenue privée : on oublie aussi la copie gardée dans ce navigateur
+        if (r?.status === 404 && publicView) { try { localStorage.removeItem(`arena.cache.${key}`); } catch { /* rien */ } setG(null); throw new Error("404"); }
         if (!r?.ok) { if (cached) return; throw new Error(String(r?.status ?? "")); }
         const d = (await r.json()) as GameHistoryDetail;
         localCache.set(key, d);
@@ -63,7 +65,7 @@ export function GameReplay({ gameId, me: viewer, publicView = false, initial }: 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g]);
 
-  if (err) return <p className="panel p-4 text-sm text-danger">Impossible de charger cette partie (lien erroné, ou partie pas encore terminée).</p>;
+  if (err) return <p className="panel p-4 text-sm text-danger">{publicView ? "Cette partie est privée : seuls ses deux joueurs (et, pour un tournoi, ses participants) peuvent la voir. Ou le lien est erroné." : "Impossible de charger cette partie (lien erroné, ou partie pas encore terminée)."}</p>;
   if (!g || !setup) return <p className="panel p-4 text-sm text-muted">Chargement de la partie…</p>;
 
   const opp = g.color === "w" ? "b" : "w";
@@ -141,7 +143,7 @@ function ShareButton({ gameId, ctx, gameUcis }: { gameId: string; ctx: AnalysisC
         🔗 Partager cette position
       </button>
       {done && <span role="status" className="break-all text-xs text-muted">{done}</span>}
-      <span className="text-[11px] text-muted">Le lien ouvre la partie à cette position{variation.length ? ", avec ta variante" : ""}.</span>
+      <span className="text-[11px] text-muted">Le lien ouvre la partie à cette position{variation.length ? ", avec ta variante" : ""}. Tes parties restent privées : il ne s&apos;ouvre que pour ton adversaire (et, pour un tournoi, ses participants).</span>
     </div>
   );
 }

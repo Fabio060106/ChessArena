@@ -328,8 +328,9 @@ describe("tournois créés par les joueurs, historique, HUD", () => {
     expect(page).toMatchObject({ id: t.id, system: "swiss", status: "running", name: "Club" });
     expect(page.rounds[0]!.some((m) => m.result === "bye")).toBe(true);
     expect((await get("/account/tournaments/00000000-0000-0000-0000-000000000000")).status).toBe(404);
-    // export PGN du tournoi (aucune partie terminée pour l'instant : fichier vide mais valide)
-    const pgn = await get(`/account/tournaments/${t.id}/pgn`);
+    // export PGN du tournoi : réservé à ses participants et à son organisateur (aucune partie terminée : fichier vide mais valide)
+    expect((await get(`/account/tournaments/${t.id}/pgn`)).status).toBe(403);
+    const pgn = await fetch(`${url}/account/tournaments/${t.id}/pgn`, { headers: { authorization: `Bearer ${token({ sub: "sw-ben" })}` } });
     expect(pgn.status).toBe(200);
     expect(pgn.headers.get("content-type")).toContain("chess-pgn");
     // page « Tournois » : le tournoi est listé en cours, avec ses meneurs (résumé léger)
@@ -600,7 +601,13 @@ describe("social : spectateurs, chat, revanche, profil, classement", () => {
     const prof = (await (await get("/account/players/SOC-B", "soc-spec")).json()) as PlayerProfile;
     expect(prof).toMatchObject({ userId: "soc-b", liveGameId: s2.gameId });
     expect(prof.totals.games).toBe(1);
-    expect(prof.recent[0]).toMatchObject({ gameId: id });
+    // confidentialité : les parties d'un joueur ne se voient que par lui
+    expect(prof.recent).toEqual([]);
+    const own = (await (await get("/account/players/soc-b", "soc-b")).json()) as PlayerProfile;
+    expect(own.recent[0]).toMatchObject({ gameId: id });
+    expect((await get(`/account/games/${id}/public`, "soc-spec")).status).toBe(404);
+    expect((await get(`/account/games/${id}/public`, "soc-a")).status).toBe(200);
+    expect((await get("/account/players/soc-a/openings", "soc-spec")).status).toBe(403);
     expect(prof.ratings.blitz_3_0.games).toBe(1);
     expect((await get("/account/players/personne-xyz", "soc-spec")).status).toBe(404);
     const lb = (await (await get("/account/leaderboard?tc=blitz_3_0", start.black.userId)).json()) as LeaderboardResponse;
@@ -610,15 +617,18 @@ describe("social : spectateurs, chat, revanche, profil, classement", () => {
     expect((await get("/account/leaderboard?tc=nimporte", "soc-a")).status).toBe(400);
 
     // historique complet : toutes les parties d'un joueur (paginées) et export PGN de ses propres parties
-    const all = (await (await get("/account/players/soc-a/games", "soc-spec")).json()) as { games: Array<{ gameId: string }> };
+    expect((await get("/account/players/soc-a/games", "soc-spec")).status).toBe(403);
+    const all = (await (await get("/account/players/soc-a/games", "soc-a")).json()) as { games: Array<{ gameId: string }> };
     expect(all.games.map((g) => g.gameId)).toContain(id);
     expect((await get("/account/players/inconnu-zz/games", "soc-spec")).status).toBe(404);
-    expect((await get("/account/players/soc-a/games?before=pas-une-date", "soc-spec")).status).toBe(400);
+    expect((await get("/account/players/soc-a/games?before=pas-une-date", "soc-a")).status).toBe(400);
     const exp = await get("/account/games/export", "soc-a");
     expect(exp.headers.get("content-type")).toContain("pgn");
     const pgn = await exp.text();
     expect(pgn).toContain("Qh4#");
     expect(pgn).toMatch(/\[(White|Black) "soc-a"\]/);
+    // (les vérifications de confidentialité ajoutent des requêtes : on laisse le limiteur par IP se recharger)
+    await new Promise((r) => setTimeout(r, 1500));
   });
 
   it("revanche refusée ; impossible après un tournoi ou si l'adversaire rejoue déjà", async () => {

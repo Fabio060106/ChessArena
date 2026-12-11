@@ -142,9 +142,12 @@ function Profile({ p, mine }: { p: PlayerProfile; mine: boolean }) {
       <Clubs userId={p.userId} />
       <Tournaments userId={p.userId} />
 
-      <section className="panel p-4">
+      {!mine && (
+        <p className="panel flex items-center gap-2 p-4 text-sm text-muted"><span aria-hidden>🔒</span>Les parties de chaque joueur sont privées : seul {p.userId} peut voir son historique.</p>
+      )}
+      {mine && <section className="panel p-4">
         <div className="mb-2 flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-semibold">Parties <span className="font-normal text-muted">({games.length} affichée{games.length > 1 ? "s" : ""} sur {t.games})</span></h2>
+          <h2 className="text-sm font-semibold">Mes parties <span className="font-normal text-muted">({games.length} affichée{games.length > 1 ? "s" : ""} sur {t.games}) · visibles de toi seul</span></h2>
           {mine && <a href="/api/history/export" className="text-xs text-neon hover:underline">⬇ Tout télécharger (PGN)</a>}
         </div>
         {games.length === 0 ? <p className="text-sm text-muted">Aucune partie.</p> : (
@@ -177,7 +180,7 @@ function Profile({ p, mine }: { p: PlayerProfile; mine: boolean }) {
             {loading ? "Chargement…" : "Voir plus de parties"}
           </button>
         )}
-      </section>
+      </section>}
     </>
   );
 }
