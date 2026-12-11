@@ -34,6 +34,13 @@ export default function HistoryPage() {
   // les parties annulées (aucun coup ou presque) encombrent la liste : masquées, sauf sur demande
   const [showAborted, setShowAborted] = useState(false);
   const replayRef = useRef<HTMLElement>(null);
+  // arrivé avec une partie précise (?g=, depuis « Ma semaine »…) : sur téléphone, on descend jusqu'à elle
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (jumped.current || !games?.length || !new URLSearchParams(window.location.search).get("g")) return;
+    jumped.current = true;
+    if (window.matchMedia("(max-width: 1023px)").matches) setTimeout(() => replayRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+  }, [games]);
   const pick = (id: string) => {
     setSelected(id);
     // téléphone : la partie s'affiche sous la liste, on y descend
@@ -114,7 +121,7 @@ export default function HistoryPage() {
           {stats.n > 0 && (
             <p className="flex items-center justify-between gap-2 px-1 text-xs text-muted">
               <span>Toutes tes parties sont conservées, visibles de toi seul.</span>
-              <a href="/api/history/export" className="font-semibold text-neon hover:underline">⬇ Télécharger tout (PGN)</a>
+              <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:gap-3"><a href="/semaine" className="font-semibold text-neon hover:underline">📊 Ma semaine</a><a href="/api/history/export" className="font-semibold text-neon hover:underline">⬇ Télécharger tout (PGN)</a></span>
             </p>
           )}
           {waking && <p role="status" className="rounded-lg border border-gold/30 bg-gold/10 p-2.5 text-sm text-gold">Le serveur se réveille (jusqu'à une minute)… tes parties arrivent.</p>}

@@ -20,6 +20,7 @@ export const PAGES: SearchItem[] = [
   { kind: "page", label: "En direct", href: "/direct", keywords: "live retransmission regarder" },
   { kind: "page", label: "Parties commentées", href: "/parties", keywords: "championnat du monde grandes parties commentaires" },
   { kind: "page", label: "Mes progrès", href: "/repertoire/progres", keywords: "statistiques série courbe maîtrise" },
+  { kind: "page", label: "Ma semaine", href: "/semaine", keywords: "bilan hebdomadaire résumé lundi elo" },
   { kind: "page", label: "Test rapide", href: "/repertoire/test", keywords: "quiz test répertoire" },
   { kind: "page", label: "Arme secrète", href: "/arme-secrete", keywords: "répertoire tout fait gambit" },
   { kind: "page", label: "Entraînement", href: "/entrainement", keywords: "présentation outils s'entraîner" },

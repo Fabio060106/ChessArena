@@ -115,6 +115,7 @@ export default function ProgresPage() {
       <PageHeader title="Mes progrès" active="/repertoire" />
       <div className="mx-auto flex max-w-[1100px] flex-col gap-5 px-3 sm:px-5">
         <RepertoireTabs active="stats" />
+        <a href="/semaine" className="panel flex items-center gap-3 p-3 transition hover:border-neon/50"><span aria-hidden className="text-xl">📊</span><span className="min-w-0 flex-1"><b className="block text-sm">Ma semaine</b><span className="block text-xs text-muted">Ton bilan du lundi au dimanche : parties, Elo, entraînement.</span></span><span className="text-sm font-semibold text-neon">Voir →</span></a>
 
         {loading ? (
           <div className="panel p-5 text-sm text-muted">

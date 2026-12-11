@@ -1,5 +1,6 @@
 "use client";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { WeekNudge } from "../../components/WeekNudge";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Color } from "@chessarena/shared";
 import { overText, tournamentIntro } from "../../lib/overText";
@@ -256,6 +257,7 @@ function Arena({ userId, flag, dev, inviteId, wantTournament = false }: { userId
       <SiteNav active="/play" />
       {!playing && <RelayBanner className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
       {!playing && !inTournament && <OfficialBanner className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
+      {view.phase === "idle" && !inTournament && <WeekNudge className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
       {view.phase === "idle" && !inTournament && <WelcomeCard className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
 
       <div className="mx-auto grid max-w-[1400px] gap-4 px-2 pb-6 sm:px-3 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:px-6">
