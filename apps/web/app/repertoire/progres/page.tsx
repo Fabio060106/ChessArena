@@ -6,6 +6,8 @@ import type { BasesDoc, Color } from "@chessarena/shared";
 import { PageHeader } from "../../../components/PageHeader";
 import { StaticBoard } from "../../../components/StaticBoard";
 import { RepertoireTabs } from "../../../components/RepertoireTabs";
+import { ShareStreak } from "../../../components/ShareStreak";
+import { streakCardOf } from "../../../lib/streakShare";
 import { ActivityBars, ForecastBars, Heatmap, ProgressCurve } from "../../../components/ProgressCharts";
 import { asBases, sideLabel } from "../../../lib/bases";
 import { frSan } from "../../../lib/course";
@@ -139,7 +141,10 @@ export default function ProgresPage() {
                   <p className="mt-1 text-sm text-muted">Ces 7 derniers jours : <b className="text-text">{plural(view.week.l, "ligne")}</b> revue{view.week.l > 1 ? "s" : ""}{view.week.prevL ? <> ({view.week.l >= view.week.prevL ? <span className="text-win">+{view.week.l - view.week.prevL}</span> : <span className="text-danger">−{view.week.prevL - view.week.l}</span>} par rapport à la semaine d&apos;avant)</> : null}{view.week.f ? <>, <b className="text-win">{plural(view.week.f, "erreur")} corrigée{view.week.f > 1 ? "s" : ""}</b></> : null}{view.week.m > 0 ? <>, <b className="text-gold">+{view.week.m}</b> ligne{view.week.m > 1 ? "s" : ""} maîtrisée{view.week.m > 1 ? "s" : ""}</> : null}.</p>
                 )}
               </div>
-              {view.tot.due + view.tot.errors + view.tacticsDue > 0 && <a href="/repertoire/seance" className="neon-btn shrink-0 rounded-lg px-4 py-2 text-sm font-semibold">▶ Séance du jour</a>}
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {doc && <ShareStreak card={streakCardOf(doc, me)} />}
+                {view.tot.due + view.tot.errors + view.tacticsDue > 0 && <a href="/repertoire/seance" className="neon-btn shrink-0 rounded-lg px-4 py-2 text-sm font-semibold">▶ Séance du jour</a>}
+              </div>
             </header>
 
             <section aria-label="Chiffres clés" className="grid grid-cols-2 gap-3 lg:grid-cols-4">

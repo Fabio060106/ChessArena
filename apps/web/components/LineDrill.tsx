@@ -5,6 +5,8 @@ import type { Color } from "@chessarena/shared";
 import { GameBoard } from "./GameBoard";
 import { FocusBtn, FocusShell } from "./FocusShell";
 import { MemoEditor } from "./MemoEditor";
+import { ShareStreak } from "./ShareStreak";
+import { streakCardOf } from "../lib/streakShare";
 import { useSettings } from "../lib/settings";
 import { sanSound, sound } from "../lib/sound";
 import { drillOrder, drillStart, recordDrillMistake, goalOf, memoKey, reviewLine, setMemo, START, streakOf, todayOf, turnOf, type RepertoireDoc } from "../lib/repertoire";
@@ -240,7 +242,10 @@ export function LineDrill({ lines, context, color: defaultColor, doc, update, on
         {stopped && <button type="button" onClick={() => setStopped(false)} className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-muted hover:text-text">Continuer la séance</button>}
         <button type="button" onClick={onDone} className={doneLabel ? "neon-btn rounded-lg px-4 py-2 text-sm font-semibold" : "rounded-lg border border-line px-4 py-2 text-sm font-semibold text-muted hover:text-text"}>{doneLabel ?? "Quitter"}</button>
       </div>
-      <a href="/repertoire/progres" className="text-center text-xs font-semibold text-muted hover:text-neon">Voir mes progrès →</a>
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        <a href="/repertoire/progres" className="text-xs font-semibold text-muted hover:text-neon">Voir mes progrès →</a>
+        {streakOf(doc).days >= 2 && <ShareStreak card={streakCardOf(doc, null)} className="text-xs font-semibold text-gold hover:underline" />}
+      </div>
     </div>
   );
   const overlay = phase === "end" && last ? recap("Séance terminée") : stopped ? recap("Pause") : null;
