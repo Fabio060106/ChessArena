@@ -111,6 +111,15 @@ function Arena({ userId, flag, dev, inviteId, wantTournament = false }: { userId
   usePlyKeys(navPly, liveLast, go, !!view.start);
   useEffect(() => { setConfirmResign(false); setShowResult(true); refreshWallet(); }, [view.phase]); // mise engagée, gain versé : solde à jour
   useEffect(() => { if (view.start) markWelcomed(); }, [view.start]); // première partie : plus de carte de bienvenue
+  // partie en cours : pas d'onglets en bas (un tap de travers ferait quitter la partie) et confirmation avant de partir
+  useEffect(() => {
+    if (!playing) return;
+    const root = document.documentElement;
+    root.dataset.game = "live";
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => { delete root.dataset.game; window.removeEventListener("beforeunload", warn); };
+  }, [playing]);
   // onglet en arrière-plan : titre qui clignote quand c'est à moi (et notification au début d'une partie si déjà autorisée)
   useAttention({ myTurn: playing && isMyTurn(view), gameId: playing ? view.start?.gameId ?? null : null, opponent: (view.myColor === "w" ? view.start?.black.userId : view.start?.white.userId) ?? null });
   // nouvelle partie (tournoi qui démarre pendant qu'on lit le classement, sur mobile) : on remonte au plateau

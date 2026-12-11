@@ -196,3 +196,6 @@
 /* entraînement : l'échiquier tremble à chaque erreur */
 @keyframes arena-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .animate-\[arena-shake_\.45s_ease-in-out\] { animation: none !important; } }
+
+/* partie en cours : la barre d'onglets du téléphone disparaît (pas de sortie accidentelle) */
+:root[data-game="live"] ul[aria-label="Onglets"] { display: none; }
