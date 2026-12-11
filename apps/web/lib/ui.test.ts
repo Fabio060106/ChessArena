@@ -177,6 +177,14 @@ describe("HUD Sit & Go", () => {
     expect(done.payouts.map((x) => x.cents)).toEqual([2341, 1259]);
     expect(done.rakeSettled).toBe(true);
     expect(formatMoney(2340, "PLAY")).toBe("23,40 jetons");
+    // tournoi programmé à 64 places, 4 inscrits : la dotation d'aujourd'hui, et celle « si complet » à part
+    const sched = prizeBreakdown(snap({ size: 64, startsAt: "2026-12-12T19:00:00Z", sponsorAddedCents: 5000, prizePoolCents: 33800, players: ["a", "b", "c", "d"].map((x) => pl(x)) }));
+    expect(sched).toMatchObject({ entrants: 4, grossCents: 2000, rakeCents: 200, poolCents: 6800, fullPoolCents: 33800 });
+    expect(sched.payouts.map((x) => x.cents)).toEqual([4420, 2380]);
+    // parti avec 10 joueurs sur 64 : entrées et rake sur les 10 (le serveur a calculé la cagnotte ainsi)
+    const ran = prizeBreakdown(snap({ size: 64, status: "running", startsAt: "2026-12-12T19:00:00Z", sponsorAddedCents: 5000, prizePoolCents: 9500, players: Array.from({ length: 10 }, (_, i) => pl(`p${i}`)) }));
+    expect(ran).toMatchObject({ entrants: 10, grossCents: 5000, rakeCents: 500, poolCents: 9500 });
+    expect(ran.fullPoolCents).toBeUndefined();
     expect(formatMoney(500, "EUR")).toBe("5 €");
   });
 

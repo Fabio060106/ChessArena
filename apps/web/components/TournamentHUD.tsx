@@ -120,7 +120,7 @@ export const TournamentHUD = memo(function TournamentHUD(p: Props) {
       )}
 
       {/* Cagnotte (ou tournoi gratuit) */}
-      {prize.grossCents === 0 && prize.sponsorCents === 0 ? (
+      {t.buyInCents === 0 && prize.sponsorCents === 0 ? (
         <div className="panel relative overflow-hidden p-4">
           <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-neon/10 blur-2xl" />
           <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">Tournoi gratuit</p>
@@ -130,15 +130,20 @@ export const TournamentHUD = memo(function TournamentHUD(p: Props) {
       ) : (
       <div className="panel relative overflow-hidden p-4">
         <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-gold/10 blur-2xl" />
-        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">Dotation</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">{prize.fullPoolCents !== undefined ? "Dotation actuelle" : "Dotation"}</p>
         <p className="tabular font-display text-3xl font-bold text-gold">{formatMoney(prize.poolCents, t.currency)}</p>
+        {prize.fullPoolCents !== undefined && (
+          <p className="mt-0.5 text-sm text-muted">
+            avec {prize.entrants} inscrit{prize.entrants > 1 ? "s" : ""} · elle grandit à chaque inscription, jusqu&apos;à <b className="text-gold">{formatMoney(prize.fullPoolCents, t.currency)}</b> si les {t.size} places sont prises
+          </p>
+        )}
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-          <dt className="text-muted">Entrées</dt>
+          <dt className="text-muted">Entrées{prize.entrants ? ` (${prize.entrants} × ${formatMoney(t.buyInCents, t.currency)})` : ""}</dt>
           <dd className="tabular text-right">{formatMoney(prize.grossCents, t.currency)}</dd>
           <dt className="text-muted">Rake {prize.rakePct.toLocaleString("fr-FR")} %{prize.rakeSettled ? " (prélevé)" : ""}</dt>
           <dd className="tabular text-right text-danger/90">− {formatMoney(prize.rakeCents, t.currency)}</dd>
           {prize.sponsorCents > 0 && (<>
-            <dt className="text-muted">Dotation</dt>
+            <dt className="text-muted">Garantie par le site</dt>
             <dd className="tabular text-right text-win">+ {formatMoney(prize.sponsorCents, t.currency)}</dd>
           </>)}
         </dl>

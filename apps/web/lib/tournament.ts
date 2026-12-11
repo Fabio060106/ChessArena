@@ -11,8 +11,12 @@ export function formatMoney(cents: Cents, currency: Currency): string {
 }
 
 export interface PrizeBreakdown {
-  /** total des inscriptions (table complète : taille × entrée) */
+  /** total des inscriptions (joueurs réellement inscrits × entrée ; table complète pour un Sit & Go, qui part plein) */
   grossCents: Cents;
+  /** joueurs comptés dans la cagnotte */
+  entrants: number;
+  /** tournoi programmé pas encore commencé : la dotation si toutes les places sont prises */
+  fullPoolCents?: Cents;
   /** rake de la plateforme : projeté tant que le tournoi n'est pas fini, réel ensuite */
   rakeCents: Cents;
   rakePct: number;
@@ -30,17 +34,23 @@ export interface PrizeBreakdown {
  * Le rake affiché en est déduit, donc toujours cohérent avec ce qui sera distribué.
  */
 export function prizeBreakdown(s: SngSnapshot): PrizeBreakdown {
-  const grossCents = s.buyInCents * s.size;
-  const rakeCents = grossCents + s.sponsorAddedCents - s.prizePoolCents;
+  // Sit & Go : il ne part que plein, la table complète fait foi. Tournoi programmé : il part avec les inscrits ;
+  // après le départ, le serveur compte les joueurs réellement engagés.
+  const scheduled = s.status === "registering" && !!s.startsAt;
+  const entrants = s.status === "registering" ? (scheduled ? s.players.length : s.size) : (s.players.length || s.size);
+  const grossCents = s.buyInCents * entrants;
+  const poolNow = scheduled ? grossCents - Math.floor((grossCents * s.rakeBps) / 10_000) + s.sponsorAddedCents : s.prizePoolCents;
+  const rakeCents = grossCents + s.sponsorAddedCents - poolNow;
   const finalPay = new Map(s.players.filter((p) => p.finalRank !== null).map((p) => [p.finalRank!, p.payoutCents]));
   const payouts = s.payoutBps.map((bps, i) => ({
     rank: i + 1,
-    cents: s.status === "finished" && finalPay.has(i + 1) ? finalPay.get(i + 1)! : Math.floor((s.prizePoolCents * bps) / 10_000),
+    cents: s.status === "finished" && finalPay.has(i + 1) ? finalPay.get(i + 1)! : Math.floor((poolNow * bps) / 10_000),
     pct: bps / 100,
   }));
   return {
-    grossCents, rakeCents, rakePct: s.rakeBps / 100, rakeSettled: s.status === "finished",
-    sponsorCents: s.sponsorAddedCents, poolCents: s.prizePoolCents, payouts,
+    grossCents, entrants, rakeCents, rakePct: s.rakeBps / 100, rakeSettled: s.status === "finished",
+    sponsorCents: s.sponsorAddedCents, poolCents: poolNow, payouts,
+    ...(scheduled && s.players.length < s.size ? { fullPoolCents: s.prizePoolCents } : {}),
   };
 }
 
