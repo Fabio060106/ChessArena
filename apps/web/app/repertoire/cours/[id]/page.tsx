@@ -19,8 +19,8 @@ import { loadMasterMeta, masterEval, masterMoves, scoreFor, type MasterMeta, typ
 import { asBases, baseOpening, baseToCourse, isGenericName, BASE_LIMITS } from "../../../../lib/bases";
 import { loadOpeningBook } from "../../../../lib/openingBook";
 import type { BasesDoc, UserBase } from "@chessarena/shared";
-import { isStale, saveBases, syncBase } from "../../../../lib/lichessSync";
-import { getJson, putJson } from "../../../../lib/fetchRetry";
+import { isStale, saveBases, saveBasesMerged, syncBase } from "../../../../lib/lichessSync";
+import { getJson } from "../../../../lib/fetchRetry";
 import { afterSave, saveRepertoire } from "../../../../lib/repertoireSync";
 import { applyEdits, branchDepth, promoteAt, removeAt, arrowsAt, chapters, courseLines, searchMoves, linesThrough, courseMistakes, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
 
@@ -110,7 +110,9 @@ function CourseView() {
         if (b && isStale(b)) void syncBase(b).then(async (r) => {
           if ("error" in r) return;
           const next = { v: 1 as const, bases: all.bases.map((x) => (x.id === b.id ? r.base : x)) };
-          if (!(await saveBases(next))) return;
+          const saved = await saveBases(next, all);
+          if (!saved) return;
+          setAllBases(saved);
           if (r.added || r.removed) { show(r.base); setSynced(`Ton étude Lichess a changé : ${r.added} ligne${r.added > 1 ? "s" : ""} ajoutée${r.added > 1 ? "s" : ""}, ${r.removed} retirée${r.removed > 1 ? "s" : ""}.`); }
         });
       });
@@ -244,10 +246,10 @@ function CourseView() {
     const nextBase: UserBase = { ...base, lines };
     const next: BasesDoc = { v: 1, bases: allBases.bases.map((x) => (x.id === base.id ? nextBase : x)) };
     setSavingDraft(true);
-    const r = await putJson("/api/bases", next, () => setEditMsg("Le serveur se réveille, enregistrement en cours…"));
+    const r = await saveBasesMerged(next, allBases, () => setEditMsg("Le serveur se réveille, enregistrement en cours…"));
     setSavingDraft(false);
     if (!r.ok) { setEditMsg("Enregistrement impossible pour l'instant : réessaie dans un instant."); return false; }
-    setAllBases(next); setBase(nextBase);
+    setAllBases(r.saved); setBase(nextBase);
     const c = baseToCourse(nextBase);
     setCourse({ ...c, title: course.title }); setOrig(null); setEditCount(0);
     setPath((p) => (pathVisible(c.tree, p, 4) ? p : []));

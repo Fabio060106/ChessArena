@@ -1,6 +1,6 @@
 import type { BasesDoc, UserBase } from "@chessarena/shared";
-import { parseBasePgn } from "./bases";
-import { putJson } from "./fetchRetry";
+import { asBases, mergeBases, parseBasePgn } from "./bases";
+import { getJson, putJson } from "./fetchRetry";
 
 /** Une base connectée à Lichess se remet à jour au plus toutes les 30 minutes, quand on l'ouvre. */
 const STALE_MS = 30 * 60 * 1000;
@@ -45,6 +45,18 @@ export async function syncStale(doc: BasesDoc): Promise<{ doc: BasesDoc; summary
   return { doc: { v: 1, bases }, summary: parts.length ? `Mis à jour depuis Lichess · ${parts.join(" · ")}` : "" };
 }
 
-export async function saveBases(doc: BasesDoc): Promise<boolean> {
-  return (await putJson("/api/bases", doc)).ok;
+/**
+ * Enregistre tes fichiers sans écraser ce qui a été fait ailleurs entre-temps (import sur le téléphone…) : on relit la
+ * liste du serveur et on fusionne avec `base`, la liste que cet appareil savait enregistrée. Rend la liste enregistrée.
+ */
+export async function saveBasesMerged(next: BasesDoc, base: BasesDoc | null, onWait?: (attempt: number) => void): Promise<{ ok: true; saved: BasesDoc } | { ok: false; status: number }> {
+  const g = await getJson<{ data: unknown }>("/api/bases");
+  const merged = g.ok && g.data.data ? mergeBases(next, asBases(g.data.data), base) : next;
+  const r = await putJson("/api/bases", merged, onWait);
+  return r.ok ? { ok: true, saved: merged } : { ok: false, status: r.status };
+}
+
+export async function saveBases(doc: BasesDoc, base: BasesDoc | null = null): Promise<BasesDoc | null> {
+  const r = await saveBasesMerged(doc, base);
+  return r.ok ? r.saved : null;
 }

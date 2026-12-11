@@ -3,7 +3,8 @@ import { useState } from "react";
 import type { BasesDoc, Color, UserBase } from "@chessarena/shared";
 import { asBases, baseOpening, guessSide, mergeLines, sideLabel, BASE_LIMITS } from "../lib/bases";
 import { loadOpeningBook } from "../lib/openingBook";
-import { getJson, putJson } from "../lib/fetchRetry";
+import { getJson } from "../lib/fetchRetry";
+import { saveBasesMerged } from "../lib/lichessSync";
 import { pathTo, START_FEN, type Tree } from "../lib/tree";
 
 const NEW = "__nouveau__";
@@ -59,10 +60,10 @@ export function SaveToRepertoire({ tree, current }: { tree: Tree; current: strin
     }
     setBusy(true);
     const next: BasesDoc = { v: 1, bases };
-    const r = await putJson("/api/bases", next, () => setErr("Le serveur se réveille, enregistrement en cours…"));
+    const r = await saveBasesMerged(next, doc, () => setErr("Le serveur se réveille, enregistrement en cours…"));
     setBusy(false);
     if (!r.ok) { setErr(r.status === 413 ? "Plus assez de place dans ton répertoire." : "Enregistrement impossible pour l'instant, réessaie."); return; }
-    setErr(null); setDoc(next);
+    setErr(null); setDoc(r.saved);
     setDone({ id: target.id, text: `${text}. Les lignes entrent dans tes révisions.` });
   };
 

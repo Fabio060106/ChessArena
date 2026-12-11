@@ -385,3 +385,23 @@ export function baseToCourse(b: UserBase): Course {
     source: "Importé de ton fichier : tes coups et toutes tes variantes, rien d'autre.",
   };
 }
+
+/**
+ * Fusion de tes fichiers quand ils ont changé ailleurs (autre onglet, téléphone) : `base` est la liste que cet appareil
+ * savait enregistrée. Un fichier importé ailleurs arrive, un fichier modifié ailleurs (et pas ici) prend sa nouvelle
+ * version, ce que tu as changé ou supprimé ici l'emporte. Rend `mine` tel quel si rien ne change.
+ */
+export function mergeBases(mine: BasesDoc, remote: BasesDoc, base: BasesDoc | null): BasesDoc {
+  const key = (b: UserBase | undefined) => (b ? JSON.stringify(b) : "");
+  const r = new Map(remote.bases.map((b) => [b.id, b]));
+  const o = new Map((base?.bases ?? []).map((b) => [b.id, b]));
+  const m = new Set(mine.bases.map((b) => b.id));
+  let changed = false;
+  const out = mine.bases.map((b) => {
+    const rv = r.get(b.id);
+    if (rv && key(b) === key(o.get(b.id)) && key(rv) !== key(b)) { changed = true; return rv; }
+    return b;
+  });
+  for (const rv of remote.bases) if (!m.has(rv.id) && !o.has(rv.id)) { out.push(rv); changed = true; }
+  return changed ? { v: 1, bases: out } : mine;
+}

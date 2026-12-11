@@ -1,4 +1,4 @@
-import { parseBasePgn, baseTreePgn, baseToCourse, baseOpening, baseTrunk, isGenericName, mergeLines, movesText, sameName, splitChapters } from "./bases";
+import { parseBasePgn, baseTreePgn, mergeBases, baseToCourse, baseOpening, baseTrunk, isGenericName, mergeLines, movesText, sameName, splitChapters } from "./bases";
 import { OpeningBook } from "./openingBook";
 import { chapters, courseLines, invalidMoves } from "./course";
 import { describe, expect, it } from "vitest";
@@ -155,5 +155,19 @@ describe("export PGN du fichier", () => {
     expect(again.lines.map((l) => l.join(" ")).sort()).toEqual(b.lines.slice().sort());
     expect(again.notes["e4 c5"]?.c).toBe("Sicilienne");
     expect(again.notes["e4 c5 Nf3 d6"]?.n).toBe("!");
+  });
+});
+
+describe("fusion des fichiers entre appareils", () => {
+  const f = (id: string, name: string, lines = ["e4 e5"]) => ({ id, name, side: "w" as const, lines, createdAt: "" });
+  it("garde l'import fait ailleurs, tes changements et tes suppressions", () => {
+    const base = { v: 1 as const, bases: [f("a", "A"), f("b", "B"), f("c", "C")] };
+    // ici : on renomme A et on supprime C
+    const mine = { v: 1 as const, bases: [f("a", "A bis"), f("b", "B")] };
+    // ailleurs : on importe D et on prolonge B
+    const remote = { v: 1 as const, bases: [f("a", "A"), f("b", "B", ["e4 e5 Nf3"]), f("c", "C"), f("d", "D")] };
+    const m = mergeBases(mine, remote, base);
+    expect(m.bases.map((b) => `${b.id}:${b.name}:${b.lines.join("|")}`)).toEqual(["a:A bis:e4 e5", "b:B:e4 e5 Nf3", "d:D:e4 e5"]);
+    expect(mergeBases(m, m, m)).toBe(m);
   });
 });

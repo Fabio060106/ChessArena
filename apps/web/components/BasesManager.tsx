@@ -3,8 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { BasesDoc, Color, UserBase } from "@chessarena/shared";
 import { baseOpening, baseTreePgn, baseTrunk, guessSide, isGenericName, movesText, parseBasePgn, pgnInfo, sameName, sideLabel, splitChapters, BASE_LIMITS } from "../lib/bases";
 import { loadOpeningBook, type OpeningBook } from "../lib/openingBook";
-import { fetchStudy, saveBases, syncBase, syncStale } from "../lib/lichessSync";
-import { putJson } from "../lib/fetchRetry";
+import { fetchStudy, saveBases, saveBasesMerged, syncBase, syncStale } from "../lib/lichessSync";
 
 /** place disponible pour tous les fichiers d'un joueur (le serveur accepte 4 Mo) */
 const BASES_SPACE = 4_100_000;
@@ -57,10 +56,10 @@ export function BasesManager({ doc, onChange, progress, adding, setAdding, top, 
 
   const save = async (next: BasesDoc) => {
     setBusy(true);
-    const r = await putJson("/api/bases", next, () => setNote({ text: "Le serveur se réveille, enregistrement en cours (jusqu'à une minute)…" }));
+    const r = await saveBasesMerged(next, doc, () => setNote({ text: "Le serveur se réveille, enregistrement en cours (jusqu'à une minute)…" }));
     setBusy(false);
     if (!r.ok) { setNote({ tone: "err", text: r.status === 413 ? "Plus assez de place : supprime un fichier ou importe moins de lignes." : "Enregistrement impossible pour l'instant. Garde ton fichier et réessaie." }); return false; }
-    onChange(next); return true;
+    onChange(r.saved); return true;
   };
   /** le nom d'un fichier importé : le sien s'il dit quelque chose, sinon l'ouverture reconnue */
   const nameFor = (raw: string | null | undefined, lines: string[], side: Color) => {
@@ -74,7 +73,7 @@ export function BasesManager({ doc, onChange, progress, adding, setAdding, top, 
   useEffect(() => {
     if (!doc || autoSynced.current) return;
     autoSynced.current = true;
-    void syncStale(doc).then(async (r) => { if (r && (await saveBases(r.doc))) { onChange(r.doc); if (r.summary) setNote({ text: r.summary }); } });
+    void syncStale(doc).then(async (r) => { if (!r) return; const saved = await saveBases(r.doc, doc); if (saved) { onChange(saved); if (r.summary) setNote({ text: r.summary }); } });
   }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps
   const syncNow = async (b: UserBase) => {
     if (!doc) return;
@@ -83,7 +82,8 @@ export function BasesManager({ doc, onChange, progress, adding, setAdding, top, 
     setSyncing(null);
     if ("error" in r) { setNote({ tone: "err", text: r.error }); return; }
     const next: BasesDoc = { v: 1, bases: doc.bases.map((x) => (x.id === b.id ? r.base : x)) };
-    if (await saveBases(next)) { onChange(next); setConnectFor(null); setNote({ text: r.added || r.removed ? `${b.name} : ${r.added} ligne${r.added > 1 ? "s" : ""} ajoutée${r.added > 1 ? "s" : ""}, ${r.removed} retirée${r.removed > 1 ? "s" : ""}. Ta progression sur les autres lignes est gardée.` : `${b.name} est à jour.` }); }
+    const saved = await saveBases(next, doc);
+    if (saved) { onChange(saved); setConnectFor(null); setNote({ text: r.added || r.removed ? `${b.name} : ${r.added} ligne${r.added > 1 ? "s" : ""} ajoutée${r.added > 1 ? "s" : ""}, ${r.removed} retirée${r.removed > 1 ? "s" : ""}. Ta progression sur les autres lignes est gardée.` : `${b.name} est à jour.` }); }
   };
 
   /**
