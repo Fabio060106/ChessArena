@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import type { RepertoireGame } from "@chessarena/shared";
-import { compareStudyOrder, migrateGrown, mistakesOf, recordDrillMistake, pickNewLines, reviewMistake, syncMistakes, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
+import { compareStudyOrder, migrateGrown, mistakesOf, recordDrillMistake, streakOf, todayOf, pickNewLines, reviewMistake, syncMistakes, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
 
 const g = (pgn: string, color: "w" | "b", outcome: RepertoireGame["outcome"], i = 0): RepertoireGame => ({
   gameId: `g${i}-${pgn.length}`, endedAt: new Date(2026, 10, 1 + i).toISOString(), color, opponent: "papa", outcome, timeControl: "blitz_3_0", pgn,
@@ -215,5 +215,17 @@ describe("erreurs à l'entraînement", () => {
     const m = mistakesOf(doc, "base-x", now);
     expect(m.due).toHaveLength(1);
     expect(m.due[0]).toMatchObject({ before: "e4 e5", played: "Bc4", expected: ["Nf3"], times: 2, src: "drill", streak: 0 });
+  });
+});
+
+describe("série de jours", () => {
+  it("compte les jours d'affilée, et tient jusqu'au soir", () => {
+    const at = (x: string) => new Date(`${x}T12:00:00`);
+    let doc = emptyDoc();
+    for (const d of ["2026-12-08", "2026-12-09", "2026-12-10"]) doc = reviewLine(doc, `x:${d}`, true, at(d));
+    expect(streakOf(doc, at("2026-12-10"))).toEqual({ days: 3, today: true });
+    expect(streakOf(doc, at("2026-12-11"))).toEqual({ days: 3, today: false });
+    expect(streakOf(doc, at("2026-12-12")).days).toBe(0);
+    expect(todayOf(doc, at("2026-12-10")).lines).toBe(1);
   });
 });

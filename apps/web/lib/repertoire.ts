@@ -105,6 +105,8 @@ export interface RepertoireDoc {
   refs?: Partial<Record<Color, string>>;
   /** erreurs de répertoire tirées des parties (clé : « <id du cours>|<coups avant l'erreur> ») */
   mistakes?: Record<string, MistakeCard>;
+  /** les jours où tu t'es entraîné (AAAA-MM-JJ, heure locale), pour la série de jours d'affilée */
+  days?: string[];
   /** tes changements sur les cours tout faits : variantes promues ou retirées (par id de cours) */
   edits?: Record<string, { promote?: string[]; hide?: string[] }>;
 }
@@ -113,7 +115,7 @@ export const emptyDoc = (): RepertoireDoc => ({ v: 1, evals: {}, choices: {}, ca
 export function asDoc(x: unknown): RepertoireDoc {
   const d = x as Partial<RepertoireDoc> | null;
   if (!d || d.v !== 1) return emptyDoc();
-  return { v: 1, evals: d.evals ?? {}, choices: d.choices ?? {}, cards: d.cards ?? {}, drills: d.drills ?? {}, refs: d.refs ?? {}, mistakes: d.mistakes ?? {}, ...(d.edits ? { edits: d.edits } : {}) };
+  return { v: 1, evals: d.evals ?? {}, choices: d.choices ?? {}, cards: d.cards ?? {}, drills: d.drills ?? {}, refs: d.refs ?? {}, mistakes: d.mistakes ?? {}, ...(d.edits ? { edits: d.edits } : {}), ...(Array.isArray(d.days) ? { days: d.days.filter((x): x is string => typeof x === "string") } : {}) };
 }
 
 const POINTS = { win: 1, draw: 0.5, loss: 0 } as const;
@@ -348,7 +350,7 @@ export function reviewLine(doc: RepertoireDoc, key: string, ok: boolean, now = n
   const streak = ok ? cur.streak + 1 : 0;
   const days = ok ? INTERVALS_DAYS[Math.min(streak - 1, INTERVALS_DAYS.length - 1)]! : 1;
   const next: LineDrill = { streak, ok: cur.ok + (ok ? 1 : 0), fail: cur.fail + (ok ? 0 : 1), last: now.toISOString(), due: new Date(now.getTime() + days * 86_400_000).toISOString(), ...(!ok && miss !== undefined ? { miss } : {}) };
-  return { ...doc, drills: { ...(doc.drills ?? {}), [key]: next } };
+  return { ...doc, drills: { ...(doc.drills ?? {}), [key]: next }, days: addDay(doc.days, now) };
 }
 
 /** Ordre de révision : d'abord les lignes à revoir (les ratées en tête, puis la plus en retard), puis les nouvelles. */
@@ -442,7 +444,7 @@ export function reviewMistake(doc: RepertoireDoc, key: string, ok: boolean, now 
   const streak = ok ? cur.streak + 1 : 0;
   const days = ok ? INTERVALS_DAYS[Math.min(streak - 1, INTERVALS_DAYS.length - 1)]! : 1;
   const next: MistakeCard = { ...cur, streak, ok: cur.ok + (ok ? 1 : 0), fail: cur.fail + (ok ? 0 : 1), last: now.toISOString(), due: new Date(now.getTime() + days * 86_400_000).toISOString() };
-  return { ...doc, mistakes: { ...(doc.mistakes ?? {}), [key]: next } };
+  return { ...doc, mistakes: { ...(doc.mistakes ?? {}), [key]: next }, days: addDay(doc.days, now) };
 }
 
 /** Les erreurs d'un cours : à revoir (les plus en retard et les plus fréquentes d'abord), en attente, maîtrisées. */
@@ -506,4 +508,35 @@ export function recordDrillMistake(doc: RepertoireDoc, courseId: string, before:
     ? { ...cur, played: played || cur.played, expected: [expected], times: cur.times + 1, streak: 0, due: now.toISOString(), fail: cur.fail + 1, last: now.toISOString() }
     : { before: before.join(" "), played, expected: [expected], times: 1, src: "drill", streak: 0, due: now.toISOString(), ok: 0, fail: 1, last: now.toISOString(), created: now.toISOString() };
   return { ...doc, mistakes: { ...(doc.mistakes ?? {}), [key]: card } };
+}
+
+/** La date du jour en heure locale (AAAA-MM-JJ). */
+export const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** Ajoute le jour à la liste des jours d'entraînement (les 120 derniers). */
+export function addDay(days: readonly string[] | undefined, now = new Date()): string[] {
+  const t = dayOf(now);
+  const list = days ?? [];
+  return list[list.length - 1] === t ? [...list] : [...list.filter((x) => x !== t), t].slice(-120);
+}
+/**
+ * Ta série : les jours d'affilée où tu t'es entraîné, jusqu'à aujourd'hui (ou hier, si tu ne t'es pas encore entraîné
+ * aujourd'hui : la série tient jusqu'à ce soir). `today` : déjà fait aujourd'hui.
+ */
+export function streakOf(doc: RepertoireDoc | null, now = new Date()): { days: number; today: boolean } {
+  const set = new Set(doc?.days ?? []);
+  const today = set.has(dayOf(now));
+  const d = new Date(now);
+  if (!today) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (set.has(dayOf(d))) { n++; d.setDate(d.getDate() - 1); }
+  return { days: n, today };
+}
+/** Ce que tu as travaillé aujourd'hui : lignes revues et erreurs corrigées. */
+export function todayOf(doc: RepertoireDoc | null, now = new Date()): { lines: number; errors: number } {
+  const t = dayOf(now);
+  const isToday = (iso: string | null | undefined) => !!iso && dayOf(new Date(iso)) === t;
+  return {
+    lines: Object.values(doc?.drills ?? {}).filter((d) => isToday(d.last)).length,
+    errors: Object.values(doc?.mistakes ?? {}).filter((m) => isToday(m.last) && m.streak > 0).length,
+  };
 }

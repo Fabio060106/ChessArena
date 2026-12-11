@@ -24,8 +24,12 @@ function nodeAfter(course: Course, sans: readonly string[]): CourseNode | null {
  * Raté : on montre le bon coup, tu le rejoues, et la position revient en fin de séance puis dès demain. Trouvé du premier
  * coup : elle revient de plus en plus tard (1, 3, 7, 21, 60 jours).
  */
-export function MistakeTrainer({ items, course, color, update, onDone }: {
-  items: Item[]; course: Course; color: Color;
+export function MistakeTrainer({ items, course: defaultCourse, color: defaultColor, update, onDone, resolve, autoFinish }: {
+  items: Item[]; course?: Course; color: Color;
+  /** séance de plusieurs fichiers : le cours et le camp de chaque erreur (d'après sa clé) */
+  resolve?: (key: string) => { course: Course; color: Color } | null;
+  /** à la fin, enchaîner tout de suite (séance « Tout réviser ») au lieu d'afficher le bilan */
+  autoFinish?: boolean;
   update: (f: (d: RepertoireDoc) => RepertoireDoc) => void; onDone: () => void;
 }) {
   const [settings] = useSettings();
@@ -37,6 +41,9 @@ export function MistakeTrainer({ items, course, color, update, onDone }: {
   const [firstTry, setFirstTry] = useState(0);
   const [missed, setMissed] = useState(0);
   const cur = queue[idx];
+  const ctx = cur && resolve ? resolve(cur.item.key) : null;
+  const course = ctx?.course ?? defaultCourse;
+  const color: Color = ctx?.color ?? defaultColor;
   const sans = useMemo(() => (cur ? cur.item.before.split(" ").filter(Boolean) : []), [cur]);
   const pos = useMemo(() => {
     const c = new Chess(); let last: string | null = null;
@@ -57,6 +64,8 @@ export function MistakeTrainer({ items, course, color, update, onDone }: {
     return () => window.removeEventListener("keydown", onKey);
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // séance enchaînée : les erreurs finies, on passe directement à la suite
+  useEffect(() => { if (!cur && autoFinish) { const t = setTimeout(onDone, 500); return () => clearTimeout(t); } }, [cur, autoFinish]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cur) {
     const total = items.length;
     return (
@@ -75,7 +84,7 @@ export function MistakeTrainer({ items, course, color, update, onDone }: {
   const { item } = cur;
   const ply = sans.length;
   const expectedUci = (() => { try { const m = new Chess(pos.fen).move(item.expected[0]!); return { from: m.from, to: m.to }; } catch { return null; } })();
-  const note = state === "ok" ? nodeAfter(course, [...sans, tried ?? item.expected[0]!])?.c : undefined;
+  const note = state === "ok" && course ? nodeAfter(course, [...sans, tried ?? item.expected[0]!])?.c : undefined;
 
   const onMove = (from: string, to: string) => {
     if (state === "ok") return false;

@@ -5,7 +5,7 @@ import type { Color } from "@chessarena/shared";
 import { GameBoard } from "./GameBoard";
 import { FocusBtn, FocusShell } from "./FocusShell";
 import { useSettings } from "../lib/settings";
-import { drillOrder, drillStart, recordDrillMistake, reviewLine, START, turnOf, type RepertoireDoc } from "../lib/repertoire";
+import { drillOrder, drillStart, recordDrillMistake, reviewLine, START, streakOf, todayOf, turnOf, type RepertoireDoc } from "../lib/repertoire";
 
 function playSan(fen: string, san: string): { fen: string; uci: string } | null {
   try {
@@ -16,8 +16,8 @@ function playSan(fen: string, san: string): { fen: string; uci: string } | null 
 }
 
 /** Révision d'une liste de lignes : lecture la première fois, puis on rejoue nos coups de mémoire (répétition espacée). */
-export type DrillLine = { key: string; rep: string; name: string; moves: string; note: string };
-export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s: string) => s, afterLine, onReviewErrors }: {
+export type DrillLine = { key: string; rep: string; name: string; moves: string; note: string; side?: Color };
+export function LineDrill({ lines, context, color: defaultColor, doc, update, onDone, fmt = (s: string) => s, afterLine, onReviewErrors }: {
   lines: DrillLine[]; color: Color; doc: RepertoireDoc; update: (f: (d: RepertoireDoc) => RepertoireDoc) => void; onDone: () => void;
   /** toutes les lignes du cours : le début déjà su par d'autres lignes se joue tout seul */
   context?: ReadonlyArray<{ key: string; moves: string }>;
@@ -44,7 +44,9 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
   const [errors, setErrors] = useState(0);
   const [firstMiss, setFirstMiss] = useState<number | null>(null);
   // le tronc commun avec les lignes déjà sues se joue tout seul ; on reprend avant la dernière erreur de la ligne
-  const skip = useMemo(() => (cur ? drillStart(cur, context ?? lines, doc, color) : 0), [cur?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // une séance peut mêler plusieurs fichiers (« Tout réviser ») : chaque ligne garde son camp et ses voisines
+  const color: Color = cur?.side ?? defaultColor;
+  const skip = useMemo(() => (cur ? drillStart(cur, (context ?? lines).filter((l) => !("rep" in l) || (l as { rep?: string }).rep === undefined || (l as { rep?: string }).rep === cur.rep), doc, color) : 0), [cur?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [wrong, setWrong] = useState<string | null>(null);
   // tes erreurs de la séance : mises en avant (compteur, flèche rouge de ton coup), gardées en mémoire (« Tes erreurs »)
   const [tried, setTried] = useState<{ from: string; to: string } | null>(null);
@@ -57,7 +59,7 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
   // le résultat de la ligne précédente, rappelé en haut de la suivante
   const [prev, setPrev] = useState<{ name: string; errors: number } | null>(null);
   // les embranchements : là où l'adversaire a plusieurs réponses dans le répertoire (on doit toutes les travailler)
-  const pool = context ?? lines;
+  const pool = useMemo(() => (context ?? lines).filter((l) => !cur || (l as { rep?: string }).rep === undefined || (l as { rep?: string }).rep === cur.rep), [context, lines, cur]);
   const branches = useMemo(() => {
     const out = new Map<number, string[]>();
     for (let i = 0; i < sans.length; i++) {
@@ -103,17 +105,37 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
     setWrong(null); setPhase("end");
     update((d) => reviewLine(d, cur.key, errors === 0, new Date(), firstMiss ?? undefined));
   };
-  // lecture au clavier : ← → pour parcourir la ligne, Entrée pour la jouer
+  // lecture d'une ligne nouvelle : elle se joue toute seule (un coup toutes les 0,9 s), pause possible
+  const [auto, setAutoState] = useState(true);
+  useEffect(() => { try { setAutoState(localStorage.getItem("arena.readAuto") !== "0"); } catch { /* rien */ } }, []);
+  const setAuto = (v: boolean) => { setAutoState(v); try { localStorage.setItem("arena.readAuto", v ? "1" : "0"); } catch { /* rien */ } };
+  const [paused, setPaused] = useState(false);
+  useEffect(() => { setPaused(false); }, [idx]);
   useEffect(() => {
-    if (phase !== "read") return;
+    if (phase !== "read" || !auto || paused || ply >= sans.length) return;
+    const t = setTimeout(() => setPly((p) => Math.min(sans.length, p + 1)), ply === skip ? 700 : 900);
+    return () => clearTimeout(t);
+  }, [phase, auto, paused, ply, sans.length, skip]);
+  const play = () => { setPly(skip); setPhase("play"); };
+  // clavier — lecture : Espace pause/lecture, ← → coup par coup, Entrée « À moi » ; jeu : H indice, N ligne suivante
+  useEffect(() => {
+    if (!cur) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") { e.preventDefault(); setPly((p) => Math.min(sans.length, p + 1)); }
-      else if (e.key === "ArrowLeft") { e.preventDefault(); setPly((p) => Math.max(0, p - 1)); }
-      else if (e.key === "Enter") { e.preventDefault(); setPly(skip); setPhase("play"); }
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
+      if (phase === "read") {
+        if (e.key === "ArrowRight") { e.preventDefault(); setPaused(true); setPly((p) => Math.min(sans.length, p + 1)); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); setPaused(true); setPly((p) => Math.max(0, p - 1)); }
+        else if (e.key === " ") { e.preventDefault(); if (ply >= sans.length) { setPly(skip); setPaused(false); } else setPaused((x) => !x); }
+        else if (e.key === "Enter") { e.preventDefault(); play(); }
+      } else if (phase === "play") {
+        if ((e.key === "h" || e.key === "H" || e.key === "?") && !wrong && expected && turnOf(fen) === color) { e.preventDefault(); miss(""); }
+        else if ((e.key === "n" || e.key === "N") && ply > skip && ply < sans.length) { e.preventDefault(); skipRest(); }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, sans.length, skip]);
+  });
 
   if (!cur) return <div className="panel p-5 text-center text-sm text-muted">Pas de ligne à réviser. <button type="button" onClick={onDone} className="text-neon underline">Retour</button></div>;
   // (au changement de ligne, l'ancien numéro de coup peut dépasser la nouvelle ligne pendant un rendu)
@@ -149,9 +171,12 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
   );
   const controls = phase === "read" ? (
     <>
-      <FocusBtn label="Coup précédent" disabled={ply === 0} onClick={() => setPly((p) => p - 1)}>◀</FocusBtn>
-      <FocusBtn label="Coup suivant" disabled={ply >= sans.length} onClick={() => setPly((p) => p + 1)}>▶</FocusBtn>
-      <FocusBtn primary label="À moi de jouer la ligne" onClick={() => { setPly(skip); setPhase("play"); }}>À moi</FocusBtn>
+      <FocusBtn label="Coup précédent (←)" disabled={ply === 0} onClick={() => { setPaused(true); setPly((p) => p - 1); }}>◀</FocusBtn>
+      {auto && (ply < sans.length
+        ? <FocusBtn label={paused ? "Reprendre la lecture (Espace)" : "Pause (Espace)"} onClick={() => setPaused((x) => !x)}>{paused ? "▶︎" : "⏸"}</FocusBtn>
+        : <FocusBtn label="Revoir la ligne (Espace)" onClick={() => { setPly(skip); setPaused(false); }}>↺</FocusBtn>)}
+      <FocusBtn label="Coup suivant (→)" disabled={ply >= sans.length} onClick={() => { setPaused(true); setPly((p) => p + 1); }}>{auto ? "⏭︎" : "▶"}</FocusBtn>
+      <FocusBtn primary label="À moi de jouer la ligne (Entrée)" onClick={play}>À moi</FocusBtn>
     </>
   ) : phase === "play" ? (
     <>
@@ -165,6 +190,7 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
   const recap = (title: string) => (
     <div className="panel flex max-h-full w-full max-w-md flex-col gap-3 overflow-y-auto p-5">
       <p className="text-center font-display text-xl font-semibold">{title}</p>
+      {(() => { const st = streakOf(doc), td = todayOf(doc); return <p className="text-center text-sm"><b className="text-gold">🔥 {st.days} jour{st.days > 1 ? "s" : ""} d&apos;affilée</b> · {td.lines} ligne{td.lines > 1 ? "s" : ""} travaillée{td.lines > 1 ? "s" : ""} aujourd&apos;hui</p>; })()}
       {mistakes.length ? (
         <>
           <p className="text-center text-sm"><b className="text-danger">{mistakes.length} erreur{mistakes.length > 1 ? "s" : ""}</b> pendant cette séance. Elles sont gardées dans « Tes erreurs » : revois-les maintenant pour qu&apos;elles ne reviennent plus.</p>
@@ -202,7 +228,8 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
           <h2 className="font-display text-base font-bold">{cur.name}</h2>
           {phase === "read" && (
             <>
-              <p className="mt-1 text-sm">Lis la ligne et rejoue-la sur l'échiquier (◀ ▶) ; ensuite, tu la joueras de mémoire.</p>
+              <p className="mt-1 text-sm">{auto ? "La ligne se joue toute seule sur l'échiquier : regarde-la, puis « À moi » pour la jouer de mémoire." : "Lis la ligne et rejoue-la sur l'échiquier (◀ ▶) ; ensuite, tu la joueras de mémoire."}</p>
+              <label className="mt-1 flex cursor-pointer items-center gap-1.5 text-xs text-muted"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Lecture automatique · Espace : pause · Entrée : À moi</label>
               <p className="mt-2 flex flex-wrap gap-x-1 text-[13px]">{numbered.map((m, i) => (
                 <button key={i} type="button" onClick={() => setPly(i + 1)} title={branches.has(i) ? `${branches.get(i)!.length} réponses possibles ici : ${branches.get(i)!.map(fmt).join(", ")}` : undefined}
                   className={`rounded px-0.5 ${ply === i + 1 ? "bg-neon/20 text-neon" : "hover:bg-surface-2"} ${branches.has(i) ? "font-semibold text-gold" : i < skip ? "text-muted/60" : ""}`}>{m}{branches.has(i) && <sup className="ml-px text-[10px]">{branches.get(i)!.length}</sup>}</button>
@@ -226,6 +253,7 @@ export function LineDrill({ lines, context, color, doc, update, onDone, fmt = (s
           {phase === "play" && (
             <>
               <p className="mt-1 text-sm">Joue les coups {color === "w" ? "blancs" : "noirs"} de la ligne ; l'adversaire répond tout seul.</p>
+              <p className="mt-1 text-xs text-muted">Raccourcis : H montre le coup · N passe à la ligne suivante.</p>
               <p className="mt-1 text-xs text-muted">Coup {Math.ceil((ply + 1) / 2)} · {errors} erreur{errors > 1 ? "s" : ""}</p>
               {lastBranch !== null && (
                 <div role="status" className="mt-2 rounded-lg border border-gold/40 bg-gold/10 p-2 text-[13px]">

@@ -47,7 +47,7 @@ export function FocusShell({ progress, onExit, board, controls, panel, overlay, 
   };
   const ring = flash === "bad" ? "ring-4 ring-danger/70" : flash === "ok" ? "ring-4 ring-win/70" : "ring-0";
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col bg-ink" role="dialog" aria-label="Entraînement">
+    <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label="Entraînement">
       <div className="flex h-11 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)]">
         <button type="button" onClick={onExit} aria-label="Quitter l'entraînement" title="Quitter" className="grid size-8 place-items-center rounded-lg text-lg text-muted hover:bg-surface-2 hover:text-text">✕</button>
         <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Avancement de la séance">

@@ -5,7 +5,7 @@ import type { BasesDoc, Color } from "@chessarena/shared";
 import { PageHeader } from "../../components/PageHeader";
 import { BasesManager } from "../../components/BasesManager";
 import { asBases } from "../../lib/bases";
-import { asDoc, progressOf, type RepertoireDoc } from "../../lib/repertoire";
+import { asDoc, progressOf, streakOf, todayOf, type RepertoireDoc } from "../../lib/repertoire";
 import { getJson } from "../../lib/fetchRetry";
 
 /**
@@ -74,15 +74,29 @@ export default function RepertoirePage() {
 
         {bases && !empty && (
           <section aria-label="Aujourd'hui" className="panel p-4">
-            <h2 className="mb-2 font-display text-base font-semibold">Aujourd&apos;hui</h2>
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-display text-base font-semibold">Aujourd&apos;hui</h2>
+              {doc && (() => { const st = streakOf(doc), td = todayOf(doc); return st.days > 0 || td.lines > 0 ? (
+                <span className="text-sm"><b className="text-gold" title={st.today ? "Tu t'es entraîné aujourd'hui" : "Entraîne-toi aujourd'hui pour garder ta série"}>🔥 {st.days} jour{st.days > 1 ? "s" : ""} d&apos;affilée</b>{!st.today && st.days > 0 ? <span className="text-muted"> · à garder aujourd&apos;hui</span> : null}{td.lines > 0 ? <span className="text-muted"> · {td.lines} ligne{td.lines > 1 ? "s" : ""} aujourd&apos;hui</span> : null}</span>
+              ) : null; })()}
+            </div>
+            {todo && todo.length > 0 && (() => {
+              const e = todo.reduce((a, x) => a + x.err, 0), d = todo.reduce((a, x) => a + x.due, 0);
+              return (
+                <a href="/repertoire/seance" className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-neon/50 bg-neon/10 px-4 py-3 transition hover:bg-neon/15">
+                  <span className="font-display text-lg font-bold text-neon">▶ Tout réviser</span>
+                  <span className="text-sm">{e > 0 && <><b className="text-danger">{e} erreur{e > 1 ? "s" : ""}</b>{d ? " puis " : ""}</>}{d > 0 && <b>{d} ligne{d > 1 ? "s" : ""}</b>} à revoir dans {todo.length} fichier{todo.length > 1 ? "s" : ""}, en une seule séance</span>
+                </a>
+              );
+            })()}
             {!todo ? <p className="text-sm text-muted">Chargement de ta progression…</p> : todo.length ? (
               <ul className="divide-y divide-line/60">
                 {todo.slice(0, 8).map(({ b, due, err }) => (
                   <li key={b.id} className="flex flex-wrap items-center gap-2 py-2">
                     <span className="min-w-0 flex-1 text-sm"><b className="block truncate sm:inline">{b.name}</b><span className="hidden text-muted sm:inline"> · </span>
                       {err > 0 && <b className="text-danger">✗ {err} erreur{err > 1 ? "s" : ""} à revoir</b>}{err > 0 && due > 0 ? <span className="text-muted"> · </span> : null}{due > 0 && <span>{due} ligne{due > 1 ? "s" : ""} à revoir</span>}</span>
-                    {err > 0 && <a href={`/repertoire/cours/base-${b.id}#erreurs`} className="shrink-0 rounded-lg bg-danger/20 px-3 py-1.5 text-sm font-semibold text-danger hover:bg-danger/30">Revoir mes erreurs</a>}
-                    {due > 0 && <a href={`/repertoire/cours/base-${b.id}#seance`} className="neon-btn shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold">Réviser</a>}
+                    {err > 0 && <a href={`/repertoire/cours/base-${b.id}#erreurs`} className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold text-danger hover:bg-danger/10">Erreurs</a>}
+                    {due > 0 && <a href={`/repertoire/cours/base-${b.id}#seance`} className="shrink-0 rounded-lg border border-line px-2.5 py-1 text-xs font-semibold text-muted hover:border-neon/60 hover:text-text">Ce fichier</a>}
                   </li>
                 ))}
               </ul>

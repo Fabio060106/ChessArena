@@ -1,0 +1,124 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { BasesDoc, Color } from "@chessarena/shared";
+import { PageHeader } from "../../../components/PageHeader";
+import { LineDrill, type DrillLine } from "../../../components/LineDrill";
+import { MistakeTrainer } from "../../../components/MistakeTrainer";
+import { asBases, baseToCourse, sideLabel } from "../../../lib/bases";
+import { courseLines, frSan, type Course } from "../../../lib/course";
+import { asDoc, mistakesOf, type RepertoireDoc } from "../../../lib/repertoire";
+import { getJson, putJson } from "../../../lib/fetchRetry";
+
+/**
+ * « Tout réviser » : une seule séance pour tous tes fichiers. D'abord tes erreurs (les positions où tu t'es trompé),
+ * puis toutes les lignes à revoir aujourd'hui, Blancs et Noirs mêlés (l'échiquier se tourne selon la ligne), les
+ * lignes ratées en tête. On s'arrête quand on veut, tout est gardé.
+ */
+export default function SeancePage() {
+  const router = useRouter();
+  const [me, setMe] = useState<string | null>(null);
+  const [bases, setBases] = useState<BasesDoc | null>(null);
+  const [doc, setDoc] = useState<RepertoireDoc | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [phase, setPhase] = useState<"loading" | "errors" | "lines" | "done">("loading");
+  const dirty = useRef(false);
+
+  useEffect(() => {
+    const back = () => router.replace(`/?next=${encodeURIComponent("/repertoire/seance")}`);
+    fetch("/api/session", { cache: "no-store" }).then(async (r) => (r.ok ? setMe(((await r.json()) as { userId: string }).userId) : back())).catch(back);
+  }, [router]);
+  useEffect(() => {
+    if (!me) return;
+    const wait = () => setErr("Le serveur se réveille, ta séance arrive (jusqu'à une minute)…");
+    void Promise.all([getJson<{ data: unknown }>("/api/bases", wait), getJson<{ data: unknown }>("/api/repertoire", wait)]).then(([b, r]) => {
+      if (!b.ok || !r.ok) { setErr("fail"); return; }
+      setErr(null); setBases(asBases(b.data.data)); setDoc(asDoc(r.data.data));
+    });
+  }, [me]);
+
+  // chaque fichier devient un cours ; ses lignes s'arrêtent au coup choisi (20 par défaut), comme dans le fichier
+  const files = useMemo(() => {
+    if (!bases) return [];
+    let cap = 20;
+    try { const v = localStorage.getItem("arena.fileCap"); if (v !== null && !Number.isNaN(Number(v))) cap = Number(v); } catch { /* rien */ }
+    return bases.bases.map((b) => {
+      const course: Course = baseToCourse(b);
+      const maxPly = cap > 0 ? (b.side === "w" ? 2 * cap - 1 : 2 * cap) : undefined;
+      return { base: b, course, lines: courseLines(course, 4, maxPly) };
+    });
+  }, [bases]);
+  const byId = useMemo(() => new Map(files.map((f) => [f.course.id, f])), [files]);
+  // ce qui est à revoir maintenant (figé au début de la séance)
+  const [plan, setPlan] = useState<{ errors: ReturnType<typeof mistakesOf>["due"]; lines: DrillLine[] } | null>(null);
+  useEffect(() => {
+    if (!doc || !files.length || plan) return;
+    const now = Date.now();
+    const errors = files.flatMap((f) => mistakesOf(doc, f.course.id).due);
+    const lines: DrillLine[] = [];
+    for (const f of files) for (const l of f.lines) {
+      const key = `${f.course.id}:${l.moves}`;
+      const d = doc.drills?.[key];
+      if (d && Date.parse(d.due) <= now) lines.push({ key, rep: f.course.id, name: `${f.base.name} — ${l.name}`, moves: l.moves, note: l.note, side: f.base.side });
+    }
+    setPlan({ errors, lines });
+    setPhase(errors.length ? "errors" : lines.length ? "lines" : "done");
+  }, [doc, files, plan]);
+
+  // la progression s'enregistre au fil de la séance (et en quittant la page)
+  const update = useCallback((f: (d: RepertoireDoc) => RepertoireDoc) => { dirty.current = true; setDoc((d) => (d ? f(d) : d)); }, []);
+  useEffect(() => {
+    if (!dirty.current || !doc) return;
+    const t = setTimeout(() => { dirty.current = false; void putJson("/api/repertoire", doc).then((r) => { if (!r.ok) dirty.current = true; }); }, 600);
+    return () => clearTimeout(t);
+  }, [doc]);
+  useEffect(() => {
+    const flush = () => { if (dirty.current && doc) void fetch("/api/repertoire", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: doc }), keepalive: true }).catch(() => {}); };
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, [doc]);
+
+  const resolve = useCallback((key: string) => {
+    const id = key.split("|")[0]!;
+    const f = byId.get(id);
+    return f ? { course: f.course, color: f.base.side as Color } : null;
+  }, [byId]);
+  const context = useMemo(() => files.flatMap((f) => f.lines.map((l) => ({ key: `${f.course.id}:${l.moves}`, rep: f.course.id, moves: l.moves }))), [files]);
+  const leave = () => { window.location.href = "/repertoire"; };
+  // en fin de séance de lignes : revoir tout de suite les erreurs qu'on vient de faire
+  const reviewNow = () => { if (!doc) return; const errors = files.flatMap((f) => mistakesOf(doc, f.course.id).due); setPlan((p) => (p ? { ...p, errors } : p)); setPhase(errors.length ? "errors" : "done"); };
+
+  if (plan && phase === "errors") {
+    return <main className="arena-app"><MistakeTrainer key={`e-${plan.errors.length}`} items={plan.errors} color="w" resolve={resolve} update={update} autoFinish onDone={() => setPhase(plan.lines.length ? "lines" : "done")} /></main>;
+  }
+  if (plan && phase === "lines" && doc) {
+    return <main className="arena-app"><LineDrill lines={plan.lines} context={context} color="w" doc={doc} update={update} onDone={() => setPhase("done")} fmt={frSan} onReviewErrors={reviewNow} /></main>;
+  }
+  const filesDue = plan ? new Set([...plan.lines.map((l) => l.rep), ...plan.errors.map((e) => e.key.split("|")[0])]).size : 0;
+  return (
+    <main className="arena-app pb-16">
+      <PageHeader title="Tout réviser" active="/repertoire" />
+      <div className="mx-auto flex max-w-xl flex-col gap-4 px-3 pt-6 sm:px-5">
+        {phase === "loading" ? (
+          <div className="panel p-5 text-sm text-muted">
+            {err === "fail" ? <span className="flex flex-col items-start gap-2"><span>Impossible de charger ta séance pour l&apos;instant.</span><button type="button" onClick={() => window.location.reload()} className="neon-btn rounded-lg px-3 py-1.5 font-semibold text-text">Réessayer</button></span> : err ?? "Préparation de ta séance…"}
+            {bases && !bases.bases.length && <p className="mt-2">Tu n&apos;as pas encore de fichier. <a href="/repertoire" className="font-semibold text-neon hover:underline">Importer un fichier →</a></p>}
+          </div>
+        ) : (
+          <div className="panel flex flex-col items-center gap-3 p-6 text-center">
+            <p className="font-display text-2xl font-semibold">{plan && (plan.errors.length || plan.lines.length) ? "Séance terminée" : "Rien à revoir aujourd'hui ✓"}</p>
+            <p className="text-sm text-muted">{plan && (plan.errors.length || plan.lines.length) ? `${plan.errors.length ? `${plan.errors.length} erreur${plan.errors.length > 1 ? "s" : ""} et ` : ""}${plan.lines.length} ligne${plan.lines.length > 1 ? "s" : ""} révisée${plan.lines.length > 1 ? "s" : ""} dans ${filesDue} fichier${filesDue > 1 ? "s" : ""}. Ce que tu as raté revient dès demain.` : "Tout ce que tu as appris est à jour. Continue un fichier pour apprendre de nouvelles lignes."}</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button type="button" onClick={leave} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">Retour au répertoire</button>
+            </div>
+            {plan && files.length > 0 && (
+              <ul className="mt-2 w-full text-left text-xs text-muted">
+                {files.filter((f) => plan.lines.some((l) => l.rep === f.course.id)).map((f) => <li key={f.course.id}>{f.base.name} ({sideLabel(f.base.side)}) : {plan.lines.filter((l) => l.rep === f.course.id).length} ligne(s)</li>)}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}
