@@ -21,6 +21,9 @@ import { moveSound, sound } from "../../lib/sound";
 import { accuracy, classify, Engine, ENGINE_NAME, formatScore, pvToSan, scoreToCp, terminalScore, winPct, type EngineLine, type MoveMark, type Score } from "../../lib/engine";
 
 /** Historique des parties du joueur connecté, avec relecture coup par coup. */
+/** la plus récente partie vraiment jouée (sinon la plus récente tout court) */
+const firstPlayed = (list: GameHistoryItem[]) => (list.find((g) => g.outcome !== "aborted") ?? list[0]!).gameId;
+
 export default function HistoryPage() {
   const router = useRouter();
   const [me, setMe] = useState<string | null>(null);
@@ -28,6 +31,14 @@ export default function HistoryPage() {
   const [more, setMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // les parties annulées (aucun coup ou presque) encombrent la liste : masquées, sauf sur demande
+  const [showAborted, setShowAborted] = useState(false);
+  const replayRef = useRef<HTMLElement>(null);
+  const pick = (id: string) => {
+    setSelected(id);
+    // téléphone : la partie s'affiche sous la liste, on y descend
+    if (window.matchMedia("(max-width: 1023px)").matches) requestAnimationFrame(() => replayRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
 
   useEffect(() => {
     fetch("/api/session", { cache: "no-store" })
@@ -45,7 +56,7 @@ export default function HistoryPage() {
       setGames((g) => g ?? cached);
       setFromCache(true);
       const wanted = new URLSearchParams(window.location.search).get("g");
-      setSelected((sel) => sel ?? (wanted && /^[0-9a-f-]{36}$/i.test(wanted) ? wanted : cached[0]!.gameId));
+      setSelected((sel) => sel ?? (wanted && /^[0-9a-f-]{36}$/i.test(wanted) ? wanted : firstPlayed(cached)));
     }
   }, [me]);
   const load = useCallback(async (before?: string) => {
@@ -66,7 +77,7 @@ export default function HistoryPage() {
     setMore(page.length === 30);
     const wanted = new URLSearchParams(window.location.search).get("g");
     if (!before && wanted && /^[0-9a-f-]{36}$/i.test(wanted)) setSelected((s) => s ?? wanted);
-    else if (!before && page[0]) setSelected((s) => s ?? page[0]!.gameId);
+    else if (!before && page[0]) setSelected((s) => s ?? firstPlayed(page));
   }, [me]);
   useEffect(() => { if (me) void load(); }, [me, load]);
 
@@ -114,9 +125,9 @@ export default function HistoryPage() {
             <div className="panel p-4 text-sm text-muted">Aucune partie pour l'instant. <a href="/play" className="text-neon underline">Joue ta première partie</a>.</div>
           )}
           <ul className="flex flex-col gap-1.5">
-            {games?.map((g) => (
+            {games?.filter((g) => showAborted || g.outcome !== "aborted" || g.gameId === selected).map((g) => (
               <li key={g.gameId}>
-                <button type="button" onClick={() => setSelected(g.gameId)}
+                <button type="button" onClick={() => pick(g.gameId)}
                   className={`panel flex w-full items-center gap-3 p-3 text-left transition ${selected === g.gameId ? "border-neon/60 ring-1 ring-neon/30" : "hover:border-line"}`}>
                   <span className={`w-20 shrink-0 rounded-md px-2 py-1 text-center text-xs font-semibold ${OUTCOME[g.outcome].cls}`}>{OUTCOME[g.outcome].label}</span>
                   <span className="min-w-0 flex-1">
@@ -139,6 +150,11 @@ export default function HistoryPage() {
               </li>
             ))}
           </ul>
+          {(() => { const n = (games ?? []).filter((g) => g.outcome === "aborted" && g.gameId !== selected).length; return n > 0 ? (
+            <button type="button" onClick={() => setShowAborted((x) => !x)} className="self-start px-1 text-xs text-muted hover:text-text">
+              {showAborted ? "Masquer les parties annulées" : `${n} partie${n > 1 ? "s" : ""} annulée${n > 1 ? "s" : ""} (aucun coup ou presque) masquée${n > 1 ? "s" : ""} · afficher`}
+            </button>
+          ) : null; })()}
           {games && games.length > 0 && more && (
             <button type="button" onClick={() => void load(games[games.length - 1]!.endedAt)} className="rounded-lg border border-line px-3 py-2 text-sm text-muted hover:text-text">
               Parties plus anciennes
@@ -146,7 +162,7 @@ export default function HistoryPage() {
           )}
         </section>
 
-        <section>{selected && me ? <GameReplay key={selected} gameId={selected} me={me} /> : null}</section>
+        <section ref={replayRef} className="scroll-mt-3">{selected && me ? <GameReplay key={selected} gameId={selected} me={me} /> : null}</section>
       </div>
     </main>
   );
