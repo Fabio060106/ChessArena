@@ -88,7 +88,7 @@ export default function TestPage() {
 
   if (review && doc) {
     const items = review.map((it) => { const key = `${it.courseId}|drill|${it.before.join(" ")}`; const c = doc.mistakes?.[key]; return c ? { key, ...c } : null; }).filter((x): x is NonNullable<typeof x> => !!x);
-    return <main className="arena-app"><MistakeTrainer items={items} color="w" resolve={(key) => { const f = byId.get(key.split("|")[0]!); return f ? { course: f.course, color: f.base.side as Color } : null; }} update={update} onDone={() => setReview(null)} /></main>;
+    return <main className="arena-app"><MistakeTrainer memos={doc?.memos} items={items} color="w" resolve={(key) => { const f = byId.get(key.split("|")[0]!); return f ? { course: f.course, color: f.base.side as Color } : null; }} update={update} onDone={() => setReview(null)} /></main>;
   }
   if (run && doc) {
     return (

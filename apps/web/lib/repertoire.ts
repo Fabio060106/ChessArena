@@ -122,6 +122,8 @@ export interface RepertoireDoc {
   tactics?: Record<string, TacticCard>;
   /** parties déjà analysées pour la tactique */
   tscan?: string[];
+  /** tes pense-bêtes : une note perso par position d'un fichier (clé : « <id du cours>|<coups avant> ») */
+  memos?: Record<string, string>;
   /** rappel quotidien du soir : activé, fuseau horaire, abonnements aux notifications (un par appareil) */
   reminder?: ReminderSettings;
   /** tes changements sur les cours tout faits : variantes promues ou retirées (par id de cours) */
@@ -132,7 +134,7 @@ export const emptyDoc = (): RepertoireDoc => ({ v: 1, evals: {}, choices: {}, ca
 export function asDoc(x: unknown): RepertoireDoc {
   const d = x as Partial<RepertoireDoc> | null;
   if (!d || d.v !== 1) return emptyDoc();
-  return { v: 1, evals: d.evals ?? {}, choices: d.choices ?? {}, cards: d.cards ?? {}, drills: d.drills ?? {}, refs: d.refs ?? {}, mistakes: d.mistakes ?? {}, ...(d.edits ? { edits: d.edits } : {}), ...(Array.isArray(d.days) ? { days: d.days.filter((x): x is string => typeof x === "string") } : {}), ...(d.log && typeof d.log === "object" && !Array.isArray(d.log) ? { log: d.log } : {}), ...(Array.isArray(d.tests) ? { tests: d.tests } : {}), ...(typeof d.goal === "number" && d.goal > 0 ? { goal: d.goal } : {}), ...(d.tactics && typeof d.tactics === "object" && !Array.isArray(d.tactics) ? { tactics: d.tactics } : {}), ...(Array.isArray(d.tscan) ? { tscan: d.tscan.filter((x): x is string => typeof x === "string") } : {}), ...(d.reminder && typeof d.reminder === "object" && typeof d.reminder.on === "boolean" ? { reminder: { on: d.reminder.on, tz: typeof d.reminder.tz === "string" ? d.reminder.tz : "Europe/Paris", subs: d.reminder.subs && typeof d.reminder.subs === "object" ? d.reminder.subs : {} } } : {}) };
+  return { v: 1, evals: d.evals ?? {}, choices: d.choices ?? {}, cards: d.cards ?? {}, drills: d.drills ?? {}, refs: d.refs ?? {}, mistakes: d.mistakes ?? {}, ...(d.edits ? { edits: d.edits } : {}), ...(Array.isArray(d.days) ? { days: d.days.filter((x): x is string => typeof x === "string") } : {}), ...(d.log && typeof d.log === "object" && !Array.isArray(d.log) ? { log: d.log } : {}), ...(Array.isArray(d.tests) ? { tests: d.tests } : {}), ...(typeof d.goal === "number" && d.goal > 0 ? { goal: d.goal } : {}), ...(d.tactics && typeof d.tactics === "object" && !Array.isArray(d.tactics) ? { tactics: d.tactics } : {}), ...(Array.isArray(d.tscan) ? { tscan: d.tscan.filter((x): x is string => typeof x === "string") } : {}), ...(d.memos && typeof d.memos === "object" && !Array.isArray(d.memos) ? { memos: d.memos } : {}), ...(d.reminder && typeof d.reminder === "object" && typeof d.reminder.on === "boolean" ? { reminder: { on: d.reminder.on, tz: typeof d.reminder.tz === "string" ? d.reminder.tz : "Europe/Paris", subs: d.reminder.subs && typeof d.reminder.subs === "object" ? d.reminder.subs : {} } } : {}) };
 }
 
 const POINTS = { win: 1, draw: 0.5, loss: 0 } as const;
@@ -707,6 +709,7 @@ export function mergeDocs(mine: RepertoireDoc, remote: RepertoireDoc, base: Repe
   const choices = map(mine.choices, remote.choices, base?.choices, (x, y) => t(x.learnedAt) > t(y.learnedAt));
   const edits = map(mine.edits, remote.edits, base?.edits);
   const tactics = map(mine.tactics, remote.tactics, base?.tactics, (x, y) => t(x.seen ?? x.created) > t(y.seen ?? y.created));
+  const memos = map(mine.memos, remote.memos, base?.memos);
   const tscan = [...new Set([...(mine.tscan ?? []), ...(remote.tscan ?? [])])];
   if (tscan.length !== (mine.tscan ?? []).length) changed = true;
   // le journal : pour chaque jour, le plus grand des deux (chaque appareil ne fait qu'ajouter)
@@ -735,5 +738,16 @@ export function mergeDocs(mine: RepertoireDoc, remote: RepertoireDoc, base: Repe
   const goal = mine.goal !== base?.goal ? mine.goal : remote.goal ?? mine.goal;
   if (goal !== mine.goal) changed = true;
   if (!changed) return mine;
-  return { ...mine, ...(drills ? { drills } : {}), ...(mistakes ? { mistakes } : {}), cards: cards ?? {}, evals: evals ?? {}, choices: choices ?? {}, ...(edits ? { edits } : {}), ...(tactics ? { tactics } : {}), ...(reminder ? { reminder } : {}), ...(tscan.length ? { tscan: tscan.slice(-600) } : {}), ...(log ? { log } : {}), ...(days.length ? { days } : {}), ...(tests ? { tests } : {}), ...(goal !== undefined ? { goal } : {}) };
+  return { ...mine, ...(drills ? { drills } : {}), ...(mistakes ? { mistakes } : {}), cards: cards ?? {}, evals: evals ?? {}, choices: choices ?? {}, ...(edits ? { edits } : {}), ...(tactics ? { tactics } : {}), ...(memos ? { memos } : {}), ...(reminder ? { reminder } : {}), ...(tscan.length ? { tscan: tscan.slice(-600) } : {}), ...(log ? { log } : {}), ...(days.length ? { days } : {}), ...(tests ? { tests } : {}), ...(goal !== undefined ? { goal } : {}) };
+}
+
+/** La clé d'un pense-bête : le cours (ou fichier) et les coups qui mènent à la position. */
+export const memoKey = (courseId: string, before: readonly string[] | string) => `${courseId}|${typeof before === "string" ? before : before.join(" ")}`;
+export const MEMO_MAX = 240;
+/** Écrit (ou efface, si vide) ton pense-bête pour une position. */
+export function setMemo(doc: RepertoireDoc, key: string, text: string): RepertoireDoc {
+  const v = text.replace(/\s+/g, " ").trim().slice(0, MEMO_MAX);
+  const memos = { ...(doc.memos ?? {}) };
+  if (v) memos[key] = v; else delete memos[key];
+  return { ...doc, memos };
 }

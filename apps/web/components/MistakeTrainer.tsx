@@ -6,7 +6,7 @@ import { GameBoard } from "./GameBoard";
 import { FocusBtn, FocusShell } from "./FocusShell";
 import { useSettings } from "../lib/settings";
 import { sound } from "../lib/sound";
-import { reviewMistake, type MistakeCard, type RepertoireDoc } from "../lib/repertoire";
+import { memoKey, reviewMistake, type MistakeCard, type RepertoireDoc } from "../lib/repertoire";
 import { frSan, moveNumber, visibleKids, type Course, type CourseNode } from "../lib/course";
 
 type Item = MistakeCard & { key: string };
@@ -25,7 +25,9 @@ function nodeAfter(course: Course, sans: readonly string[]): CourseNode | null {
  * Raté : on montre le bon coup, tu le rejoues, et la position revient en fin de séance puis dès demain. Trouvé du premier
  * coup : elle revient de plus en plus tard (1, 3, 7, 21, 60 jours).
  */
-export function MistakeTrainer({ items, course: defaultCourse, color: defaultColor, update, onDone, resolve, autoFinish }: {
+export function MistakeTrainer({ items, course: defaultCourse, color: defaultColor, update, onDone, resolve, autoFinish, memos }: {
+  /** tes pense-bêtes (affichés quand tu te trompes sur la position) */
+  memos?: Record<string, string>;
   items: Item[]; course?: Course; color: Color;
   /** séance de plusieurs fichiers : le cours et le camp de chaque erreur (d'après sa clé) */
   resolve?: (key: string) => { course: Course; color: Color } | null;
@@ -84,6 +86,7 @@ export function MistakeTrainer({ items, course: defaultCourse, color: defaultCol
 
   const { item } = cur;
   const ply = sans.length;
+  const memo = memos?.[memoKey(item.key.split("|")[0]!, item.before)];
   const expectedUci = (() => { try { const m = new Chess(pos.fen).move(item.expected[0]!); return { from: m.from, to: m.to }; } catch { return null; } })();
   const note = state === "ok" && course ? nodeAfter(course, [...sans, tried ?? item.expected[0]!])?.c : undefined;
 
@@ -120,6 +123,7 @@ export function MistakeTrainer({ items, course: defaultCourse, color: defaultCol
   );
   return (
     <FocusShell progress={progress / 100} onExit={onDone} board={board} flash={state === "wrong" ? "bad" : state === "ok" ? "ok" : null}
+      hint={state === "wrong" && memo ? <><b className="text-gold">📝 Ton pense-bête :</b> {memo}</> : null}
       controls={state === "ok" ? <FocusBtn primary label="Position suivante" onClick={next}>▶▶</FocusBtn> : null}
       panel={<>
         <div className="panel p-4">

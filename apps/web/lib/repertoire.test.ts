@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import type { RepertoireGame } from "@chessarena/shared";
-import { activityOf, bestStreakOf, curveOf, mergeDocs, recordTest, forecastOf, masteryOf, topMistakes, compareStudyOrder, migrateGrown, mistakesOf, recordDrillMistake, streakOf, todayOf, pickNewLines, reviewMistake, syncMistakes, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
+import { activityOf, bestStreakOf, curveOf, mergeDocs, recordTest, memoKey, setMemo, forecastOf, masteryOf, topMistakes, compareStudyOrder, migrateGrown, mistakesOf, recordDrillMistake, streakOf, todayOf, pickNewLines, reviewMistake, syncMistakes, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
 
 const g = (pgn: string, color: "w" | "b", outcome: RepertoireGame["outcome"], i = 0): RepertoireGame => ({
   gameId: `g${i}-${pgn.length}`, endedAt: new Date(2026, 10, 1 + i).toISOString(), color, opponent: "papa", outcome, timeControl: "blitz_3_0", pgn,
@@ -295,5 +295,20 @@ describe("rappel : abonnements de plusieurs appareils", () => {
     // désactivé ici ensuite : on garde ce choix, l'autre appareil reste abonné
     const off = { ...m, reminder: { ...m.reminder!, on: false } };
     expect(mergeDocs(off, m, m).reminder!.on).toBe(false);
+  });
+});
+
+describe("pense-bêtes", () => {
+  it("s'écrivent, s'effacent et se fusionnent entre appareils", () => {
+    const k = memoKey("base-a", ["e4", "c5"]);
+    expect(k).toBe("base-a|e4 c5");
+    let doc = setMemo(emptyDoc(), k, "  attention   au clouage  ");
+    expect(doc.memos).toEqual({ [k]: "attention au clouage" });
+    const other = setMemo(emptyDoc(), memoKey("base-a", ["d4"]), "Fg5 d'abord");
+    const m = mergeDocs(doc, other, emptyDoc());
+    expect(Object.keys(m.memos!).sort()).toEqual(["base-a|d4", k]);
+    doc = setMemo(m, k, "");
+    expect(doc.memos![k]).toBeUndefined();
+    expect(mergeDocs(doc, m, m).memos![k]).toBeUndefined();
   });
 });

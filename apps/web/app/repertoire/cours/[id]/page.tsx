@@ -8,13 +8,14 @@ import { StaticBoard } from "../../../../components/StaticBoard";
 import { CourseGames } from "../../../../components/CourseGames";
 import { LineDrill } from "../../../../components/LineDrill";
 import { MistakeTrainer } from "../../../../components/MistakeTrainer";
+import { MemoEditor } from "../../../../components/MemoEditor";
 import { CourseEngine } from "../../../../components/CourseEngine";
 import { loadModels, ModelGames, type CourseModels } from "../../../../components/ModelGames";
 import { MasterTable } from "../../../../components/MasterTable";
 import { RefGames } from "../../../../components/MasterExplorer";
 import { Chess } from "chess.js";
 import { useSettings } from "../../../../lib/settings";
-import { asDoc, compareStudyOrder, emptyDoc, LINE_MASTERED, migrateGrown, MISTAKE_MASTERED, mistakesOf, pickNewLines, syncMistakes, type RepertoireDoc } from "../../../../lib/repertoire";
+import { asDoc, compareStudyOrder, emptyDoc, LINE_MASTERED, memoKey, migrateGrown, setMemo, MISTAKE_MASTERED, mistakesOf, pickNewLines, syncMistakes, type RepertoireDoc } from "../../../../lib/repertoire";
 import { loadMasterMeta, masterEval, masterMoves, scoreFor, type MasterMeta, type MasterMove } from "../../../../lib/masterDb";
 import { asBases, baseOpening, baseToCourse, isGenericName, BASE_LIMITS } from "../../../../lib/bases";
 import { loadOpeningBook } from "../../../../lib/openingBook";
@@ -626,6 +627,7 @@ function CourseView() {
                   {node.c && <p className="mt-1 font-serif text-[15px] leading-relaxed">{node.c}</p>}
                 </div>
               )}
+              {!game && docReady && <MemoEditor key={`${course.id}|${sans.join(" ")}`} value={doc.memos?.[memoKey(course.id, sans)]} onSave={(t) => update((d) => setMemo(d, memoKey(course.id, sans), t))} compact={!doc.memos?.[memoKey(course.id, sans)]} />}
               <section className="panel max-h-[70dvh] overflow-y-auto p-3 font-serif text-[15px] leading-relaxed lg:max-h-[calc(100dvh_-_260px)]" aria-label="Texte du cours">
                 {rootPath.length > 0 && <p className="mb-2 text-sm text-muted">{sansAt(course.tree, rootPath).map((s, i) => `${moveNumber(i, i === 0)}${frSan(s)}`).join(" ")}</p>}
                 {game
@@ -754,7 +756,7 @@ function CourseView() {
             </details>
           </section>
         )}
-        {tab === "erreurs" && mistOn && <MistakeTrainer key={mistOn.map((m) => m.key).join(",")} items={mistOn} course={course} color={side} update={update} onDone={() => setMistOn(null)} />}
+        {tab === "erreurs" && mistOn && <MistakeTrainer memos={doc?.memos} key={mistOn.map((m) => m.key).join(",")} items={mistOn} course={course} color={side} update={update} onDone={() => setMistOn(null)} />}
         {tab === "erreurs" && !mistOn && (
           <section className="flex flex-col gap-3">
             <div className="panel flex flex-col gap-3 p-4 sm:p-5">

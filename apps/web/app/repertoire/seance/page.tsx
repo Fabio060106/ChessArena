@@ -85,7 +85,7 @@ export default function SeancePage() {
   const reviewNow = () => { if (!doc) return; const errors = files.flatMap((f) => mistakesOf(doc, f.course.id).due); setPlan((p) => (p ? { ...p, errors } : p)); setPhase(errors.length ? "errors" : plan?.tactics.length ? "tactics" : "done"); };
 
   if (plan && phase === "errors") {
-    return <main className="arena-app"><MistakeTrainer key={`e-${plan.errors.length}`} items={plan.errors} color="w" resolve={resolve} update={update} autoFinish onDone={() => (plan.lines.length ? setPhase("lines") : afterLines())} /></main>;
+    return <main className="arena-app"><MistakeTrainer memos={doc?.memos} key={`e-${plan.errors.length}`} items={plan.errors} color="w" resolve={resolve} update={update} autoFinish onDone={() => (plan.lines.length ? setPhase("lines") : afterLines())} /></main>;
   }
   if (plan && phase === "tactics" && doc) {
     return <main className="arena-app"><TacticTrainer items={plan.tactics} update={update} onDone={() => setPhase("done")} /></main>;

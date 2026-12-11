@@ -4,9 +4,10 @@ import { Chess } from "chess.js";
 import type { Color } from "@chessarena/shared";
 import { GameBoard } from "./GameBoard";
 import { FocusBtn, FocusShell } from "./FocusShell";
+import { MemoEditor } from "./MemoEditor";
 import { useSettings } from "../lib/settings";
 import { sanSound, sound } from "../lib/sound";
-import { drillOrder, drillStart, recordDrillMistake, goalOf, reviewLine, START, streakOf, todayOf, turnOf, type RepertoireDoc } from "../lib/repertoire";
+import { drillOrder, drillStart, recordDrillMistake, goalOf, memoKey, reviewLine, setMemo, START, streakOf, todayOf, turnOf, type RepertoireDoc } from "../lib/repertoire";
 
 function playSan(fen: string, san: string): { fen: string; uci: string } | null {
   try {
@@ -53,7 +54,7 @@ export function LineDrill({ lines, context, color: defaultColor, doc, update, on
   const [wrong, setWrong] = useState<string | null>(null);
   // tes erreurs de la séance : mises en avant (compteur, flèche rouge de ton coup), gardées en mémoire (« Tes erreurs »)
   const [tried, setTried] = useState<{ from: string; to: string } | null>(null);
-  const [mistakes, setMistakes] = useState<Array<{ name: string; ply: number; played: string; expected: string }>>([]);
+  const [mistakes, setMistakes] = useState<Array<{ name: string; ply: number; played: string; expected: string; key: string }>>([]);
   const [stopped, setStopped] = useState(false);
   // enchaîner : la ligne suivante se lance dès qu'une ligne est terminée (réglage gardé sur l'appareil)
   const [chain, setChainState] = useState(true);
@@ -169,7 +170,7 @@ export function LineDrill({ lines, context, color: defaultColor, doc, update, on
     setFirstMiss((m) => m ?? ply);
     setWrong(expected.san);
     setTried(at ?? null);
-    setMistakes((l) => [...l, { name: cur.name, ply, played, expected: expected.san! }]);
+    setMistakes((l) => [...l, { name: cur.name, ply, played, expected: expected.san!, key: memoKey(cur.rep, sans.slice(0, ply)) }]);
     update((d) => recordDrillMistake(d, cur.rep, sans.slice(0, ply), played, expected.san!));
   };
   const onMove = (from: string, to: string) => {
@@ -225,9 +226,10 @@ export function LineDrill({ lines, context, color: defaultColor, doc, update, on
           <p className="text-center text-sm"><b className="text-danger">{mistakes.length} erreur{mistakes.length > 1 ? "s" : ""}</b> pendant cette séance. Elles sont gardées dans « Tes erreurs » : revois-les maintenant pour qu&apos;elles ne reviennent plus.</p>
           <ul className="flex flex-col gap-1 text-sm">
             {mistakes.slice(-8).map((m, i) => (
-              <li key={i} className="rounded-lg bg-danger/10 px-2.5 py-1.5">
-                {m.played ? <>Tu as joué <b className="text-danger line-through decoration-2">{moveLabel(m.ply, m.played)}</b></> : <>Tu as oublié</>} → le coup était <b className="text-win">{moveLabel(m.ply, m.expected)}</b>
+              <li key={i} className="flex flex-col gap-1 rounded-lg bg-danger/10 px-2.5 py-1.5">
+                <span>{m.played ? <>Tu as joué <b className="text-danger line-through decoration-2">{moveLabel(m.ply, m.played)}</b></> : <>Tu as oublié</>} → le coup était <b className="text-win">{moveLabel(m.ply, m.expected)}</b></span>
                 <span className="block truncate text-xs text-muted">{m.name}</span>
+                <MemoEditor compact value={doc.memos?.[m.key]} onSave={(t) => update((d) => setMemo(d, m.key, t))} label="Un pense-bête pour la prochaine fois" />
               </li>
             ))}
           </ul>
@@ -246,7 +248,7 @@ export function LineDrill({ lines, context, color: defaultColor, doc, update, on
   return (
     <FocusShell progress={(idx + (phase === "end" ? 1 : 0)) / Math.max(1, order.length)} onExit={() => (mistakes.length && !stopped ? setStopped(true) : onDone())} board={board} controls={controls} overlay={overlay} flash={flash}
       errors={mistakes.length} flashKey={errors}
-      hint={!hintOn ? null : phase === "read" && tips.read ? <>Nouvelle ligne : regarde-la se jouer, puis appuie sur <b className="text-neon">À moi</b> pour la rejouer de mémoire.</> : phase === "play" && tips.play && !wrong ? <>À toi : joue tes coups de mémoire, l&apos;adversaire répond tout seul. Trou de mémoire ? <b>?</b> te montre le coup.</> : null}
+      hint={wrong && cur && doc.memos?.[memoKey(cur.rep, sans.slice(0, ply))] ? <><b className="text-gold">📝 Ton pense-bête :</b> {doc.memos[memoKey(cur.rep, sans.slice(0, ply))]}</> : !hintOn ? null : phase === "read" && tips.read ? <>Nouvelle ligne : regarde-la se jouer, puis appuie sur <b className="text-neon">À moi</b> pour la rejouer de mémoire.</> : phase === "play" && tips.play && !wrong ? <>À toi : joue tes coups de mémoire, l&apos;adversaire répond tout seul. Trou de mémoire ? <b>?</b> te montre le coup.</> : null}
       onHint={() => seenTip(phase === "read" ? "r" : "p")}
       panel={<>
         <div className="panel p-3">
