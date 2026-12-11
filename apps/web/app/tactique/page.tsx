@@ -126,12 +126,12 @@ export default function TactiquePage() {
           </div>
         ) : (
           <>
-            <section className="panel flex flex-wrap items-center gap-4 p-5" aria-label="Ta séance">
+            <section className="panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center" aria-label="Ta séance">
               <div className="min-w-0 flex-1">
-                <p className="font-display text-3xl font-bold tabular">{t.due.length ? <><span className="text-neon">{t.due.length}</span> position{t.due.length > 1 ? "s" : ""} à revoir</> : t.all.length ? "Tout est revu ✓" : scan ? "Analyse en cours…" : "Aucune faute trouvée"}</p>
+                <p className="font-display text-2xl font-bold tabular sm:text-3xl">{t.due.length ? <><span className="text-neon">{t.due.length}</span> position{t.due.length > 1 ? "s" : ""} à revoir</> : t.all.length ? "Tout est revu ✓" : scan ? "Analyse en cours…" : "Aucune faute trouvée"}</p>
                 <p className="text-sm text-muted">{t.all.length ? `${plural(t.all.length, "exercice")} tiré${t.all.length > 1 ? "s" : ""} de ${plural(scanned, "partie")} · ${t.mastered} maîtrisé${t.mastered > 1 ? "s" : ""}` : `${plural(scanned, "partie")} analysée${scanned > 1 ? "s" : ""} sur ${games.length}`}{!t.due.length && t.all.length ? " · reviens demain, ou rejoue n'importe quelle position ci-dessous." : ""}</p>
               </div>
-              {t.due.length > 0 && <button type="button" onClick={() => setTraining(t.due)} className="neon-btn rounded-xl px-6 py-3 text-base font-semibold">▶ S&apos;entraîner</button>}
+              {t.due.length > 0 && <button type="button" onClick={() => setTraining(t.due)} className="neon-btn w-full rounded-xl px-6 py-3 text-base font-semibold sm:w-auto">▶ S&apos;entraîner</button>}
             </section>
 
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted" role="status">
