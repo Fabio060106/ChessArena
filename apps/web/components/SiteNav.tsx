@@ -125,21 +125,21 @@ export function SiteNav({ active }: { active?: (typeof LINKS)[number][0] }) {
         {LINKS.filter(([h]) => !isTraining(h) || h === "/entrainement").map(([href, label]) => href === "/entrainement" ? (
           <li key={href}>
             <button type="button" aria-expanded={!!train} aria-haspopup="menu" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setTrain(train ? null : { left: r.left, top: r.bottom + 4 }); }}
-              className={`flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold ${active && isTraining(active) ? "bg-surface-2 text-text ring-1 ring-neon/40" : "text-muted hover:bg-surface-2 hover:text-text"}`}>
+              className={`flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold xl:px-2.5 ${active && isTraining(active) ? "bg-surface-2 text-text ring-1 ring-neon/40" : "text-muted hover:bg-surface-2 hover:text-text"}`}>
               Entraînement <span aria-hidden className="text-[10px]">▾</span>
             </button>
           </li>
         ) : (
           <li key={href}>
             <a href={href} aria-current={active === href ? "page" : undefined}
-              className={`block whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold ${active === href ? "bg-surface-2 text-text ring-1 ring-neon/40" : "text-muted hover:bg-surface-2 hover:text-text"}`}>
+              className={`block whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold xl:px-2.5 ${active === href ? "bg-surface-2 text-text ring-1 ring-neon/40" : "text-muted hover:bg-surface-2 hover:text-text"}`}>
               {label}
             </a>
           </li>
         ))}
         <li><SearchButton /></li>
-        <li><ThemeToggle /></li>
-        <li><AppearanceButton /></li>
+        <li><ThemeToggle compact /></li>
+        <li><AppearanceButton compact /></li>
       </ul>
       {train && (
         <div className="fixed inset-0 z-[90] hidden sm:block" onClick={() => setTrain(null)}>

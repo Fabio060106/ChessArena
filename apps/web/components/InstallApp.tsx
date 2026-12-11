@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { calmPage, INSTALL_KEY, isIos, readInstall, shouldOffer, type InstallState } from "../lib/install";
+import { useEffect, useRef, useState } from "react";
+import { calmPage, dismiss, INSTALL_KEY, isIos, markShown, readInstall, shouldOffer, type InstallState } from "../lib/install";
 
 type BIP = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 declare global { interface Window { __bip?: BIP | null } }
@@ -91,7 +91,10 @@ export function InstallBanner() {
     store(next);
     setShow(calmPage(window.location.pathname) && shouldOffer(next));
   }, []);
-  const later = () => { store({ ...load(), dismissedAt: Date.now() }); setShow(false); };
+  const later = () => { store(dismiss(load())); setShow(false); };
+  // un affichage compté par page (au 3e sans réponse, le bandeau se met en pause)
+  const counted = useRef(false);
+  useEffect(() => { if (show && kind && !counted.current) { counted.current = true; store(markShown(load())); } }, [show, kind]);
   return (
     <>
       {show && kind && (

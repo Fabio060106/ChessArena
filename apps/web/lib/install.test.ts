@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calmPage, isIos, readInstall, shouldOffer } from "./install";
+import { calmPage, dismiss, isIos, markShown, readInstall, shouldOffer } from "./install";
 
 describe("installer l'application", () => {
   it("reconnaît l'iPhone et l'iPad récent", () => {
@@ -26,5 +26,15 @@ describe("installer l'application", () => {
     expect(shouldOffer({ views: 9, installed: true }, now)).toBe(false);
     expect(readInstall("pas du json")).toEqual({ views: 0 });
     expect(readInstall('{"views":3,"dismissedAt":5}')).toEqual({ views: 3, dismissedAt: 5 });
+  });
+  it("ne harcèle pas : 3 affichages sans réponse, puis pause", () => {
+    const now = Date.parse("2026-12-12T10:00:00Z");
+    let s = { views: 2 };
+    s = markShown(s, now); s = markShown(s, now);
+    expect(shouldOffer({ ...s, views: 4 }, now)).toBe(true);
+    s = markShown(s, now);
+    expect(shouldOffer({ ...s, views: 5 }, now + 864e5)).toBe(false);
+    expect(shouldOffer({ ...s, views: 5 }, now + 15 * 864e5)).toBe(true);
+    expect(dismiss({ views: 3, shown: 2 }, now)).toEqual({ views: 3, shown: 0, dismissedAt: now });
   });
 });

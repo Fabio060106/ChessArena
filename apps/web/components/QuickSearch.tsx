@@ -99,8 +99,8 @@ export function SearchButton() {
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)), []);
   return (
     <button type="button" onClick={openQuickSearch} title="Rechercher (Ctrl K ou /)" aria-label="Rechercher"
-      className="flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-text">
-      🔍 <kbd className="rounded border border-line px-1 font-mono text-[10px]">{mac ? "⌘K" : "Ctrl K"}</kbd>
+      className="flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-text xl:px-2.5">
+      🔍 <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] xl:inline">{mac ? "⌘K" : "Ctrl K"}</kbd>
     </button>
   );
 }

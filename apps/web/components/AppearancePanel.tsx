@@ -11,13 +11,13 @@ import { PieceSvg } from "./Pieces";
 const PREVIEW_FEN = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4";
 
 /** Bouton « 🎨 Apparence » : ouvre le panneau de personnalisation. */
-export function AppearanceButton({ className = "" }: { className?: string }) {
+export function AppearanceButton({ className = "", compact = false }: { className?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} title="Échiquier, pièces et couleurs"
+      <button type="button" onClick={() => setOpen(true)} title="Échiquier, pièces et couleurs" aria-label="Apparence : échiquier, pièces et couleurs"
         className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-text ${className}`}>
-        🎨 Apparence
+        🎨<span className={compact ? "hidden xl:inline" : ""}> Apparence</span>
       </button>
       {open && <AppearancePanel onClose={() => setOpen(false)} />}
     </>
