@@ -45,6 +45,8 @@ export interface GameRepository {
   listImportedGames(userId: string, limit: number): Promise<ImportedGame[]>;
   deleteImportedGames(userId: string, source?: "lichess" | "pgn"): Promise<number>;
   saveRepertoire(userId: string, data: unknown): Promise<{ updatedAt: string }>;
+  /** rappel quotidien : les joueurs qui l'ont activé (réglage et jours d'entraînement, tirés de leur progression) */
+  listReminders(): Promise<Array<{ userId: string; reminder: unknown; days: unknown }>>;
   getBases(userId: string): Promise<{ data: unknown; updatedAt: string } | null>;
   saveBases(userId: string, data: unknown): Promise<{ updatedAt: string }>;
   /** Réglages du joueur (apparence, son) : petits, retrouvés sur tous ses appareils. */
@@ -367,6 +369,12 @@ export class PgGameRepository implements GameRepository {
     return row ? { data: row.data, updatedAt: row.updated_at.toISOString() } : null;
   }
 
+  async listReminders(): Promise<Array<{ userId: string; reminder: unknown; days: unknown }>> {
+    const r = await this.pool.query<{ user_id: string; r: unknown; d: unknown }>(
+      "SELECT user_id, data->'reminder' AS r, data->'days' AS d FROM user_repertoire WHERE data ? 'reminder' AND (data->'reminder'->>'on') = 'true' LIMIT 20000");
+    return r.rows.map((x) => ({ userId: x.user_id, reminder: x.r, days: x.d }));
+  }
+
   async getBases(userId: string): Promise<{ data: unknown; updatedAt: string } | null> {
     const r = await this.pool.query<{ data: unknown; updated_at: Date }>("SELECT data, updated_at FROM user_bases WHERE user_id = $1", [userId]);
     const row = r.rows[0];
@@ -553,6 +561,14 @@ export class InMemoryGameRepository implements GameRepository {
   }
 
   private repertoires = new Map<string, { data: unknown; updatedAt: string }>();
+  async listReminders(): Promise<Array<{ userId: string; reminder: unknown; days: unknown }>> {
+    const out: Array<{ userId: string; reminder: unknown; days: unknown }> = [];
+    for (const [userId, { data }] of this.repertoires) {
+      const d = data as { reminder?: { on?: unknown }; days?: unknown } | null;
+      if (d?.reminder && d.reminder.on === true) out.push({ userId, reminder: d.reminder, days: d.days ?? [] });
+    }
+    return out;
+  }
   async getRepertoire(userId: string): Promise<{ data: unknown; updatedAt: string } | null> {
     return this.repertoires.get(userId) ?? null;
   }

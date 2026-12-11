@@ -493,6 +493,21 @@ describe("comptes via HTTP (jeton de service du serveur web)", () => {
   });
 });
 
+describe("rappel quotidien : liste pour la tâche du soir (jeton de service)", () => {
+  it("ne rend que les joueurs qui l'ont activé, et seulement au serveur web", async () => {
+    const svc = jwt.sign({ sub: "web" }, SECRET, { audience: "chessarena-auth-service", expiresIn: 60 });
+    const put = (who: string, data: unknown) => fetch(`${url}/account/repertoire`, { method: "PUT", headers: { authorization: `Bearer ${token({ sub: who })}`, "content-type": "application/json" }, body: JSON.stringify({ data }) });
+    expect((await put("rap-on", { v: 1, days: ["2026-12-10"], reminder: { on: true, tz: "Europe/Paris", subs: {} } })).status).toBe(200);
+    expect((await put("rap-off", { v: 1, reminder: { on: false, tz: "Europe/Paris", subs: {} } })).status).toBe(200);
+    const r = await fetch(`${url}/auth/reminders`, { method: "POST", headers: { authorization: `Bearer ${svc}`, "content-type": "application/json" }, body: "{}" });
+    const users = ((await r.json()) as { users: Array<{ userId: string; days: unknown }> }).users;
+    expect(users.find((u) => u.userId === "rap-on")).toMatchObject({ days: ["2026-12-10"] });
+    expect(users.some((u) => u.userId === "rap-off")).toBe(false);
+    expect((await fetch(`${url}/auth/reminders`, { method: "POST", headers: { authorization: `Bearer ${token({ sub: "rap-on" })}` }, body: "{}" })).status).toBe(401);
+    await new Promise((r) => setTimeout(r, 1500)); // le limiteur par IP se recharge
+  });
+});
+
 describe("organisateur : codes de réinitialisation, signalements et chat coupé", () => {
   const svc = () => jwt.sign({ sub: "web" }, SECRET, { audience: "chessarena-auth-service", expiresIn: 60 });
   const post = (path: string, body: unknown) => fetch(`${url}${path}`, {

@@ -5,6 +5,7 @@ import type { RepertoireGame } from "@chessarena/shared";
 import { PageHeader } from "../../components/PageHeader";
 import { StaticBoard } from "../../components/StaticBoard";
 import { TacticTrainer } from "../../components/TacticTrainer";
+import { ReminderToggle } from "../../components/ReminderToggle";
 import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
 import { addTactics, TACTIC_MASTERED, tacticThemes, tacticsOf, weakThemes, type TacticCard, type Theme } from "../../lib/tactics";
 import { scanGame } from "../../lib/tacticScan";
@@ -148,7 +149,7 @@ export default function TactiquePage() {
       <PageHeader title="Tactique" active="/tactique" />
       <div className="mx-auto flex max-w-[1100px] flex-col gap-5 px-3 sm:px-5">
         <div>
-          <h1 className="font-display text-2xl font-bold">Tactique</h1>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="font-display text-2xl font-bold">Tactique</h1>{doc && <ReminderToggle doc={doc} onSaved={(d) => { base.current = d; setDoc(d); }} />}</div>
           <p className="text-sm text-muted">Uniquement tes parties jouées sur ChessAurum : chaque position où tu as fauté devient un exercice. Trouve le coup que tu n&apos;as pas vu ; le site te le redemande jusqu&apos;à ce que le réflexe soit acquis.</p>
         </div>
 

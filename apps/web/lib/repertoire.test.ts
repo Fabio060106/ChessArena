@@ -283,3 +283,17 @@ describe("fusion entre appareils", () => {
     expect(mergeDocs(m, m, m)).toBe(m);
   });
 });
+
+describe("rappel : abonnements de plusieurs appareils", () => {
+  it("le téléphone et l'ordinateur gardent chacun leur abonnement", () => {
+    const sub = (e: string) => ({ endpoint: `https://push.example/${e}`, keys: { p256dh: "k", auth: "a" } });
+    const base = emptyDoc();
+    const pc = { ...base, reminder: { on: true, tz: "Europe/Paris", subs: { pc: sub("pc") } } };
+    const tel = { ...base, reminder: { on: true, tz: "Europe/Paris", subs: { tel: sub("tel") } } };
+    const m = mergeDocs(pc, tel, base);
+    expect(Object.keys(m.reminder!.subs).sort()).toEqual(["pc", "tel"]);
+    // désactivé ici ensuite : on garde ce choix, l'autre appareil reste abonné
+    const off = { ...m, reminder: { ...m.reminder!, on: false } };
+    expect(mergeDocs(off, m, m).reminder!.on).toBe(false);
+  });
+});

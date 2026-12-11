@@ -5,6 +5,7 @@ import type { BasesDoc, Color } from "@chessarena/shared";
 import { PageHeader } from "../../components/PageHeader";
 import { BasesManager } from "../../components/BasesManager";
 import { RepertoireTabs } from "../../components/RepertoireTabs";
+import { ReminderToggle } from "../../components/ReminderToggle";
 import { asBases } from "../../lib/bases";
 import { asDoc, goalOf, GOALS, LINE_MASTERED, progressOf, streakOf, type RepertoireDoc } from "../../lib/repertoire";
 import { filesOf, nextToLearn } from "../../lib/files";
@@ -111,6 +112,7 @@ export default function RepertoirePage() {
                       </span>
                     )}
                   </span>
+                  <ReminderToggle doc={doc} onSaved={setDoc} />
                 </div>
               ); })()}
             </div>

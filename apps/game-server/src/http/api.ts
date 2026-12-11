@@ -104,6 +104,9 @@ export interface ApiDeps {
   parseRelaySource?: (raw: string) => { source: "lcc" | "lichess"; id: string; round: number } | null;
 }
 
+/** dernier envoi du rappel quotidien (au plus un par jour) */
+let remindersAt = 0;
+
 class HttpError extends Error {
   constructor(readonly status: number, readonly code: string) { super(code); }
 }
@@ -248,6 +251,15 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
         }
         if (url.pathname === "/auth/password/reset") {
           send(200, await accounts.resetWithCode({ pseudo: str(b.pseudo), code: str(b.code), password: str(b.password), clientIp }));
+          return true;
+        }
+        // ─── rappel quotidien : le serveur web (tâche planifiée du soir) récupère les joueurs qui l'ont activé ───
+        if (url.pathname === "/auth/reminders") {
+          // une fois par jour au plus : un appel répété (ou usurpé) n'envoie pas une deuxième notification
+          const t = Date.now();
+          if (t - remindersAt < 12 * 3_600_000) { send(200, { users: [], skipped: "TOO_SOON" }); return true; }
+          remindersAt = t;
+          send(200, { users: await need(d.repo).listReminders() });
           return true;
         }
         // ─── organisateur (le serveur web transmet le pseudo connecté dans `by`) ───

@@ -1,5 +1,6 @@
 import { Chess } from "chess.js";
 import type { TacticCard } from "./tactics";
+import type { ReminderSettings } from "./reminders";
 import type { Color, RepertoireGame } from "@chessarena/shared";
 import { classify, winPct, type MoveMark } from "./engine";
 
@@ -121,6 +122,8 @@ export interface RepertoireDoc {
   tactics?: Record<string, TacticCard>;
   /** parties déjà analysées pour la tactique */
   tscan?: string[];
+  /** rappel quotidien du soir : activé, fuseau horaire, abonnements aux notifications (un par appareil) */
+  reminder?: ReminderSettings;
   /** tes changements sur les cours tout faits : variantes promues ou retirées (par id de cours) */
   edits?: Record<string, { promote?: string[]; hide?: string[] }>;
 }
@@ -129,7 +132,7 @@ export const emptyDoc = (): RepertoireDoc => ({ v: 1, evals: {}, choices: {}, ca
 export function asDoc(x: unknown): RepertoireDoc {
   const d = x as Partial<RepertoireDoc> | null;
   if (!d || d.v !== 1) return emptyDoc();
-  return { v: 1, evals: d.evals ?? {}, choices: d.choices ?? {}, cards: d.cards ?? {}, drills: d.drills ?? {}, refs: d.refs ?? {}, mistakes: d.mistakes ?? {}, ...(d.edits ? { edits: d.edits } : {}), ...(Array.isArray(d.days) ? { days: d.days.filter((x): x is string => typeof x === "string") } : {}), ...(d.log && typeof d.log === "object" && !Array.isArray(d.log) ? { log: d.log } : {}), ...(Array.isArray(d.tests) ? { tests: d.tests } : {}), ...(typeof d.goal === "number" && d.goal > 0 ? { goal: d.goal } : {}), ...(d.tactics && typeof d.tactics === "object" && !Array.isArray(d.tactics) ? { tactics: d.tactics } : {}), ...(Array.isArray(d.tscan) ? { tscan: d.tscan.filter((x): x is string => typeof x === "string") } : {}) };
+  return { v: 1, evals: d.evals ?? {}, choices: d.choices ?? {}, cards: d.cards ?? {}, drills: d.drills ?? {}, refs: d.refs ?? {}, mistakes: d.mistakes ?? {}, ...(d.edits ? { edits: d.edits } : {}), ...(Array.isArray(d.days) ? { days: d.days.filter((x): x is string => typeof x === "string") } : {}), ...(d.log && typeof d.log === "object" && !Array.isArray(d.log) ? { log: d.log } : {}), ...(Array.isArray(d.tests) ? { tests: d.tests } : {}), ...(typeof d.goal === "number" && d.goal > 0 ? { goal: d.goal } : {}), ...(d.tactics && typeof d.tactics === "object" && !Array.isArray(d.tactics) ? { tactics: d.tactics } : {}), ...(Array.isArray(d.tscan) ? { tscan: d.tscan.filter((x): x is string => typeof x === "string") } : {}), ...(d.reminder && typeof d.reminder === "object" && typeof d.reminder.on === "boolean" ? { reminder: { on: d.reminder.on, tz: typeof d.reminder.tz === "string" ? d.reminder.tz : "Europe/Paris", subs: d.reminder.subs && typeof d.reminder.subs === "object" ? d.reminder.subs : {} } } : {}) };
 }
 
 const POINTS = { win: 1, draw: 0.5, loss: 0 } as const;
@@ -719,9 +722,18 @@ export function mergeDocs(mine: RepertoireDoc, remote: RepertoireDoc, base: Repe
   const extraT = (remote.tests ?? []).filter((x) => !seenT.has(x.d));
   const tests = extraT.length ? [...(mine.tests ?? []), ...extraT].sort((a, b) => a.d.localeCompare(b.d)).slice(-30) : mine.tests;
   if (extraT.length) changed = true;
+  // le rappel : abonnements de chaque appareil fusionnés ; activé/fuseau : ce que tu viens de changer ici, sinon l'autre côté
+  let reminder = mine.reminder;
+  if (remote.reminder) {
+    const subs = map(mine.reminder?.subs, remote.reminder.subs, base?.reminder?.subs) ?? {};
+    const mineChanged = !same({ on: mine.reminder?.on, tz: mine.reminder?.tz }, { on: base?.reminder?.on, tz: base?.reminder?.tz });
+    const head = mine.reminder && (mineChanged || !base?.reminder) ? mine.reminder : remote.reminder;
+    const next = { on: head.on, tz: head.tz, subs };
+    if (!same(next, mine.reminder)) { reminder = next; changed = true; }
+  }
   // l'objectif : celui que tu viens de choisir ici, sinon celui choisi ailleurs
   const goal = mine.goal !== base?.goal ? mine.goal : remote.goal ?? mine.goal;
   if (goal !== mine.goal) changed = true;
   if (!changed) return mine;
-  return { ...mine, ...(drills ? { drills } : {}), ...(mistakes ? { mistakes } : {}), cards: cards ?? {}, evals: evals ?? {}, choices: choices ?? {}, ...(edits ? { edits } : {}), ...(tactics ? { tactics } : {}), ...(tscan.length ? { tscan: tscan.slice(-600) } : {}), ...(log ? { log } : {}), ...(days.length ? { days } : {}), ...(tests ? { tests } : {}), ...(goal !== undefined ? { goal } : {}) };
+  return { ...mine, ...(drills ? { drills } : {}), ...(mistakes ? { mistakes } : {}), cards: cards ?? {}, evals: evals ?? {}, choices: choices ?? {}, ...(edits ? { edits } : {}), ...(tactics ? { tactics } : {}), ...(reminder ? { reminder } : {}), ...(tscan.length ? { tscan: tscan.slice(-600) } : {}), ...(log ? { log } : {}), ...(days.length ? { days } : {}), ...(tests ? { tests } : {}), ...(goal !== undefined ? { goal } : {}) };
 }
