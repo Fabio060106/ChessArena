@@ -21,7 +21,7 @@ import { loadOpeningBook } from "../../../../lib/openingBook";
 import type { BasesDoc, UserBase } from "@chessarena/shared";
 import { isStale, saveBases, syncBase } from "../../../../lib/lichessSync";
 import { getJson, putJson } from "../../../../lib/fetchRetry";
-import { applyEdits, branchDepth, promoteAt, removeAt, arrowsAt, chapters, courseLines, courseMistakes, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
+import { applyEdits, branchDepth, promoteAt, removeAt, arrowsAt, chapters, courseLines, searchMoves, courseMistakes, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
 
 /**
  * Cours de répertoire « comme un livre » : l'arbre complet des variantes avec les signes et les commentaires du coach,
@@ -350,6 +350,10 @@ function CourseView() {
   const maxPly = personal && cap > 0 ? (course?.side === "w" ? 2 * cap - 1 : 2 * cap) : undefined;
   const lines = useMemo(() => (course ? courseLines(course, lv, maxPly) : []), [course, lv, maxPly]);
   const chaps = useMemo(() => (course ? chapters(course, lv) : []), [course, lv]);
+  // chercher un coup dans tout le fichier (« Fg5 », « 6.Fg5 », « Cxd4 Cf6 »)
+  const [query, setQuery] = useState("");
+  const allLines = useMemo(() => (course && query.trim() ? courseLines(course, lv) : []), [course, lv, query]);
+  const found = useMemo(() => searchMoves(allLines, query), [allLines, query]);
   const drillLines = useMemo(() => {
     const chosen = drillCustom ? drillCustom.lines : drillChapter === "all" ? lines : drillChapter === "erreurs" ? lines.filter((l) => { const d = doc.drills?.[l.key]; return !!d && d.streak === 0 && d.fail > 0; }) : lines.filter((l) => { const c = chaps.find((x) => x.title === drillChapter); return c && c.path.every((v, i) => l.path[i] === v); });
     return chosen.map((l) => ({ key: l.key, rep: course?.id ?? "", name: l.name, moves: l.moves, note: personal ? "" : l.note }));
@@ -573,6 +577,25 @@ function CourseView() {
                 <Chip on={!chapter} onClick={() => { setChapter(null); setPath([]); }}>Tout le cours</Chip>
                 {chaps.map((c) => <Chip key={c.title} on={chapter?.join() === c.path.join()} onClick={() => { setChapter(c.path); setPath(c.path); }}>{c.title} <span className="font-normal opacity-70">{c.lines}</span></Chip>)}
               </div>
+              {!game && (
+                <div className="relative">
+                  <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && found[0]) { setChapter(null); setPath(found[0].path); setQuery(""); } else if (e.key === "Escape") setQuery(""); }}
+                    placeholder="Chercher un coup : Fg5, 6.Fg5, Cxd4 Cf6…" aria-label="Chercher un coup dans le fichier"
+                    className="w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-neon/60" />
+                  {query.trim() && (
+                    <ul className="absolute inset-x-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-2xl" role="listbox" aria-label="Positions trouvées">
+                      {found.length ? found.map((f) => (
+                        <li key={f.path.join(".")}>
+                          <button type="button" role="option" aria-selected={false} onClick={() => { setChapter(null); setPath(f.path); setQuery(""); }} className="flex w-full items-baseline justify-between gap-3 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-surface-2">
+                            <span className="min-w-0 truncate font-serif">{f.sans.length > 6 ? "… " : ""}{f.sans.slice(-6).map((m, i, a) => { const ply = f.sans.length - a.length + i; return `${ply % 2 === 0 || i === 0 ? moveNumber(ply, true) : ""}${frSan(m)}`; }).join(" ")}</span>
+                            <span className="shrink-0 text-xs text-muted">{f.count} ligne{f.count > 1 ? "s" : ""}</span>
+                          </button>
+                        </li>
+                      )) : <li className="px-2.5 py-2 text-sm text-muted">Aucune position avec « {query.trim()} » dans ce fichier.</li>}
+                    </ul>
+                  )}
+                </div>
+              )}
               {node && (node.c || node.s) && (
                 <div className="panel p-3 text-sm">
                   <p className="font-semibold">{sans.length ? `${moveNumber(sans.length - 1, true)}${frSan(node.m)}${node.n ?? ""}` : "Position de départ"} {node.s && <span className="ml-1 text-gold" title={SYMBOL_TEXT[node.s]}>{node.s}</span>}</p>

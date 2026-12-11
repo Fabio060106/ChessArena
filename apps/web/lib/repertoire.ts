@@ -94,6 +94,9 @@ export interface MistakeCard {
   streak: number; due: string; ok: number; fail: number; last: string | null; created: string;
 }
 export const MISTAKE_MASTERED = 3;
+/** Une journée d'entraînement : lignes revues, dont sans faute ; erreurs faites ; erreurs corrigées. */
+export interface DayLog { l: number; ok: number; e: number; f: number; /** en fin de journée : lignes déjà vues */ s?: number; /** … et lignes maîtrisées */ m?: number }
+export interface TestResult { d: string; n: number; ok: number; ms: number }
 export interface RepertoireDoc {
   v: 1;
   evals: Record<string, EvalEntry>;
@@ -107,6 +110,12 @@ export interface RepertoireDoc {
   mistakes?: Record<string, MistakeCard>;
   /** les jours où tu t'es entraîné (AAAA-MM-JJ, heure locale), pour la série de jours d'affilée */
   days?: string[];
+  /** ton journal d'entraînement, jour par jour (AAAA-MM-JJ) : pour la page « Mes progrès » */
+  log?: Record<string, DayLog>;
+  /** tes tests éclair (les 30 derniers) : date, positions, réussies, durée */
+  tests?: TestResult[];
+  /** ton objectif du jour : lignes à travailler (10 par défaut) */
+  goal?: number;
   /** tes changements sur les cours tout faits : variantes promues ou retirées (par id de cours) */
   edits?: Record<string, { promote?: string[]; hide?: string[] }>;
 }
@@ -115,7 +124,7 @@ export const emptyDoc = (): RepertoireDoc => ({ v: 1, evals: {}, choices: {}, ca
 export function asDoc(x: unknown): RepertoireDoc {
   const d = x as Partial<RepertoireDoc> | null;
   if (!d || d.v !== 1) return emptyDoc();
-  return { v: 1, evals: d.evals ?? {}, choices: d.choices ?? {}, cards: d.cards ?? {}, drills: d.drills ?? {}, refs: d.refs ?? {}, mistakes: d.mistakes ?? {}, ...(d.edits ? { edits: d.edits } : {}), ...(Array.isArray(d.days) ? { days: d.days.filter((x): x is string => typeof x === "string") } : {}) };
+  return { v: 1, evals: d.evals ?? {}, choices: d.choices ?? {}, cards: d.cards ?? {}, drills: d.drills ?? {}, refs: d.refs ?? {}, mistakes: d.mistakes ?? {}, ...(d.edits ? { edits: d.edits } : {}), ...(Array.isArray(d.days) ? { days: d.days.filter((x): x is string => typeof x === "string") } : {}), ...(d.log && typeof d.log === "object" && !Array.isArray(d.log) ? { log: d.log } : {}), ...(Array.isArray(d.tests) ? { tests: d.tests } : {}), ...(typeof d.goal === "number" && d.goal > 0 ? { goal: d.goal } : {}) };
 }
 
 const POINTS = { win: 1, draw: 0.5, loss: 0 } as const;
@@ -350,7 +359,10 @@ export function reviewLine(doc: RepertoireDoc, key: string, ok: boolean, now = n
   const streak = ok ? cur.streak + 1 : 0;
   const days = ok ? INTERVALS_DAYS[Math.min(streak - 1, INTERVALS_DAYS.length - 1)]! : 1;
   const next: LineDrill = { streak, ok: cur.ok + (ok ? 1 : 0), fail: cur.fail + (ok ? 0 : 1), last: now.toISOString(), due: new Date(now.getTime() + days * 86_400_000).toISOString(), ...(!ok && miss !== undefined ? { miss } : {}) };
-  return { ...doc, drills: { ...(doc.drills ?? {}), [key]: next }, days: addDay(doc.days, now) };
+  const drills = { ...(doc.drills ?? {}), [key]: next };
+  let m = 0;
+  for (const d of Object.values(drills)) if (d.streak >= LINE_MASTERED) m++;
+  return { ...doc, drills, days: addDay(doc.days, now), log: bumpLog(doc.log, now, { l: 1, ok: ok ? 1 : 0, s: Object.keys(drills).length, m }) };
 }
 
 /** Ordre de révision : d'abord les lignes à revoir (les ratées en tête, puis la plus en retard), puis les nouvelles. */
@@ -444,7 +456,7 @@ export function reviewMistake(doc: RepertoireDoc, key: string, ok: boolean, now 
   const streak = ok ? cur.streak + 1 : 0;
   const days = ok ? INTERVALS_DAYS[Math.min(streak - 1, INTERVALS_DAYS.length - 1)]! : 1;
   const next: MistakeCard = { ...cur, streak, ok: cur.ok + (ok ? 1 : 0), fail: cur.fail + (ok ? 0 : 1), last: now.toISOString(), due: new Date(now.getTime() + days * 86_400_000).toISOString() };
-  return { ...doc, mistakes: { ...(doc.mistakes ?? {}), [key]: next }, days: addDay(doc.days, now) };
+  return { ...doc, mistakes: { ...(doc.mistakes ?? {}), [key]: next }, days: addDay(doc.days, now), log: bumpLog(doc.log, now, ok ? { f: 1 } : { e: 1 }) };
 }
 
 /** Les erreurs d'un cours : à revoir (les plus en retard et les plus fréquentes d'abord), en attente, maîtrisées. */
@@ -507,7 +519,7 @@ export function recordDrillMistake(doc: RepertoireDoc, courseId: string, before:
   const card: MistakeCard = cur
     ? { ...cur, played: played || cur.played, expected: [expected], times: cur.times + 1, streak: 0, due: now.toISOString(), fail: cur.fail + 1, last: now.toISOString() }
     : { before: before.join(" "), played, expected: [expected], times: 1, src: "drill", streak: 0, due: now.toISOString(), ok: 0, fail: 1, last: now.toISOString(), created: now.toISOString() };
-  return { ...doc, mistakes: { ...(doc.mistakes ?? {}), [key]: card } };
+  return { ...doc, mistakes: { ...(doc.mistakes ?? {}), [key]: card }, log: bumpLog(doc.log, now, { e: 1 }) };
 }
 
 /** La date du jour en heure locale (AAAA-MM-JJ). */
@@ -539,4 +551,120 @@ export function todayOf(doc: RepertoireDoc | null, now = new Date()): { lines: n
     lines: Object.values(doc?.drills ?? {}).filter((d) => isToday(d.last)).length,
     errors: Object.values(doc?.mistakes ?? {}).filter((m) => isToday(m.last) && m.streak > 0).length,
   };
+}
+
+/** Ajoute une séance au journal du jour (on garde les 400 derniers jours). */
+export function bumpLog(log: Record<string, DayLog> | undefined, now: Date, add: Partial<DayLog>): Record<string, DayLog> {
+  const t = dayOf(now);
+  const cur = log?.[t] ?? { l: 0, ok: 0, e: 0, f: 0 };
+  const day: DayLog = { l: cur.l + (add.l ?? 0), ok: cur.ok + (add.ok ?? 0), e: cur.e + (add.e ?? 0), f: cur.f + (add.f ?? 0) };
+  const s = add.s ?? cur.s, m = add.m ?? cur.m;
+  if (s !== undefined) day.s = s;
+  if (m !== undefined) day.m = m;
+  const next = { ...(log ?? {}), [t]: day };
+  const keys = Object.keys(next);
+  if (keys.length > 400) for (const k of keys.sort().slice(0, keys.length - 400)) delete next[k];
+  return next;
+}
+
+/** Ta plus longue série de jours d'affilée. */
+export function bestStreakOf(doc: RepertoireDoc | null): number {
+  const days = [...new Set([...(doc?.days ?? []), ...Object.keys(doc?.log ?? {})])].sort();
+  let best = 0, run = 0, prev: number | null = null;
+  for (const d of days) {
+    const t = Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
+    run = prev !== null && t - prev === 86_400_000 ? run + 1 : 1;
+    best = Math.max(best, run); prev = t;
+  }
+  return best;
+}
+
+/** Les `n` derniers jours, du plus ancien à aujourd'hui, avec ce que tu as fait chaque jour. */
+export function activityOf(doc: RepertoireDoc | null, n: number, now = new Date()): Array<DayLog & { day: string; active: boolean }> {
+  const set = new Set(doc?.days ?? []);
+  const out: Array<DayLog & { day: string; active: boolean }> = [];
+  const d = new Date(now); d.setDate(d.getDate() - (n - 1));
+  for (let i = 0; i < n; i++) {
+    const k = dayOf(d);
+    const g = doc?.log?.[k];
+    out.push({ day: k, l: g?.l ?? 0, ok: g?.ok ?? 0, e: g?.e ?? 0, f: g?.f ?? 0, active: set.has(k) || !!g });
+    d.setDate(d.getDate() + 1);
+  }
+  return out;
+}
+
+/** Une ligne est maîtrisée quand tu l'as réussie 3 fois de suite (sa prochaine révision est à une semaine ou plus). */
+export const LINE_MASTERED = 3;
+/** Où tu en es sur des lignes : jamais vues, en cours, maîtrisées, ratées à la dernière révision, à revoir aujourd'hui. */
+export function masteryOf(doc: RepertoireDoc | null, keys: readonly string[], now = Date.now()) {
+  let fresh = 0, learning = 0, mastered = 0, shaky = 0, due = 0, ok = 0, fail = 0;
+  for (const k of keys) {
+    const d = doc?.drills?.[k];
+    if (!d) { fresh++; continue; }
+    if (d.streak >= LINE_MASTERED) mastered++; else learning++;
+    if (d.streak === 0 && d.fail > 0) shaky++;
+    if (Date.parse(d.due) <= now) due++;
+    ok += d.ok; fail += d.fail;
+  }
+  return { total: keys.length, fresh, learning, mastered, shaky, due, ok, fail };
+}
+
+/** Lignes à revoir chacun des `n` prochains jours (aujourd'hui compris, retards inclus). */
+export function forecastOf(doc: RepertoireDoc | null, keys: readonly string[], n = 7, now = new Date()): number[] {
+  const out = new Array<number>(n).fill(0);
+  const start = new Date(now); start.setHours(0, 0, 0, 0);
+  for (const k of keys) {
+    const d = doc?.drills?.[k];
+    if (!d) continue;
+    const i = Math.max(0, Math.floor((Date.parse(d.due) - start.getTime()) / 86_400_000));
+    if (i < n) out[i]!++;
+  }
+  return out;
+}
+
+/** Tes erreurs les plus fréquentes (toutes sources), les plus coûteuses d'abord. */
+export function topMistakes(doc: RepertoireDoc | null, prefix: (courseId: string) => boolean = () => true, n = 10) {
+  return Object.entries(doc?.mistakes ?? {})
+    .filter(([k]) => prefix(k.split("|")[0]!))
+    .map(([key, m]) => ({ key, courseId: key.split("|")[0]!, ...m, weight: Math.max(m.times, m.fail) }))
+    .sort((a, b) => b.weight - a.weight || a.streak - b.streak || Date.parse(b.last ?? b.created) - Date.parse(a.last ?? a.created))
+    .slice(0, n);
+}
+
+/**
+ * Ta courbe de progression sur les `n` derniers jours : lignes vues et lignes maîtrisées (toutes sources), d'après le
+ * journal ; un jour sans entraînement reprend la valeur de la veille. `known` : nombre de jours réellement notés.
+ */
+export function curveOf(doc: RepertoireDoc | null, n: number, now = new Date()): { points: Array<{ day: string; seen: number; mastered: number }>; known: number } {
+  const log = doc?.log ?? {};
+  const noted = Object.keys(log).filter((k) => log[k]!.s !== undefined).sort();
+  const d = new Date(now); d.setDate(d.getDate() - (n - 1));
+  const first = dayOf(d);
+  // la dernière valeur connue avant la fenêtre
+  let seen = 0, mastered = 0;
+  for (const k of noted) if (k < first) { seen = log[k]!.s ?? seen; mastered = log[k]!.m ?? mastered; }
+  const points: Array<{ day: string; seen: number; mastered: number }> = [];
+  let known = 0;
+  for (let i = 0; i < n; i++) {
+    const k = dayOf(d);
+    const g = log[k];
+    if (g?.s !== undefined) { seen = g.s; mastered = g.m ?? mastered; known++; }
+    points.push({ day: k, seen, mastered });
+    d.setDate(d.getDate() + 1);
+  }
+  return { points, known };
+}
+
+/** Enregistre un test éclair (et compte la journée pour ta série). */
+export function recordTest(doc: RepertoireDoc, r: Omit<TestResult, "d">, now = new Date()): RepertoireDoc {
+  return { ...doc, tests: [...(doc.tests ?? []), { ...r, d: now.toISOString() }].slice(-30), days: addDay(doc.days, now) };
+}
+
+export const GOALS = [5, 10, 20, 30] as const;
+/** Ton objectif du jour : lignes travaillées aujourd'hui (révisions et erreurs corrigées) sur l'objectif. */
+export function goalOf(doc: RepertoireDoc | null, now = new Date()): { goal: number; done: number; reached: boolean } {
+  const goal = doc?.goal ?? 10;
+  const g = doc?.log?.[dayOf(now)];
+  const done = (g?.l ?? 0) + (g?.f ?? 0);
+  return { goal, done, reached: done >= goal };
 }

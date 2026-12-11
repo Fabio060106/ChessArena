@@ -1,4 +1,4 @@
-import { parseBasePgn, baseToCourse, baseOpening, baseTrunk, isGenericName, mergeLines, movesText, sameName, splitChapters } from "./bases";
+import { parseBasePgn, baseTreePgn, baseToCourse, baseOpening, baseTrunk, isGenericName, mergeLines, movesText, sameName, splitChapters } from "./bases";
 import { OpeningBook } from "./openingBook";
 import { chapters, courseLines, invalidMoves } from "./course";
 import { describe, expect, it } from "vitest";
@@ -138,5 +138,22 @@ describe("ajouter des lignes à un fichier", () => {
     const r = mergeLines(["e4 e5 Nf3", "e4 c5"], ["e4 e5 Nf3 Nc6 Bb5", "e4 c5", "e4", "d4 d5"]);
     expect(r.lines).toEqual(["e4 e5 Nf3 Nc6 Bb5", "e4 c5", "d4 d5"]);
     expect([r.added, r.extended]).toEqual([1, 1]);
+  });
+});
+
+describe("export PGN du fichier", () => {
+  it("un seul PGN avec toutes les variantes et les annotations, qui se réimporte à l'identique", () => {
+    const src = `[Event "Test"]\n\n1. e4 c5 {Sicilienne} 2. Nf3 (2. c3 d5 3. exd5 Qxd5) 2... d6 $1 {[%cal Gd2d4]} 3. d4 cxd4 (3... Nf6) 4. Nxd4 *`;
+    const parsed = parseBasePgn(src);
+    const b = { id: "x", name: "Sicilienne \"ouverte\"", side: "w" as const, lines: parsed.lines.map((l) => l.join(" ")), notes: parsed.notes, createdAt: "" };
+    const out = baseTreePgn(b, new Date(2026, 11, 11));
+    expect(out).toContain('[Event "Sicilienne \'ouverte\'"]');
+    expect(out).toContain("(2.c3 d5 3.exd5 Qxd5) 2...d6 $1");
+    expect(out).toContain("{Sicilienne}");
+    expect(out).toContain("[%cal Gd2d4]");
+    const again = parseBasePgn(out);
+    expect(again.lines.map((l) => l.join(" ")).sort()).toEqual(b.lines.slice().sort());
+    expect(again.notes["e4 c5"]?.c).toBe("Sicilienne");
+    expect(again.notes["e4 c5 Nf3 d6"]?.n).toBe("!");
   });
 });

@@ -1,11 +1,12 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import type { Color } from "@chessarena/shared";
 import { GameBoard } from "./GameBoard";
 import { FocusBtn, FocusShell } from "./FocusShell";
 import { useSettings } from "../lib/settings";
-import { drillOrder, drillStart, recordDrillMistake, reviewLine, START, streakOf, todayOf, turnOf, type RepertoireDoc } from "../lib/repertoire";
+import { sanSound, sound } from "../lib/sound";
+import { drillOrder, drillStart, recordDrillMistake, goalOf, reviewLine, START, streakOf, todayOf, turnOf, type RepertoireDoc } from "../lib/repertoire";
 
 function playSan(fen: string, san: string): { fen: string; uci: string } | null {
   try {
@@ -91,6 +92,15 @@ export function LineDrill({ lines, context, color: defaultColor, doc, update, on
     if (turnOf(steps[ply]!.fen) !== color) { const t = setTimeout(() => setPly((p) => p + 1), 450); return () => clearTimeout(t); }
   }, [phase, ply, sans.length, steps, color, wrong, errors, update, cur, firstMiss]);
 
+  // le son de chaque coup qui avance (lecture, coups de l'adversaire, tes coups), et un petit signal en fin de ligne sans faute
+  const lastPly = useRef({ idx: -1, ply: 0 });
+  useEffect(() => {
+    const was = lastPly.current;
+    lastPly.current = { idx, ply };
+    if (was.idx === idx && ply === was.ply + 1 && steps[ply]?.san) sound.play(sanSound(steps[ply]!.san!));
+  }, [ply, idx, steps]);
+  useEffect(() => { if (phase === "end" && errors === 0) sound.play("right"); }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ligne terminée : on passe tout de suite à la suivante (le temps de voir le résultat)
   useEffect(() => {
     if (phase !== "end" || !chain || idx + 1 >= order.length) return;
@@ -144,6 +154,7 @@ export function LineDrill({ lines, context, color: defaultColor, doc, update, on
   const expected = at === ply ? steps[ply + 1] : undefined;
   const miss = (played: string, at?: { from: string; to: string }) => {
     if (!cur || !expected) return;
+    sound.play("wrong");
     setErrors((e) => e + 1);
     setFirstMiss((m) => m ?? ply);
     setWrong(expected.san);
@@ -190,7 +201,15 @@ export function LineDrill({ lines, context, color: defaultColor, doc, update, on
   const recap = (title: string) => (
     <div className="panel flex max-h-full w-full max-w-md flex-col gap-3 overflow-y-auto p-5">
       <p className="text-center font-display text-xl font-semibold">{title}</p>
-      {(() => { const st = streakOf(doc), td = todayOf(doc); return <p className="text-center text-sm"><b className="text-gold">🔥 {st.days} jour{st.days > 1 ? "s" : ""} d&apos;affilée</b> · {td.lines} ligne{td.lines > 1 ? "s" : ""} travaillée{td.lines > 1 ? "s" : ""} aujourd&apos;hui</p>; })()}
+      {(() => { const st = streakOf(doc), td = todayOf(doc), g = goalOf(doc); return (
+        <div className="flex flex-col items-center gap-1.5 text-sm">
+          <p className="text-center"><b className="text-gold">🔥 {st.days} jour{st.days > 1 ? "s" : ""} d&apos;affilée</b> · {td.lines} ligne{td.lines > 1 ? "s" : ""} travaillée{td.lines > 1 ? "s" : ""} aujourd&apos;hui</p>
+          <div className="flex w-full max-w-xs items-center gap-2 text-xs">
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2"><span className={`block h-full rounded-full ${g.reached ? "bg-win" : "bg-neon"}`} style={{ width: `${Math.min(100, (100 * g.done) / g.goal)}%` }} /></span>
+            <span className={g.reached ? "font-semibold text-win" : "text-muted"}>{g.reached ? "objectif du jour atteint ✓" : `objectif ${g.done}/${g.goal}`}</span>
+          </div>
+        </div>
+      ); })()}
       {mistakes.length ? (
         <>
           <p className="text-center text-sm"><b className="text-danger">{mistakes.length} erreur{mistakes.length > 1 ? "s" : ""}</b> pendant cette séance. Elles sont gardées dans « Tes erreurs » : revois-les maintenant pour qu&apos;elles ne reviennent plus.</p>
@@ -209,6 +228,7 @@ export function LineDrill({ lines, context, color: defaultColor, doc, update, on
         {stopped && <button type="button" onClick={() => setStopped(false)} className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-muted hover:text-text">Continuer la séance</button>}
         <button type="button" onClick={onDone} className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-muted hover:text-text">Quitter</button>
       </div>
+      <a href="/repertoire/progres" className="text-center text-xs font-semibold text-muted hover:text-neon">Voir mes progrès →</a>
     </div>
   );
   const overlay = phase === "end" && last ? recap("Séance terminée") : stopped ? recap("Pause") : null;

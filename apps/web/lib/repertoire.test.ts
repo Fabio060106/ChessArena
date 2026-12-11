@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
 import type { RepertoireGame } from "@chessarena/shared";
-import { compareStudyOrder, migrateGrown, mistakesOf, recordDrillMistake, streakOf, todayOf, pickNewLines, reviewMistake, syncMistakes, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
+import { activityOf, bestStreakOf, curveOf, forecastOf, masteryOf, topMistakes, compareStudyOrder, migrateGrown, mistakesOf, recordDrillMistake, streakOf, todayOf, pickNewLines, reviewMistake, syncMistakes, buildTree, drillStart, emptyDoc, exportPgn, fenKey, isDue, judge, positionsToAnalyse, review, reviewLine, syncCards, START, type RepertoireDoc } from "./repertoire";
 
 const g = (pgn: string, color: "w" | "b", outcome: RepertoireGame["outcome"], i = 0): RepertoireGame => ({
   gameId: `g${i}-${pgn.length}`, endedAt: new Date(2026, 10, 1 + i).toISOString(), color, opponent: "papa", outcome, timeControl: "blitz_3_0", pgn,
@@ -227,5 +227,36 @@ describe("série de jours", () => {
     expect(streakOf(doc, at("2026-12-11"))).toEqual({ days: 3, today: false });
     expect(streakOf(doc, at("2026-12-12")).days).toBe(0);
     expect(todayOf(doc, at("2026-12-10")).lines).toBe(1);
+  });
+});
+
+describe("journal et statistiques", () => {
+  const at = (x: string) => new Date(`${x}T12:00:00`);
+  it("note chaque jour les lignes revues, les erreurs faites et corrigées", () => {
+    let doc = reviewLine(emptyDoc(), "base-a:e4", true, at("2026-12-10"));
+    doc = reviewLine(doc, "base-a:e4 e5", false, at("2026-12-10"));
+    doc = recordDrillMistake(doc, "base-a", ["e4"], "d5", "e5", at("2026-12-10"));
+    doc = reviewMistake(doc, "base-a|drill|e4", true, at("2026-12-11"));
+    expect(doc.log).toEqual({ "2026-12-10": { l: 2, ok: 1, e: 1, f: 0, s: 2, m: 0 }, "2026-12-11": { l: 0, ok: 0, e: 0, f: 1 } });
+    const act = activityOf(doc, 3, at("2026-12-11"));
+    expect(act.map((d) => [d.day, d.l, d.active])).toEqual([["2026-12-09", 0, false], ["2026-12-10", 2, true], ["2026-12-11", 0, true]]);
+  });
+  it("meilleure série, maîtrise, prévisions et erreurs les plus fréquentes", () => {
+    let doc = emptyDoc();
+    for (const d of ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-05"]) doc = reviewLine(doc, `x:${d}`, true, at(d));
+    expect(bestStreakOf(doc)).toBe(3);
+    const c = curveOf(doc, 6, at("2026-12-05"));
+    expect(c.known).toBe(4);
+    expect(c.points.map((p) => p.seen)).toEqual([0, 1, 2, 3, 3, 4]);
+    const now = at("2026-12-05");
+    doc = { ...doc, drills: { ...doc.drills, "base-a:1": { streak: 3, ok: 3, fail: 0, due: at("2026-12-20").toISOString(), last: null }, "base-a:2": { streak: 0, ok: 1, fail: 1, due: at("2026-12-04").toISOString(), last: null }, "base-a:3": { streak: 1, ok: 1, fail: 0, due: at("2026-12-07").toISOString(), last: null } } };
+    const m = masteryOf(doc, ["base-a:1", "base-a:2", "base-a:3", "base-a:4"], now.getTime());
+    expect(m).toMatchObject({ total: 4, fresh: 1, learning: 2, mastered: 1, shaky: 1, due: 1 });
+    expect(forecastOf(doc, ["base-a:1", "base-a:2", "base-a:3"], 3, now)).toEqual([1, 0, 1]);
+    doc = recordDrillMistake(doc, "base-a", ["e4"], "d5", "e5", now);
+    doc = recordDrillMistake(doc, "base-a", ["e4"], "c5", "e5", now);
+    doc = recordDrillMistake(doc, "base-b", ["d4"], "f5", "d5", now);
+    const top = topMistakes(doc, (id) => id.startsWith("base-"));
+    expect(top.map((t) => [t.courseId, t.weight])).toEqual([["base-a", 2], ["base-b", 1]]);
   });
 });

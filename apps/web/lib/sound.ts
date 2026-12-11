@@ -7,7 +7,7 @@
  * Le contexte audio n'est créé qu'après un geste de l'utilisateur (règle des navigateurs) :
  * appeler `unlock()` dans un gestionnaire pointerdown/keydown.
  */
-export type SoundName = "move" | "capture" | "check" | "castle" | "premove" | "lowTime" | "start" | "win" | "loss" | "draw";
+export type SoundName = "move" | "capture" | "check" | "castle" | "premove" | "lowTime" | "start" | "win" | "loss" | "draw" | "right" | "wrong";
 
 type Ctx = AudioContext;
 
@@ -73,6 +73,9 @@ export class SoundEngine {
       case "win": [523, 659, 784, 1046].forEach((f, i) => this.tone(t + i * 0.09, f, i === 3 ? 0.55 : 0.16, 0.2, "triangle")); break;
       case "loss": [392, 311, 262].forEach((f, i) => this.tone(t + i * 0.16, f, i === 2 ? 0.6 : 0.22, 0.2, "sine")); break;
       case "draw": this.tone(t, 523, 0.25, 0.18, "sine"); this.tone(t + 0.18, 523, 0.35, 0.15, "sine"); break;
+      // entraînement : bonne réponse (deux notes qui montent), erreur (note grave et sourde)
+      case "right": this.tone(t, 880, 0.09, 0.14, "triangle"); this.tone(t + 0.08, 1318, 0.16, 0.14, "triangle"); break;
+      case "wrong": this.tone(t, 196, 0.22, 0.24, "sine", 900); this.tone(t + 0.01, 185, 0.22, 0.12, "square", 700); break;
     }
   }
 
@@ -138,3 +141,6 @@ export function moveSound(m: { captured: boolean; check: boolean; castle?: boole
   if (m.castle) return "castle";
   return "move";
 }
+
+/** Son d'un coup d'après sa notation (SAN). */
+export const sanSound = (san: string): SoundName => moveSound({ captured: san.includes("x"), check: /[+#]/.test(san), castle: san.startsWith("O-O") });

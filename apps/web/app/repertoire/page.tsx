@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import type { BasesDoc, Color } from "@chessarena/shared";
 import { PageHeader } from "../../components/PageHeader";
 import { BasesManager } from "../../components/BasesManager";
+import { RepertoireTabs } from "../../components/RepertoireTabs";
 import { asBases } from "../../lib/bases";
-import { asDoc, progressOf, streakOf, todayOf, type RepertoireDoc } from "../../lib/repertoire";
-import { getJson } from "../../lib/fetchRetry";
+import { asDoc, goalOf, GOALS, LINE_MASTERED, progressOf, streakOf, type RepertoireDoc } from "../../lib/repertoire";
+import { filesOf } from "../../lib/files";
+import { getJson, putJson } from "../../lib/fetchRetry";
 
 /**
  * Le répertoire : l'outil de mémorisation. Le joueur importe ses fichiers (ChessBase, études Lichess, PGN), chacun se
@@ -50,6 +52,15 @@ export default function RepertoirePage() {
     return bases.bases.map((b) => { const p = progressOf(doc, `base-${b.id}`); return { b, due: p.due, err: p.mistakes }; }).filter((x) => x.due > 0 || x.err > 0).sort((a, b) => b.err - a.err || b.due - a.due);
   }, [doc, bases]);
   const started = !!doc && Object.keys(doc.drills ?? {}).some((k) => k.startsWith("base-"));
+  // où tu en es sur tous tes fichiers (lignes maîtrisées)
+  const mastery = useMemo(() => {
+    if (!doc || !bases || !bases.bases.length) return null;
+    let total = 0, mastered = 0;
+    for (const f of filesOf(bases)) for (const l of f.lines) { total++; if ((doc.drills?.[`${f.course.id}:${l.moves}`]?.streak ?? 0) >= LINE_MASTERED) mastered++; }
+    return { total, mastered };
+  }, [doc, bases]);
+  const [goalOpen, setGoalOpen] = useState(false);
+  const setGoal = (n: number) => { if (!doc) return; const next = { ...doc, goal: n }; setDoc(next); setGoalOpen(false); void putJson("/api/repertoire", next); };
   const empty = !!bases && bases.bases.length === 0;
   const steps = (
     <ol className="grid gap-2 text-sm sm:grid-cols-3">
@@ -63,6 +74,7 @@ export default function RepertoirePage() {
     <main className="arena-app pb-16">
       <PageHeader title="Répertoire" active="/repertoire" />
       <div className="mx-auto flex max-w-[1100px] flex-col gap-5 px-3 sm:px-5">
+        {bases && !empty && <RepertoireTabs active="files" />}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-display text-2xl font-bold">Ton répertoire</h1>
@@ -71,14 +83,27 @@ export default function RepertoirePage() {
           <button type="button" onClick={() => setAdding(true)} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">+ Importer un fichier</button>
         </div>
         {(!started || empty) && bases && steps}
+        {empty && <p className="text-sm text-muted">Pas de fichier sous la main ? <a href="/arme-secrete" className="font-semibold text-neon hover:underline">Entraîne-toi tout de suite sur un répertoire tout fait →</a></p>}
 
         {bases && !empty && (
           <section aria-label="Aujourd'hui" className="panel p-4">
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-display text-base font-semibold">Aujourd&apos;hui</h2>
-              {doc && (() => { const st = streakOf(doc), td = todayOf(doc); return st.days > 0 || td.lines > 0 ? (
-                <span className="text-sm"><b className="text-gold" title={st.today ? "Tu t'es entraîné aujourd'hui" : "Entraîne-toi aujourd'hui pour garder ta série"}>🔥 {st.days} jour{st.days > 1 ? "s" : ""} d&apos;affilée</b>{!st.today && st.days > 0 ? <span className="text-muted"> · à garder aujourd&apos;hui</span> : null}{td.lines > 0 ? <span className="text-muted"> · {td.lines} ligne{td.lines > 1 ? "s" : ""} aujourd&apos;hui</span> : null}</span>
-              ) : null; })()}
+              {doc && (() => { const st = streakOf(doc), g = goalOf(doc); return (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                  {st.days > 0 && <span><b className="text-gold" title={st.today ? "Tu t'es entraîné aujourd'hui" : "Entraîne-toi aujourd'hui pour garder ta série"}>🔥 {st.days} jour{st.days > 1 ? "s" : ""} d&apos;affilée</b>{!st.today ? <span className="text-muted"> · à garder aujourd&apos;hui</span> : null}</span>}
+                  <span className="relative flex items-center gap-2">
+                    <span className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-2" aria-hidden><span className={`block h-full rounded-full ${g.reached ? "bg-win" : "bg-neon"}`} style={{ width: `${Math.min(100, (100 * g.done) / g.goal)}%` }} /></span>
+                    <button type="button" onClick={() => setGoalOpen((o) => !o)} aria-expanded={goalOpen} title="Changer ton objectif du jour" className={`text-xs ${g.reached ? "font-semibold text-win" : "text-muted hover:text-text"}`}>{g.reached ? `objectif atteint ✓ (${g.done})` : `objectif ${g.done}/${g.goal} lignes`} ✎</button>
+                    {goalOpen && (
+                      <span className="absolute right-0 top-full z-20 mt-1 flex items-center gap-1 rounded-lg border border-line bg-surface p-1.5 shadow-xl">
+                        <span className="whitespace-nowrap px-1 text-[11px] text-muted">Lignes par jour :</span>
+                        {GOALS.map((n) => <button key={n} type="button" onClick={() => setGoal(n)} aria-pressed={g.goal === n} className={`rounded-md px-2.5 py-1 text-xs font-semibold tabular ${g.goal === n ? "bg-neon/15 text-neon" : "text-muted hover:bg-surface-2 hover:text-text"}`}>{n}</button>)}
+                      </span>
+                    )}
+                  </span>
+                </div>
+              ); })()}
             </div>
             {todo && todo.length > 0 && (() => {
               const e = todo.reduce((a, x) => a + x.err, 0), d = todo.reduce((a, x) => a + x.due, 0);
@@ -102,6 +127,13 @@ export default function RepertoirePage() {
               </ul>
             ) : (
               <p className="text-sm"><b className="text-win">Rien à revoir aujourd&apos;hui ✓</b> <span className="text-muted">Continue un fichier pour apprendre de nouvelles lignes.</span></p>
+            )}
+            {mastery && started && (
+              <a href="/repertoire/progres" className="mt-3 flex items-center gap-3 border-t border-line/60 pt-3 text-sm hover:text-neon">
+                <span className="h-2 w-28 shrink-0 overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full bg-gold" style={{ width: `${Math.round((100 * mastery.mastered) / Math.max(1, mastery.total))}%` }} /></span>
+                <span><b className="text-gold">{mastery.mastered}</b> <span className="text-muted">/ {mastery.total} lignes maîtrisées</span></span>
+                <span className="ml-auto text-xs font-semibold text-muted">Mes progrès →</span>
+              </a>
             )}
           </section>
         )}

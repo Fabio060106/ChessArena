@@ -5,6 +5,7 @@ import type { Color } from "@chessarena/shared";
 import { GameBoard } from "./GameBoard";
 import { FocusBtn, FocusShell } from "./FocusShell";
 import { useSettings } from "../lib/settings";
+import { sound } from "../lib/sound";
 import { reviewMistake, type MistakeCard, type RepertoireDoc } from "../lib/repertoire";
 import { frSan, moveNumber, visibleKids, type Course, type CourseNode } from "../lib/course";
 
@@ -91,7 +92,7 @@ export function MistakeTrainer({ items, course: defaultCourse, color: defaultCol
     let san: string; let after: string;
     try { const c = new Chess(pos.fen); const m = c.move({ from, to, promotion: "q" }); san = m.san; after = c.fen(); } catch { return false; }
     if (item.expected.includes(san)) {
-      setTried(san); setShown({ fen: after, last: from + to }); setState("ok");
+      setTried(san); setShown({ fen: after, last: from + to }); setState("ok"); sound.play("right");
       if (state === "ask" && !cur.retry) {
         setFirstTry((n) => n + 1);
         update((d) => reviewMistake(d, item.key, true));
@@ -100,7 +101,7 @@ export function MistakeTrainer({ items, course: defaultCourse, color: defaultCol
       return true;
     }
     if (state === "ask") {
-      setTried(san); setState("wrong");
+      setTried(san); setState("wrong"); sound.play("wrong");
       if (!cur.retry) {
         setMissed((n) => n + 1);
         update((d) => reviewMistake(d, item.key, false));

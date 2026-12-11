@@ -138,6 +138,52 @@ export function basePgn(b: UserBase): string {
   }).join("\n");
 }
 
+const NAG: Record<string, string> = { "!": "$1", "?": "$2", "!!": "$3", "??": "$4", "!?": "$5", "?!": "$6", "=": "$10", "∞": "$13", "+=": "$14", "=+": "$15", "+/-": "$16", "-/+": "$17", "+-": "$18", "-+": "$19" };
+/**
+ * Le fichier en un seul PGN avec toutes ses variantes et ses annotations (commentaires, symboles, flèches et cases),
+ * comme dans ChessBase : à réimporter dans ChessBase, Lichess ou n'importe quel logiciel.
+ */
+export function baseTreePgn(b: UserBase, date = new Date()): string {
+  type N = { san: string; path: string; kids: N[] };
+  const root: N = { san: "", path: "", kids: [] };
+  for (const l of b.lines) {
+    let n = root;
+    for (const s of l.split(" ").filter(Boolean)) {
+      let k = n.kids.find((x) => x.san === s);
+      if (!k) { k = { san: s, path: n.path ? `${n.path} ${s}` : s, kids: [] }; n.kids.push(k); }
+      n = k;
+    }
+  }
+  const note = (path: string) => {
+    const x = b.notes?.[path];
+    if (!x) return { nag: "", text: "" };
+    const nag = [x.n, x.s].filter((v): v is string => !!v && !!NAG[v]).map((v) => NAG[v]).join(" ");
+    const marks = [x.a?.length ? `[%cal ${x.a.map((a) => (/^[GRYB]/.test(a) ? a : `G${a}`)).join(",")}]` : "", x.h && Object.keys(x.h).length ? `[%csl ${Object.entries(x.h).map(([sq, c]) => `${c}${sq}`).join(",")}]` : ""].filter(Boolean).join(" ");
+    const body = [x.c?.replace(/[{}]/g, ""), marks].filter(Boolean).join(" ");
+    return { nag, text: body ? `{${body}}` : "" };
+  };
+  const num = (ply: number, force: boolean) => (ply % 2 === 0 ? `${ply / 2 + 1}.` : force ? `${(ply + 1) / 2}...` : "");
+  const move = (n: N, ply: number, force: boolean) => { const t = note(n.path); return [`${num(ply, force)}${n.san}`, t.nag, t.text].filter(Boolean).join(" "); };
+  const line = (kids: N[], ply: number, force: boolean): string => {
+    if (!kids.length) return "";
+    const [main, ...alts] = kids;
+    const parts = [move(main!, ply, force)];
+    for (const a of alts) parts.push(`(${[move(a, ply, true), line(a.kids, ply + 1, !!note(a.path).text)].filter(Boolean).join(" ")})`);
+    const rest = line(main!.kids, ply + 1, alts.length > 0 || !!note(main!.path).text);
+    if (rest) parts.push(rest);
+    return parts.join(" ");
+  };
+  const d = `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}`;
+  const name = b.name.replace(/"/g, "'");
+  const start = note("").text;
+  const body = [start, line(root.kids, 0, false)].filter(Boolean).join(" ");
+  // lignes de 80 caractères au plus (lisible partout)
+  const wrapped: string[] = []; let cur = "";
+  for (const w of `${body} *`.split(" ")) { if (cur && cur.length + w.length + 1 > 80) { wrapped.push(cur); cur = w; } else cur = cur ? `${cur} ${w}` : w; }
+  if (cur) wrapped.push(cur);
+  return `[Event "${name}"]\n[Site "ChessAurum"]\n[Date "${d}"]\n[White "${b.side === "w" ? name : "?"}"]\n[Black "${b.side === "b" ? name : "?"}"]\n[Result "*"]\n[Annotator "ChessAurum"]\n\n${wrapped.join("\n")}\n`;
+}
+
 /** Une base vue comme un arbre de répertoire (mêmes outils que l'arbre tiré des parties : explorateur, faiblesses, armes). */
 export function baseToTree(b: UserBase, maxPly = BASE_LIMITS.plies): Tree {
   const nodes = new Map<string, RepNode>();

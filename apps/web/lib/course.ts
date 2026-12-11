@@ -329,3 +329,40 @@ export function applyEdits(tree: CourseNode, e?: CourseEdits | null): CourseNode
   for (const s of e.hide ?? []) { const p = pathOf(s); if (p) t = removeAt(t, p)!.tree; }
   return t;
 }
+
+/** Un coup tapé en français (C, F, T, D, R) ou en anglais, sans numéro : la notation anglaise du site. */
+function enSan(tok: string, rookR = false): string {
+  const t = tok.replace(/[!?+#]+$/g, "").replace(/^0-0-0$/, "O-O-O").replace(/^0-0$/, "O-O");
+  if (rookR && t.startsWith("R")) return t;
+  if (/^[CFTDR]/.test(t)) return ({ C: "N", F: "B", T: "R", D: "Q", R: "K" } as Record<string, string>)[t[0]!]! + t.slice(1);
+  return t;
+}
+
+/**
+ * Chercher dans un fichier : « Fg5 », « 6.Fg5 », « Cxd4 Cf6 » ou « 6…e6 » (français ou anglais). Rend les positions
+ * trouvées (une par chemin), avec le nombre de lignes qui y passent, les plus courtes d'abord.
+ */
+export function searchMoves(lines: ReadonlyArray<{ moves: string; path: number[] }>, query: string, limit = 12, rookR = false): Array<{ path: number[]; sans: string[]; count: number }> {
+  const raw = query.trim().replace(/…/g, "...");
+  if (!raw) return [];
+  // un numéro de coup devant le premier coup : « 6. » (Blancs) ou « 6... » (Noirs)
+  const num = /^(\d+)\s*(\.{3}|\.)?\s*/.exec(raw);
+  const startPly = num && num[1] ? (Number(num[1]) - 1) * 2 + (num[2] === "..." ? 1 : 0) : null;
+  const toks = raw.slice(num ? num[0].length : 0).split(/[\s,]+/).map((t) => t.replace(/^\d+\.(\.\.)?/, "")).filter(Boolean).map((t) => enSan(t, rookR));
+  if (!toks.length) return [];
+  const hits = new Map<string, { path: number[]; sans: string[]; count: number }>();
+  for (const l of lines) {
+    const mv = l.moves.split(" ");
+    for (let i = 0; i + toks.length <= mv.length; i++) {
+      if (startPly !== null && i !== startPly) continue;
+      if (!toks.every((t, j) => mv[i + j] === t || (j === toks.length - 1 && mv[i + j]!.startsWith(t) && t.length >= 2))) continue;
+      const end = i + toks.length;
+      const key = l.path.slice(0, end).join(".");
+      const cur = hits.get(key);
+      if (cur) cur.count++; else hits.set(key, { path: l.path.slice(0, end), sans: mv.slice(0, end), count: 1 });
+    }
+  }
+  // rien trouvé avec R = roi (français) : on essaie R = tour (anglais)
+  if (!hits.size && !rookR && /(^|[\s.])R/.test(raw)) return searchMoves(lines, query, limit, true);
+  return [...hits.values()].sort((a, b) => a.sans.length - b.sans.length || b.count - a.count).slice(0, limit);
+}

@@ -5,8 +5,9 @@ import type { BasesDoc, Color } from "@chessarena/shared";
 import { PageHeader } from "../../../components/PageHeader";
 import { LineDrill, type DrillLine } from "../../../components/LineDrill";
 import { MistakeTrainer } from "../../../components/MistakeTrainer";
-import { asBases, baseToCourse, sideLabel } from "../../../lib/bases";
-import { courseLines, frSan, type Course } from "../../../lib/course";
+import { asBases, sideLabel } from "../../../lib/bases";
+import { frSan } from "../../../lib/course";
+import { filesOf } from "../../../lib/files";
 import { asDoc, mistakesOf, type RepertoireDoc } from "../../../lib/repertoire";
 import { getJson, putJson } from "../../../lib/fetchRetry";
 
@@ -38,16 +39,7 @@ export default function SeancePage() {
   }, [me]);
 
   // chaque fichier devient un cours ; ses lignes s'arrêtent au coup choisi (20 par défaut), comme dans le fichier
-  const files = useMemo(() => {
-    if (!bases) return [];
-    let cap = 20;
-    try { const v = localStorage.getItem("arena.fileCap"); if (v !== null && !Number.isNaN(Number(v))) cap = Number(v); } catch { /* rien */ }
-    return bases.bases.map((b) => {
-      const course: Course = baseToCourse(b);
-      const maxPly = cap > 0 ? (b.side === "w" ? 2 * cap - 1 : 2 * cap) : undefined;
-      return { base: b, course, lines: courseLines(course, 4, maxPly) };
-    });
-  }, [bases]);
+  const files = useMemo(() => (bases ? filesOf(bases) : []), [bases]);
   const byId = useMemo(() => new Map(files.map((f) => [f.course.id, f])), [files]);
   // ce qui est à revoir maintenant (figé au début de la séance)
   const [plan, setPlan] = useState<{ errors: ReturnType<typeof mistakesOf>["due"]; lines: DrillLine[] } | null>(null);
@@ -110,6 +102,8 @@ export default function SeancePage() {
             <p className="text-sm text-muted">{plan && (plan.errors.length || plan.lines.length) ? `${plan.errors.length ? `${plan.errors.length} erreur${plan.errors.length > 1 ? "s" : ""} et ` : ""}${plan.lines.length} ligne${plan.lines.length > 1 ? "s" : ""} révisée${plan.lines.length > 1 ? "s" : ""} dans ${filesDue} fichier${filesDue > 1 ? "s" : ""}. Ce que tu as raté revient dès demain.` : "Tout ce que tu as appris est à jour. Continue un fichier pour apprendre de nouvelles lignes."}</p>
             <div className="flex flex-wrap justify-center gap-2">
               <button type="button" onClick={leave} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">Retour au répertoire</button>
+              <a href="/repertoire/progres" className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-muted hover:border-neon/60 hover:text-text">Voir mes progrès</a>
+              <a href="/repertoire/test" className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-muted hover:border-neon/60 hover:text-text">Test éclair</a>
             </div>
             {plan && files.length > 0 && (
               <ul className="mt-2 w-full text-left text-xs text-muted">

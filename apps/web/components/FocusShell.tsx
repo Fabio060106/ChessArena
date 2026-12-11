@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
+import { sound } from "../lib/sound";
 
 /**
  * L'écran d'entraînement : un grand échiquier, rien d'autre. En haut, une fine barre de progression, la croix pour
@@ -30,6 +31,8 @@ export function FocusShell({ progress, onExit, board, controls, panel, overlay, 
   const setInfo = (v: boolean) => { setInfoState(v); try { localStorage.setItem("arena.focusInfo", v ? "1" : "0"); } catch { /* rien */ } };
   // la page derrière ne défile plus
   useEffect(() => {
+    // le clic qui a ouvert l'entraînement autorise déjà le son (activation de la page)
+    sound.unlock();
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onFs = () => setFull(!!document.fullscreenElement);
@@ -47,7 +50,7 @@ export function FocusShell({ progress, onExit, board, controls, panel, overlay, 
   };
   const ring = flash === "bad" ? "ring-4 ring-danger/70" : flash === "ok" ? "ring-4 ring-win/70" : "ring-0";
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label="Entraînement">
+    <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label="Entraînement" onPointerDown={() => sound.unlock()} onKeyDown={() => sound.unlock()}>
       <div className="flex h-11 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)]">
         <button type="button" onClick={onExit} aria-label="Quitter l'entraînement" title="Quitter" className="grid size-8 place-items-center rounded-lg text-lg text-muted hover:bg-surface-2 hover:text-text">✕</button>
         <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Avancement de la séance">

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type CourseNode, applyEdits, arrowsAt, branchDepth, chapters, courseLines, courseMistakes, followGame, promoteAt, removeAt, invalidMoves, linesThrough, nodeAt, type Course } from "./course";
+import { type CourseNode, applyEdits, arrowsAt, branchDepth, chapters, courseLines, courseMistakes, followGame, promoteAt, removeAt, invalidMoves, searchMoves, linesThrough, nodeAt, type Course } from "./course";
 const c = JSON.parse(readFileSync(new URL("../public/courses/london.json", import.meta.url), "utf8")) as Course;
 describe("cours du Londres", () => {
   it("tous les coups sont légaux", () => { expect(invalidMoves(c)).toEqual([]); });
@@ -79,5 +79,21 @@ describe("promouvoir ou supprimer une variante", () => {
     const e = applyEdits(t, { promote: ["e4 c5"], hide: ["e4 c5 c3"] });
     expect(e.k![0]!.k!.map((k) => k.m)).toEqual(["c5", "e5"]);
     expect(e.k![0]!.k![0]!.k!.map((k) => k.m)).toEqual(["Nf3"]);
+  });
+});
+
+describe("chercher un coup dans un fichier", () => {
+  const lines = [
+    { moves: "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6", path: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+    { moves: "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 Nbd7", path: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] },
+    { moves: "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5", path: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0] },
+  ];
+  it("en français, avec ou sans numéro de coup", () => {
+    expect(searchMoves(lines, "Fg5")).toEqual([{ path: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], sans: lines[0]!.moves.split(" ").slice(0, 11), count: 2 }]);
+    expect(searchMoves(lines, "6.Fg5")).toHaveLength(1);
+    expect(searchMoves(lines, "7.Fg5")).toHaveLength(0);
+    expect(searchMoves(lines, "6…e5")[0]!.sans.at(-1)).toBe("e5");
+    expect(searchMoves(lines, "Cxd4 Cf6")[0]!.count).toBe(3);
+    expect(searchMoves(lines, "Bg5 e6")[0]!.sans).toHaveLength(12);
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { BasesDoc, Color, UserBase } from "@chessarena/shared";
-import { baseOpening, baseTrunk, guessSide, isGenericName, movesText, parseBasePgn, pgnInfo, sameName, sideLabel, splitChapters, BASE_LIMITS } from "../lib/bases";
+import { baseOpening, baseTreePgn, baseTrunk, guessSide, isGenericName, movesText, parseBasePgn, pgnInfo, sameName, sideLabel, splitChapters, BASE_LIMITS } from "../lib/bases";
 import { loadOpeningBook, type OpeningBook } from "../lib/openingBook";
 import { fetchStudy, saveBases, syncBase, syncStale } from "../lib/lichessSync";
 import { putJson } from "../lib/fetchRetry";
@@ -15,6 +15,17 @@ const SIDES = ["w", "b"] as const;
  * ChessBase, Lichess ou PGN, un par ligne, avec leur ouverture, leur progression et un seul bouton pour réviser.
  * Un import ne demande rien : le camp et le nom se trouvent tout seuls, et se changent ensuite dans le menu ⋯.
  */
+/** Le fichier en PGN (toutes les variantes, annotations comprises), téléchargé dans le navigateur. */
+function downloadPgn(b: UserBase) {
+  const blob = new Blob([baseTreePgn(b)], { type: "application/x-chess-pgn" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${b.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "repertoire"}.pgn`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
 export function BasesManager({ doc, onChange, progress, adding, setAdding, top, status }: {
   doc: BasesDoc | null;
   onChange: (d: BasesDoc) => void;
@@ -235,7 +246,10 @@ export function BasesManager({ doc, onChange, progress, adding, setAdding, top, 
                 {SIDES.map((c) => <button key={c} type="button" aria-pressed={b.side === c} onClick={() => b.side !== c && setSide(b, c)} className={`rounded-md border px-2 py-0.5 font-semibold ${b.side === c ? "border-neon/60 bg-neon/10 text-neon" : "border-line text-muted hover:text-text"}`}>les {sideLabel(c)}</button>)}
               </span>
             </div>
-            <button type="button" onClick={() => { setRenaming({ id: b.id, name: title }); setMenuFor(null); }} className="self-start text-muted hover:text-text hover:underline">Renommer</button>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <button type="button" onClick={() => { setRenaming({ id: b.id, name: title }); setMenuFor(null); }} className="text-muted hover:text-text hover:underline">Renommer</button>
+              <button type="button" onClick={() => downloadPgn(b)} className="text-muted hover:text-text hover:underline" title="Toutes les variantes et tes annotations, à ouvrir dans ChessBase ou Lichess">Télécharger en PGN (ChessBase)</button>
+            </div>
             {b.source?.lichess ? (
               <div className="flex flex-wrap items-center gap-2 text-muted">
                 <span>Connecté à <a href={b.source.lichess.startsWith("http") ? b.source.lichess : `https://${b.source.lichess}`} target="_blank" rel="noreferrer" className="text-neon hover:underline">son étude Lichess</a> (à jour {ago(b.source.syncedAt)}) : les changements arrivent tout seuls.</span>
