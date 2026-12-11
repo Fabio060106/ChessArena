@@ -7,7 +7,10 @@ import { sound } from "../lib/sound";
  * quitter, et deux boutons discrets (les infos de la ligne, le plein écran). Les infos restent cachées tant qu'on ne
  * les demande pas : le joueur s'entraîne dans les meilleures conditions.
  */
-export function FocusShell({ progress, onExit, board, controls, panel, overlay, flash, errors = 0, flashKey }: {
+export function FocusShell({ progress, onExit, board, controls, panel, overlay, flash, errors = 0, flashKey, hint, onHint }: {
+  /** un conseil discret au-dessus de l'échiquier (première fois), qu'on ferme d'un clic */
+  hint?: ReactNode;
+  onHint?: () => void;
   /** avancement de la séance, de 0 à 1 */
   progress: number;
   onExit: () => void;
@@ -64,6 +67,12 @@ export function FocusShell({ progress, onExit, board, controls, panel, overlay, 
         <div className="relative w-[min(100%,calc(100dvh_-_120px))] min-w-0">
           <div key={flash === "bad" ? `bad-${flashKey ?? 0}` : "ok"} className={`rounded-md transition-shadow duration-300 ${ring} ${flash === "bad" ? "animate-[arena-shake_.45s_ease-in-out]" : ""}`}>{board}</div>
           {overlay && <div className="absolute inset-0 z-10 grid place-items-center bg-ink/60 p-4 backdrop-blur-[2px]">{overlay}</div>}
+          {hint && !overlay && (
+            <div role="status" className="absolute inset-x-2 top-2 z-10 flex items-start gap-2 rounded-xl border border-neon/40 bg-ink/90 px-3 py-2 text-sm shadow-xl backdrop-blur">
+              <span className="min-w-0 flex-1">{hint}</span>
+              {onHint && <button type="button" onClick={onHint} aria-label="Fermer le conseil" className="shrink-0 text-muted hover:text-text">✕</button>}
+            </div>
+          )}
         </div>
         {info && panel && (
           <aside className="hidden max-h-full w-[380px] shrink-0 flex-col gap-3 overflow-y-auto py-2 lg:flex" aria-label="Infos de la ligne">{panel}</aside>

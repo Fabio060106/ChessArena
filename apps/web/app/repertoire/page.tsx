@@ -7,7 +7,7 @@ import { BasesManager } from "../../components/BasesManager";
 import { RepertoireTabs } from "../../components/RepertoireTabs";
 import { asBases } from "../../lib/bases";
 import { asDoc, goalOf, GOALS, LINE_MASTERED, progressOf, streakOf, type RepertoireDoc } from "../../lib/repertoire";
-import { filesOf } from "../../lib/files";
+import { filesOf, nextToLearn } from "../../lib/files";
 import { getJson, putJson } from "../../lib/fetchRetry";
 
 /**
@@ -56,8 +56,9 @@ export default function RepertoirePage() {
   const mastery = useMemo(() => {
     if (!doc || !bases || !bases.bases.length) return null;
     let total = 0, mastered = 0;
-    for (const f of filesOf(bases)) for (const l of f.lines) { total++; if ((doc.drills?.[`${f.course.id}:${l.moves}`]?.streak ?? 0) >= LINE_MASTERED) mastered++; }
-    return { total, mastered };
+    const files = filesOf(bases);
+    for (const f of files) for (const l of f.lines) { total++; if ((doc.drills?.[`${f.course.id}:${l.moves}`]?.streak ?? 0) >= LINE_MASTERED) mastered++; }
+    return { total, mastered, next: nextToLearn(files, doc.drills ?? {}) };
   }, [doc, bases]);
   const [goalOpen, setGoalOpen] = useState(false);
   const setGoal = (n: number) => { if (!doc) return; const next = { ...doc, goal: n }; setDoc(next); setGoalOpen(false); void putJson("/api/repertoire", next); };
@@ -96,7 +97,7 @@ export default function RepertoirePage() {
                     <span className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-2" aria-hidden><span className={`block h-full rounded-full ${g.reached ? "bg-win" : "bg-neon"}`} style={{ width: `${Math.min(100, (100 * g.done) / g.goal)}%` }} /></span>
                     <button type="button" onClick={() => setGoalOpen((o) => !o)} aria-expanded={goalOpen} title="Changer ton objectif du jour" className={`text-xs ${g.reached ? "font-semibold text-win" : "text-muted hover:text-text"}`}>{g.reached ? `objectif atteint ✓ (${g.done})` : `objectif ${g.done}/${g.goal} lignes`} ✎</button>
                     {goalOpen && (
-                      <span className="absolute right-0 top-full z-20 mt-1 flex items-center gap-1 rounded-lg border border-line bg-surface p-1.5 shadow-xl">
+                      <span className="absolute left-0 top-full z-20 mt-1 flex items-center gap-1 sm:left-auto sm:right-0 rounded-lg border border-line bg-surface p-1.5 shadow-xl">
                         <span className="whitespace-nowrap px-1 text-[11px] text-muted">Lignes par jour :</span>
                         {GOALS.map((n) => <button key={n} type="button" onClick={() => setGoal(n)} aria-pressed={g.goal === n} className={`rounded-md px-2.5 py-1 text-xs font-semibold tabular ${g.goal === n ? "bg-neon/15 text-neon" : "text-muted hover:bg-surface-2 hover:text-text"}`}>{n}</button>)}
                       </span>
@@ -126,13 +127,21 @@ export default function RepertoirePage() {
                 ))}
               </ul>
             ) : (
-              <p className="text-sm"><b className="text-win">Rien à revoir aujourd&apos;hui ✓</b> <span className="text-muted">Continue un fichier pour apprendre de nouvelles lignes.</span></p>
+              <div className="flex flex-col gap-3">
+                {started && <p className="text-sm"><b className="text-win">Rien à revoir aujourd&apos;hui ✓</b> <span className="text-muted">Tout ce que tu as appris est à jour.</span></p>}
+                {mastery?.next ? (
+                  <a href={`/repertoire/cours/${mastery.next.file.course.id}#seance`} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-neon/50 bg-neon/10 px-4 py-3 transition hover:bg-neon/15">
+                    <span className="font-display text-lg font-bold text-neon">▶ {started ? "Apprendre de nouvelles lignes" : "Commencer"}</span>
+                    <span className="text-sm"><b>{mastery.next.file.base.name}</b> <span className="text-muted">· {mastery.next.fresh} ligne{mastery.next.fresh > 1 ? "s" : ""} jamais vue{mastery.next.fresh > 1 ? "s" : ""}</span></span>
+                  </a>
+                ) : started ? null : <p className="text-sm text-muted">Ouvre un fichier pour commencer.</p>}
+              </div>
             )}
             {mastery && started && (
               <a href="/repertoire/progres" className="mt-3 flex items-center gap-3 border-t border-line/60 pt-3 text-sm hover:text-neon">
-                <span className="h-2 w-28 shrink-0 overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full bg-gold" style={{ width: `${Math.round((100 * mastery.mastered) / Math.max(1, mastery.total))}%` }} /></span>
-                <span><b className="text-gold">{mastery.mastered}</b> <span className="text-muted">/ {mastery.total} lignes maîtrisées</span></span>
-                <span className="ml-auto text-xs font-semibold text-muted">Mes progrès →</span>
+                <span className="h-2 w-16 shrink-0 overflow-hidden rounded-full bg-surface-2 sm:w-28"><span className="block h-full rounded-full bg-gold" style={{ width: `${Math.round((100 * mastery.mastered) / Math.max(1, mastery.total))}%` }} /></span>
+                <span className="min-w-0"><b className="text-gold">{mastery.mastered}</b> <span className="text-muted">/ {mastery.total} maîtrisées</span></span>
+                <span className="ml-auto whitespace-nowrap text-xs font-semibold text-muted">Mes progrès →</span>
               </a>
             )}
           </section>

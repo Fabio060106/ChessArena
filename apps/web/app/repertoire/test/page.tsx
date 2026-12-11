@@ -6,7 +6,7 @@ import { PageHeader } from "../../../components/PageHeader";
 import { RepertoireTabs } from "../../../components/RepertoireTabs";
 import { QuickTest } from "../../../components/QuickTest";
 import { MistakeTrainer } from "../../../components/MistakeTrainer";
-import { asBases, sideLabel } from "../../../lib/bases";
+import { asBases } from "../../../lib/bases";
 import { filesOf, testPositions, type TestItem } from "../../../lib/files";
 import { asDoc, type RepertoireDoc } from "../../../lib/repertoire";
 import { getJson, putJson } from "../../../lib/fetchRetry";
@@ -36,13 +36,19 @@ export default function TestPage() {
     fetch("/api/session", { cache: "no-store" }).then(async (r) => (r.ok ? setMe(((await r.json()) as { userId: string }).userId) : back())).catch(back);
     try { const o = JSON.parse(localStorage.getItem(OPT_KEY) ?? "{}") as { n?: number; off?: string[]; seenOnly?: boolean }; if (o.n) setN(o.n); if (o.off) setOff(o.off); if (o.seenOnly !== undefined) setSeenOnly(o.seenOnly); } catch { /* rien */ }
   }, [router]);
-  useEffect(() => { try { localStorage.setItem(OPT_KEY, JSON.stringify({ n, off, seenOnly })); } catch { /* rien */ } }, [n, off, seenOnly]);
+  // (un test lancé depuis un fichier ne change pas tes fichiers choisis d'habitude)
+  useEffect(() => { try { const prev = JSON.parse(localStorage.getItem(OPT_KEY) ?? "{}") as { off?: string[] }; const fromFile = new URLSearchParams(window.location.search).has("f"); localStorage.setItem(OPT_KEY, JSON.stringify({ n, off: fromFile ? prev.off ?? [] : off, seenOnly })); } catch { /* rien */ } }, [n, off, seenOnly]);
   useEffect(() => {
     if (!me) return;
     const wait = () => setErr("Le serveur se réveille (jusqu'à une minute)…");
     void Promise.all([getJson<{ data: unknown }>("/api/bases", wait), getJson<{ data: unknown }>("/api/repertoire", wait)]).then(([b, r]) => {
       if (!b.ok || !r.ok) { setErr("fail"); return; }
-      setErr(null); setBases(asBases(b.data.data)); setDoc(asDoc(r.data.data));
+      setErr(null);
+      const all = asBases(b.data.data);
+      // lancé depuis un fichier : le test porte sur ce fichier seulement
+      const only = new URLSearchParams(window.location.search).get("f");
+      if (only && all.bases.some((x) => x.id === only)) setOff(all.bases.filter((x) => x.id !== only).map((x) => x.id));
+      setBases(all); setDoc(asDoc(r.data.data));
     });
   }, [me]);
 
@@ -125,7 +131,7 @@ export default function TestPage() {
                 <button type="button" onClick={start} disabled={!pool} className="neon-btn rounded-lg px-5 py-2.5 font-semibold">▶ Lancer le test</button>
                 <span className="text-xs text-muted">{pool ? `${Math.min(n, pool)} positions tirées parmi ${pool}` : "Aucune position : choisis au moins un fichier."}</span>
               </div>
-              <p className="text-xs text-muted">Clavier : <b>?</b> = je ne sais pas · <b>Entrée</b> = position suivante.</p>
+              <p className="hidden text-xs text-muted sm:block">Clavier : <b>?</b> = je ne sais pas · <b>Entrée</b> = position suivante.</p>
             </section>
             <section className="panel p-5" aria-label="Tes derniers tests">
               <div className="mb-3 flex items-baseline justify-between gap-2"><h2 className="font-display text-base font-semibold">Tes derniers tests</h2>{best !== null && <span className="text-xs text-muted">record <b className="text-gold">{best} %</b></span>}</div>
@@ -140,7 +146,7 @@ export default function TestPage() {
                   ); })}
                 </ul>
               ) : <p className="text-sm text-muted">Ton premier test s&apos;affichera ici. Refais-le chaque semaine pour voir ce qui tient.</p>}
-              <p className="mt-4 text-xs text-muted">{files.length} fichier{files.length > 1 ? "s" : ""} : {files.filter((f) => f.base.side === "w").length} {sideLabel("w").toLowerCase()}, {files.filter((f) => f.base.side === "b").length} {sideLabel("b").toLowerCase()}.</p>
+              <p className="mt-4 text-xs text-muted">{files.length} fichier{files.length > 1 ? "s" : ""} : {(() => { const w = files.filter((f) => f.base.side === "w").length, bl = files.length - w; return `${w} avec les Blancs, ${bl} avec les Noirs`; })()}.</p>
             </section>
           </div>
         )}

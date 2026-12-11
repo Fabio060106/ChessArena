@@ -127,6 +127,14 @@ export function LineDrill({ lines, context, color: defaultColor, doc, update, on
     return () => clearTimeout(t);
   }, [phase, auto, paused, ply, sans.length, skip]);
   const play = () => { setPly(skip); setPhase("play"); };
+  // première séance : deux conseils discrets (lecture, puis jeu de mémoire), qu'on ne revoit plus ensuite
+  const [tips, setTips] = useState<{ read: boolean; play: boolean }>({ read: true, play: true });
+  useEffect(() => { try { const v = localStorage.getItem("arena.drillTips"); setTips({ read: !v?.includes("r"), play: !v?.includes("p") }); } catch { setTips({ read: false, play: false }); } }, []);
+  const seenTip = (k: "r" | "p") => { setTips((t) => ({ ...t, [k === "r" ? "read" : "play"]: false })); try { const v = localStorage.getItem("arena.drillTips") ?? ""; if (!v.includes(k)) localStorage.setItem("arena.drillTips", v + k); } catch { /* rien */ } };
+  useEffect(() => { if (phase === "play" && tips.read) seenTip("r"); if (phase === "end" && tips.play) seenTip("p"); }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  // le conseil s'efface tout seul après quelques secondes (il ne doit pas cacher l'échiquier)
+  const [hintOn, setHintOn] = useState(true);
+  useEffect(() => { setHintOn(true); const t = setTimeout(() => setHintOn(false), 7000); return () => clearTimeout(t); }, [phase]);
   // clavier — lecture : Espace pause/lecture, ← → coup par coup, Entrée « À moi » ; jeu : H indice, N ligne suivante
   useEffect(() => {
     if (!cur) return;
@@ -236,6 +244,8 @@ export function LineDrill({ lines, context, color: defaultColor, doc, update, on
   return (
     <FocusShell progress={(idx + (phase === "end" ? 1 : 0)) / Math.max(1, order.length)} onExit={() => (mistakes.length && !stopped ? setStopped(true) : onDone())} board={board} controls={controls} overlay={overlay} flash={flash}
       errors={mistakes.length} flashKey={errors}
+      hint={!hintOn ? null : phase === "read" && tips.read ? <>Nouvelle ligne : regarde-la se jouer, puis appuie sur <b className="text-neon">À moi</b> pour la rejouer de mémoire.</> : phase === "play" && tips.play && !wrong ? <>À toi : joue tes coups de mémoire, l&apos;adversaire répond tout seul. Trou de mémoire ? <b>?</b> te montre le coup.</> : null}
+      onHint={() => seenTip(phase === "read" ? "r" : "p")}
       panel={<>
         <div className="panel p-3">
           {prev && <p className={`mb-1.5 rounded-md px-2 py-1 text-xs font-semibold ${prev.errors ? "bg-gold/10 text-gold" : "bg-win/10 text-win"}`}>Ligne précédente : {prev.errors ? `${prev.errors} erreur${prev.errors > 1 ? "s" : ""}, elle reviendra demain` : "sans faute ✓"}</p>}

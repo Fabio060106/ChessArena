@@ -688,7 +688,10 @@ function CourseView() {
                   {today.due.length - today.failed > 0 && <span className="rounded-lg bg-gold/10 px-3 py-1.5"><b className="text-gold">{today.due.length - today.failed}</b> ligne{today.due.length - today.failed > 1 ? "s" : ""} à revoir</span>}
                   {today.fresh.length > 0 && <span className="rounded-lg bg-neon/10 px-3 py-1.5"><b className="text-neon">{today.fresh.length}</b> nouvelle{today.fresh.length > 1 ? "s" : ""} ligne{today.fresh.length > 1 ? "s" : ""} à découvrir</span>}
                 </div>
-                <button type="button" onClick={() => startSession()} className="neon-btn self-start rounded-xl px-6 py-3 text-base font-semibold">{today.due.length ? "Commencer la séance" : "Continuer à apprendre"}</button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={() => startSession()} className="neon-btn rounded-xl px-6 py-3 text-base font-semibold">{today.due.length ? "Commencer la séance" : "Continuer à apprendre"}</button>
+                  {personal && <a href={`/repertoire/test?f=${encodeURIComponent(id.slice(5))}`} className="rounded-xl border border-line px-4 py-3 text-sm font-semibold text-muted hover:border-neon/60 hover:text-text" title="Des positions au hasard de ce fichier, à trouver du premier coup">⚡ Test éclair</a>}
+                </div>
                 {personal && (
                   <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                     <span>Lignes travaillées jusqu&apos;au coup :</span>

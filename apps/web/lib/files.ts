@@ -48,3 +48,18 @@ export function testPositions(files: ReadonlyArray<{ id: string; side: "w" | "b"
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [pool[i], pool[j]] = [pool[j]!, pool[i]!]; }
   return { items: pool.slice(0, opts.n), pool: pool.length };
 }
+
+/**
+ * Le fichier où apprendre de nouvelles lignes : celui que tu travailles en ce moment (le plus récemment révisé) s'il
+ * lui reste des lignes jamais vues, sinon le premier fichier qui en a.
+ */
+export function nextToLearn<F extends { course: { id: string }; lines: ReadonlyArray<{ moves: string }> }>(files: readonly F[], drills: Readonly<Record<string, { last: string | null }>>): { file: F; fresh: number } | null {
+  let best: { file: F; fresh: number; last: number } | null = null;
+  for (const f of files) {
+    let fresh = 0, last = 0;
+    for (const l of f.lines) { const d = drills[`${f.course.id}:${l.moves}`]; if (!d) fresh++; else if (d.last) last = Math.max(last, Date.parse(d.last)); }
+    if (!fresh) continue;
+    if (!best || last > best.last) best = { file: f, fresh, last };
+  }
+  return best ? { file: best.file, fresh: best.fresh } : null;
+}

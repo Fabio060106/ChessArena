@@ -88,6 +88,15 @@ export default function ProgresPage() {
     const fragile = rows.filter((r) => r.m.ok + r.m.fail >= 5).sort((a, b) => a.m.ok / (a.m.ok + a.m.fail) - b.m.ok / (b.m.ok + b.m.fail))[0];
     return {
       month: activityOf(doc, now.getDate(), now).filter((d) => d.active).length,
+      week: (() => {
+        const a = activityOf(doc, 14, now), cur = a.slice(7), prev = a.slice(0, 7);
+        const sum = (x: typeof a, k: "l" | "f") => x.reduce((t, d) => t + d[k], 0);
+        const c = curveOf(doc, 8, now).points;
+        // le gain de lignes maîtrisées n'a de sens que si le journal remonte à il y a une semaine
+        const firstNoted = Object.keys(doc.log ?? {}).filter((k) => doc.log![k]!.s !== undefined).sort()[0];
+        const m = firstNoted && c[0] && firstNoted <= c[0].day ? masteredNow - c[0].mastered : 0;
+        return { l: sum(cur, "l"), prevL: sum(prev, "l"), f: sum(cur, "f"), m, known: curve.known > 0 };
+      })(),
       testBest: (doc.tests ?? []).filter((t) => t.n >= 5).reduce<number | null>((a, t) => Math.max(a ?? 0, pct(t.ok, t.n)), null),
       rows, tot, streak, best: Math.max(bestStreakOf(doc), streak.days), act30, rate30: l30 ? pct(ok30, l30) : null, l30,
       heat: activityOf(doc, 7 * 20, now), forecast: forecastOf(doc, allKeys, 7, now), curve, top,
@@ -124,6 +133,9 @@ export default function ProgresPage() {
                   {view.tot.due + view.tot.errors > 0 ? <>Aujourd&apos;hui : {view.tot.errors > 0 && <b className="text-danger">{plural(view.tot.errors, "erreur")} </b>}{view.tot.errors > 0 && view.tot.due > 0 ? "et " : ""}{view.tot.due > 0 && <b className="text-text">{plural(view.tot.due, "ligne")} </b>}à revoir.</> : "Rien à revoir aujourd'hui : tout est à jour."}
                   {view.fragile && <> Le plus fragile : <a href={view.fragile.href} className="font-semibold text-text hover:text-neon">{view.fragile.name}</a> ({view.fragile.rate} % sans faute).</>}
                 </p>
+                {view.week.known && view.week.l + view.week.f > 0 && (
+                  <p className="mt-1 text-sm text-muted">Ces 7 derniers jours : <b className="text-text">{plural(view.week.l, "ligne")}</b> revue{view.week.l > 1 ? "s" : ""}{view.week.prevL ? <> ({view.week.l >= view.week.prevL ? <span className="text-win">+{view.week.l - view.week.prevL}</span> : <span className="text-danger">−{view.week.prevL - view.week.l}</span>} par rapport à la semaine d&apos;avant)</> : null}{view.week.f ? <>, <b className="text-win">{plural(view.week.f, "erreur")} corrigée{view.week.f > 1 ? "s" : ""}</b></> : null}{view.week.m > 0 ? <>, <b className="text-gold">+{view.week.m}</b> ligne{view.week.m > 1 ? "s" : ""} maîtrisée{view.week.m > 1 ? "s" : ""}</> : null}.</p>
+                )}
               </div>
               {view.tot.due + view.tot.errors > 0 && <a href="/repertoire/seance" className="neon-btn shrink-0 rounded-lg px-4 py-2 text-sm font-semibold">▶ Tout réviser</a>}
             </header>

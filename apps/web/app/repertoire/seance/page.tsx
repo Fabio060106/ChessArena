@@ -7,7 +7,7 @@ import { LineDrill, type DrillLine } from "../../../components/LineDrill";
 import { MistakeTrainer } from "../../../components/MistakeTrainer";
 import { asBases, sideLabel } from "../../../lib/bases";
 import { frSan } from "../../../lib/course";
-import { filesOf } from "../../../lib/files";
+import { filesOf, nextToLearn } from "../../../lib/files";
 import { asDoc, mistakesOf, type RepertoireDoc } from "../../../lib/repertoire";
 import { getJson, putJson } from "../../../lib/fetchRetry";
 
@@ -100,6 +100,11 @@ export default function SeancePage() {
           <div className="panel flex flex-col items-center gap-3 p-6 text-center">
             <p className="font-display text-2xl font-semibold">{plan && (plan.errors.length || plan.lines.length) ? "Séance terminée" : "Rien à revoir aujourd'hui ✓"}</p>
             <p className="text-sm text-muted">{plan && (plan.errors.length || plan.lines.length) ? `${plan.errors.length ? `${plan.errors.length} erreur${plan.errors.length > 1 ? "s" : ""} et ` : ""}${plan.lines.length} ligne${plan.lines.length > 1 ? "s" : ""} révisée${plan.lines.length > 1 ? "s" : ""} dans ${filesDue} fichier${filesDue > 1 ? "s" : ""}. Ce que tu as raté revient dès demain.` : "Tout ce que tu as appris est à jour. Continue un fichier pour apprendre de nouvelles lignes."}</p>
+            {doc && (() => { const n = nextToLearn(files, doc.drills ?? {}); return n ? (
+              <a href={`/repertoire/cours/${n.file.course.id}#seance`} className="w-full rounded-xl border border-neon/50 bg-neon/10 px-4 py-3 text-sm transition hover:bg-neon/15">
+                <b className="text-neon">▶ Apprendre de nouvelles lignes</b> <span className="text-muted">· {n.file.base.name}, {n.fresh} jamais vue{n.fresh > 1 ? "s" : ""}</span>
+              </a>
+            ) : null; })()}
             <div className="flex flex-wrap justify-center gap-2">
               <button type="button" onClick={leave} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">Retour au répertoire</button>
               <a href="/repertoire/progres" className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-muted hover:border-neon/60 hover:text-text">Voir mes progrès</a>

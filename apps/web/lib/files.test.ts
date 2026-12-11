@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { testPositions } from "./files";
+import { nextToLearn, testPositions } from "./files";
 
 describe("test éclair", () => {
   const files = [
@@ -18,5 +18,16 @@ describe("test éclair", () => {
     const { pool, items } = testPositions(files, (k) => k === "base-w:e4 e5 Nf3 Nc6 Bb5", { seenOnly: true, n: 1 });
     expect(pool).toBe(2);
     expect(items).toHaveLength(1);
+  });
+});
+
+describe("où apprendre ensuite", () => {
+  const f = (id: string, ...lines: string[]) => ({ course: { id }, lines: lines.map((moves) => ({ moves })) });
+  it("le fichier travaillé en dernier s'il lui reste du neuf, sinon le premier qui en a", () => {
+    const files = [f("a", "e4", "d4"), f("b", "c4", "Nf3"), f("c", "g3")];
+    expect(nextToLearn(files, {})).toEqual({ file: files[0], fresh: 2 });
+    const drills = { "b:c4": { last: "2026-12-10T10:00:00Z" }, "a:e4": { last: "2026-12-01T10:00:00Z" } };
+    expect(nextToLearn(files, drills)?.file.course.id).toBe("b");
+    expect(nextToLearn(files, { ...drills, "b:Nf3": { last: "2026-12-11T10:00:00Z" } })?.file.course.id).toBe("a");
   });
 });
