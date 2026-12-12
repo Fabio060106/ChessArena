@@ -53,6 +53,10 @@ export interface GameServerConfig {
   analysisIncludePlay: boolean;
   /** clé secrète des empreintes de connexion (HMAC des adresses IP) ; vide = dérivée de JWT_SECRET */
   fingerprintSecret: string;
+  /** Pass ChessAurum : commission des tournois pour un abonné (points de base) ; la différence lui est rendue */
+  passRakeBps: number;
+  /** essai gratuit du Pass pendant la bêta (jours ; 0 = pas d'essai) */
+  passTrialDays: number;
   /** Applique les migrations SQL au démarrage (dev / staging). */
   migrateOnStart: boolean;
   /** Formats de Sit & Go proposés dans le lobby (une table ouverte par format). */
@@ -103,6 +107,8 @@ export const defaultConfig: GameServerConfig = {
   analysisDepth: 14,
   analysisIncludePlay: true,
   fingerprintSecret: "",
+  passRakeBps: 700,
+  passTrialDays: 30,
   migrateOnStart: false,
   redisUrl: "",
   queuePrefix: "arena",
@@ -142,6 +148,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GameServerConf
     analysisDepth: Math.min(20, Math.max(10, Number(env.ANALYSIS_DEPTH ?? 14) || 14)),
     analysisIncludePlay: env.ANALYSIS_PLAY !== "0",
     fingerprintSecret: env.FINGERPRINT_SECRET ?? "",
+    passRakeBps: Math.max(0, Number(env.PASS_RAKE_BPS ?? 700) || 0),
+    passTrialDays: Math.max(0, Number(env.PASS_TRIAL_DAYS ?? 30) || 0),
     migrateOnStart: env.MIGRATE_ON_START === "1",
     redisUrl: env.REDIS_URL ?? "",
     queuePrefix: env.QUEUE_PREFIX ?? "arena",

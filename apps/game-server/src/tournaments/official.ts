@@ -18,6 +18,10 @@ export interface OfficialSpec {
   minute: number;
   /** jours (0 = dimanche) ; absent = tous les jours */
   days?: number[];
+  /** jours du mois (1–31) ; absent = tous */
+  monthDays?: number[];
+  /** réservé aux abonnés du Pass ChessAurum (freeroll : entrée gratuite, dotation offerte) */
+  passOnly?: boolean;
   /** entrée (centimes de jetons) et dotation garantie ajoutée par le site (non rakée) */
   buyInCents: number;
   addedCents: number;
@@ -28,6 +32,8 @@ export const OFFICIAL_SCHEDULE: OfficialSpec[] = [
   { name: "KO Bullet de 21 h 30", system: "ko", timeControl: "bullet_1_0", size: 16, hour: 21, minute: 30, buyInCents: 200, addedCents: 2_000 },
   { name: "Rapide du week-end", system: "swiss", timeControl: "rapid_5_0", rounds: 6, size: 64, hour: 12, minute: 30, days: [6, 0], buyInCents: 500, addedCents: 5_000 },
   { name: "Grand Suisse du dimanche", system: "swiss", timeControl: "blitz_3_2", rounds: 7, size: 128, hour: 18, minute: 0, days: [0], buyInCents: 1_000, addedCents: 20_000 },
+  // Pass ChessAurum : deux freerolls par mois, le 1er et le 15
+  { name: "Freeroll du Pass", system: "swiss", timeControl: "blitz_3_2", rounds: 5, size: 64, hour: 19, minute: 0, monthDays: [1, 15], buyInCents: 0, addedCents: 10_000, passOnly: true },
 ];
 
 /** Créées jusqu'à… à l'avance. */
@@ -57,6 +63,7 @@ export function upcomingOfficial(now: number, minLeadMs: number, schedule: reado
     const day = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + k));
     for (const spec of schedule) {
       if (spec.days && !spec.days.includes(day.getUTCDay())) continue;
+      if (spec.monthDays && !spec.monthDays.includes(day.getUTCDate())) continue;
       const at = parisTime(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), spec.hour, spec.minute);
       if (at - now > minLeadMs && at - now <= leadMs) out.push({ spec, startsAt: new Date(at).toISOString() });
     }

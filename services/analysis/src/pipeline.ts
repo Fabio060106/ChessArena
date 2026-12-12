@@ -2,6 +2,7 @@ import { Chess } from "chess.js";
 import type { AnalysisRequest, AnalysisResult, VerdictEvent } from "@chessarena/shared";
 import type { AnalysisStore } from "./store.js";
 import { evaluatePlayer, RULE_VERSION, type RuleConfig, type RuleOutcome } from "./rules.js";
+import { DEFAULT_V3, evaluateV3, V3_RULE_VERSION, type V3Config } from "./rulesV3.js";
 import type { AnalysisJobData } from "./queue.js";
 
 /**
@@ -24,6 +25,8 @@ export interface PipelineDeps {
   enqueueConfirm(gameId: string, depth: number): Promise<void>;
   emitVerdict(v: VerdictEvent): Promise<void>;
   rules: RuleConfig;
+  /** règle v3 (tricheurs partiels) ; absente = règle v2 seule */
+  v3?: V3Config | null;
   depthTriage: number;
   depthFull: number;
   historyLimit: number;
@@ -66,7 +69,24 @@ export async function processAnalysisJob(data: AnalysisJobData, deps: PipelineDe
   for (const color of ["w", "b"] as const) {
     const userId = req.players[color].userId;
     const history = await deps.store.history(userId, deps.historyLimit);
-    const outcome = evaluatePlayer(history, deps.rules);
+    let outcome = evaluatePlayer(history, deps.rules);
+    let ruleVersion = RULE_VERSION;
+    // règle v3 : le tricheur partiel (trop fort sur les coups difficiles)
+    const v3cfg = deps.v3 === undefined ? DEFAULT_V3 : deps.v3;
+    if (v3cfg && deps.store.v3History) {
+      const v3 = evaluateV3(await deps.store.v3History(userId, v3cfg.window, v3cfg.minDepth), v3cfg);
+      const judged = v3.verdict !== "CLEAN" && deps.store.judgedCleanGames ? await deps.store.judgedCleanGames(userId) : null;
+      // déjà jugé propre par un humain : on ne le re-signale qu'avec au moins 5 parties nouvelles
+      const fresh = judged ? v3.windowGameIds.filter((g) => !judged.has(g)).length : Infinity;
+      const severity = { CLEAN: 0, WATCH: 1, CONFIRM: 1, HOLD: 2 } as const;
+      if (v3.verdict !== "CLEAN" && fresh >= 5 && severity[v3.verdict] > severity[outcome.verdict]) {
+        outcome = {
+          verdict: v3.verdict, score: Math.min(100, Math.round(v3.score * 20)), reasons: [...v3.reasons, ...outcome.reasons.filter((r) => r !== "échantillon insuffisant")],
+          windowGameIds: v3.windowGameIds, needsDeepAnalysis: [], pooledMatchRate: outcome.pooledMatchRate,
+        };
+        ruleVersion = `${RULE_VERSION}+${V3_RULE_VERSION}`;
+      }
+    }
     out.players.push({ userId, outcome });
 
     if (outcome.verdict === "CLEAN") continue;
@@ -84,7 +104,7 @@ export async function processAnalysisJob(data: AnalysisJobData, deps: PipelineDe
       reasons: outcome.reasons,
       gameIds: outcome.windowGameIds,
       depth,
-      ruleVersion: RULE_VERSION,
+      ruleVersion,
       at: new Date().toISOString(),
     };
     await deps.emitVerdict(v);

@@ -43,6 +43,7 @@ export function tournamentCard(s: SngSnapshot): TournamentCard {
     arenaMinutes: s.arenaMinutes ?? null, arenaEndsAt: s.arenaEndsAt ?? null, totalRounds: s.totalRounds ?? null, currentRound: s.currentRound,
     createdAt: s.createdAt, finishedAt: s.finishedAt,
     leaders: (s.status === "registering" ? [] : ordered.slice(0, 3)).map((p) => ({ userId: p.userId, points: pts(p) })),
+    ...(s.passOnly ? { passOnly: true } : {}),
   };
 }
 

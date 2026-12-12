@@ -8,7 +8,9 @@ import { TacticTrainer } from "../../components/TacticTrainer";
 import { ReminderToggle } from "../../components/ReminderToggle";
 import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
 import { addTactics, TACTIC_MASTERED, tacticThemes, tacticsOf, weakThemes, type TacticCard, type Theme } from "../../lib/tactics";
-import { scanGame } from "../../lib/tacticScan";
+import { scanEndgame, scanGame } from "../../lib/tacticScan";
+import { addEndgame, endgamesOf, type EndgameCard } from "../../lib/endgames";
+import { EndgameTrainer } from "../../components/EndgameTrainer";
 import { canUseThreads, Engine, ENGINE_MT_URL } from "../../lib/engine";
 import { frSan, moveNumber } from "../../lib/course";
 import { getJson } from "../../lib/fetchRetry";
@@ -31,6 +33,7 @@ export default function TactiquePage() {
   const [games, setGames] = useState<RepertoireGame[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [training, setTraining] = useState<Item[] | null>(null);
+  const [endTraining, setEndTraining] = useState<Array<EndgameCard & { key: string }> | null>(null);
   const [filter, setFilter] = useState<"due" | "all" | "done">("due");
   const [theme, setTheme] = useState<Theme | null>(null);
   const [shownN, setShownN] = useState(16);
@@ -122,6 +125,35 @@ export default function TactiquePage() {
     return () => { stop = true; started.current = false; engine.terminate(); setScan(null); };
   }, [todo === null, (todo?.length ?? 0) > 0, paused, training, round]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ——— finales gâchées : après la tactique, seulement les positions de finale des parties non gagnées ———
+  const [escanning, setEscanning] = useState<string | null>(null);
+  const etodo = useMemo(() => {
+    if (!doc || !games) return null;
+    const done = new Set(doc.escan ?? []), tdone = new Set(doc.tscan ?? []);
+    return games.filter((g) => !done.has(g.gameId) && tdone.has(g.gameId));
+  }, [doc, games]);
+  const estarted = useRef(false);
+  useEffect(() => {
+    if (!etodo || !etodo.length || (todo?.length ?? 0) > 0 || scan || paused || training || endTraining || estarted.current) return;
+    estarted.current = true;
+    let stop = false;
+    let engine: Engine;
+    try { engine = new Engine(undefined, 32); } catch { estarted.current = false; return; }
+    void (async () => {
+      for (const g of etodo) {
+        if (stop) break;
+        if (g.outcome === "win") { update((d) => addEndgame(d, null, g.gameId)); continue; }
+        setEscanning(g.opponent);
+        const card = await scanEndgame(engine, g, { stopped: () => stop });
+        if (card === undefined || stop) break;
+        update((d) => addEndgame(d, card, g.gameId));
+      }
+      setEscanning(null); estarted.current = false; engine.terminate();
+    })();
+    return () => { stop = true; estarted.current = false; engine.terminate(); setEscanning(null); };
+  }, [etodo === null, (etodo?.length ?? 0) > 0, (todo?.length ?? 0) > 0, !!scan, paused, !!training, !!endTraining]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ends = useMemo(() => endgamesOf(doc), [doc]);
+
   const t = useMemo(() => tacticsOf(doc), [doc]);
   useEffect(() => {
     if (!focus || !doc || !games || !(doc.tscan ?? []).includes(focus)) return;
@@ -140,6 +172,9 @@ export default function TactiquePage() {
     return theme ? l.filter((c) => themeOf.get(c.key) === theme) : l;
   }, [t, filter, theme, themeOf]);
 
+  if (endTraining && doc) {
+    return <main className="arena-app"><EndgameTrainer key={endTraining.map((x) => x.key).join(",")} items={endTraining} update={update} onDone={() => setEndTraining(null)} /></main>;
+  }
   if (training && doc) {
     return <main className="arena-app"><TacticTrainer key={training.map((x) => x.key).join(",")} items={training} update={update} onDone={() => setTraining(null)} /></main>;
   }
@@ -179,6 +214,34 @@ export default function TactiquePage() {
               </p>
             )}
             {focusMsg && <p className="rounded-xl border border-win/40 bg-win/10 px-4 py-3 text-sm" role="status">{focusMsg}</p>}
+
+            {(ends.all.length > 0 || escanning) && (
+              <section aria-label="Finales gâchées" className="panel p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display text-base font-semibold">Finales gâchées</h2>
+                    <p className="text-xs text-muted">Tu étais gagnant, la partie ne l&apos;a pas été : rejoue la finale contre Stockfish jusqu&apos;à la gagner.{escanning ? ` · recherche dans ta partie contre ${escanning}…` : ""}</p>
+                  </div>
+                  {ends.due.length > 0 && <button type="button" onClick={() => setEndTraining(ends.due)} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">▶ Gagner mes finales ({ends.due.length})</button>}
+                </div>
+                {ends.all.length > 0 && (
+                  <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+                    {[...ends.all].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8).map((c) => (
+                      <li key={c.key}>
+                        <button type="button" onClick={() => setEndTraining([c])} className="flex w-full min-w-0 flex-col gap-2 rounded-xl bg-surface-2/60 p-1.5 text-left transition hover:bg-surface-2 sm:p-2.5" title="Rejouer cette finale">
+                          <StaticBoard fen={c.fen} orientation={c.color} marks={[]} label={`Finale contre ${c.opp}`} />
+                          <span className="min-w-0 px-0.5 text-xs text-muted">
+                            <span className="block truncate">contre {c.opp} · {day(c.date)}</span>
+                            <span className="block text-[13px] text-text">{c.before} % de gain → {c.result === "draw" ? "nulle" : "défaite"}</span>
+                            <span className="block">{c.streak >= 3 ? <span className="font-semibold text-win">maîtrisée ✓</span> : Date.parse(c.due) <= Date.now() ? <span className="font-semibold text-neon">à gagner</span> : `dans ${Math.max(1, Math.ceil((Date.parse(c.due) - Date.now()) / 86_400_000))} j`}</span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted" role="status">
               {scan ? (
                 <>

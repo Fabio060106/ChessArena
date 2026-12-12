@@ -18,6 +18,7 @@ export const SNG_ERRORS: Record<string, string> = {
   ALREADY_REGISTERED: "Vous êtes déjà inscrit à cette table.",
   IN_GAME: "Terminez votre partie en cours.",
   NOT_CLUB_MEMBER: "Réservé aux membres du club (bataille de clubs : membres des clubs engagés).",
+  PASS_REQUIRED: "Freeroll réservé au Pass ChessAurum : active-le sur la page Pass (essai gratuit pendant la bêta).",
   UNKNOWN_CLUB: "Un des clubs indiqués n'existe pas (vérifie son adresse, par exemple « les-fous-du-roi »).",
   REMOVED_BY_ORGANIZER: "L'organisateur t'a retiré de ce tournoi.",
   FORBIDDEN: "Action réservée à l'organisateur.",
@@ -101,6 +102,7 @@ export const TournamentHUD = memo(function TournamentHUD(p: Props) {
         <StatusChip t={t} registered={registered} />
       </header>
       {t.club && <a href={`/club/${t.club.slug}`} className="-mt-2 text-xs text-gold hover:underline">Club : {t.club.name}{t.membersOnly ? " · réservé aux membres" : ""} →</a>}
+      {t.passOnly && <a href="/pass" className="-mt-2 text-xs text-gold hover:underline">🎟️ Freeroll réservé au Pass ChessAurum : entrée gratuite, dotation offerte par le site →</a>}
       {(t.status === "running" || t.status === "finished") && t.rounds.flat().some((m) => m.games.some((g) => g.result)) && (
         <a href={`/api/tournaments/${t.id}/pgn`} download className="-mt-1 text-xs text-muted hover:text-text">⬇ Télécharger les parties (PGN)</a>
       )}

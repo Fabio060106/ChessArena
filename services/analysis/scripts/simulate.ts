@@ -3,7 +3,8 @@
  *
  * Les joueurs honnêtes sont simulés par des réseaux de neurones entraînés sur des parties
  * humaines (Maia, 1100 à 1900), et, pour le haut niveau, par Maia 1900 avec une petite
- * recherche (« x2200 ») et par le réseau de Leela joué à l'intuition (« x2500 »).
+ * recherche (« x2200 »), par le réseau de Leela tiré au hasard selon ses probabilités (« x2500 »,
+ * plus faible qu'annoncé) et par son coup préféré sans calcul (« x2600 », très fort joueur).
  * Les tricheurs jouent comme leur profil honnête, sauf quand ils consultent Stockfish :
  *
  *   p10 / p25   — 10 % / 25 % des coups après l'ouverture, au hasard ;
@@ -40,19 +41,20 @@ const { values: a } = parseArgs({
 });
 if (!a.out) throw new Error("--out requis");
 
-type Profile = "m1100" | "m1300" | "m1500" | "m1700" | "m1900" | "x2200" | "x2500";
+type Profile = "m1100" | "m1300" | "m1500" | "m1700" | "m1900" | "x2200" | "x2500" | "x2600";
 type Kind = "honest" | "p10" | "p25" | "selective" | "full";
 interface Job { id: string; profile: Profile; kind: Kind; seed: number }
 
 /** Elo nominal donné à chaque profil (celui sous lequel il est jugé par défaut). */
-export const NOMINAL: Record<Profile, number> = { m1100: 1100, m1300: 1300, m1500: 1500, m1700: 1700, m1900: 1900, x2200: 2200, x2500: 2500 };
+export const NOMINAL: Record<Profile, number> = { m1100: 1100, m1300: 1300, m1500: 1500, m1700: 1700, m1900: 1900, x2200: 2200, x2500: 2500, x2600: 2600 };
 
 function plan(name: string, perCell: number): Job[] {
   const jobs: Job[] = [];
   const add = (profile: Profile, kind: Kind, n: number) => {
     for (let i = 0; i < n; i++) jobs.push({ id: `${profile}-${kind}-${i}`, profile, kind, seed: hash(`${profile}-${kind}-${i}`) });
   };
-  if (name === "honest") for (const p of Object.keys(NOMINAL) as Profile[]) add(p, "honest", perCell);
+  if (name === "honest") for (const p of ["m1100", "m1300", "m1500", "m1700", "m1900", "x2200", "x2500"] as Profile[]) add(p, "honest", perCell);
+  else if (name === "strong") add("x2600", "honest", perCell);
   else if (name === "cheat") for (const p of ["m1100", "m1500", "m1900", "x2200"] as Profile[]) for (const k of ["p10", "p25", "selective", "full"] as Kind[]) add(p, k, perCell);
   else throw new Error(`plan inconnu : ${name}`);
   return jobs;
@@ -88,9 +90,15 @@ async function honestMove(profile: Profile, fen: string, ply: number, rand: () =
     // ouverture variée (tirage), puis petite recherche
     if (ply < 12) { const m = sample(await maia.policy(fen), rand, 0.05); if (m) return m; }
     return maia.search(fen, 64);
-  } else {
+  } else if (profile === "x2500") {
     const leela = net(a.leela!);
     const m = sample(await leela.policy(fen), rand, ply < 12 ? 0.05 : 0.03);
+    if (m) return m;
+  } else {
+    // très fort joueur « à l'intuition » : le coup préféré du réseau Leela (sans calcul), ouverture variée
+    const leela = net(a.leela!);
+    const pol = await leela.policy(fen);
+    const m = ply < 12 ? sample(pol, rand, 0.05) : pol[0]?.uci ?? null;
     if (m) return m;
   }
   return new Chess(fen).moves({ verbose: true })[0]!.lan;

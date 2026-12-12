@@ -15,7 +15,7 @@ import { colorName, fensFromPgn, formatCents, formatMs, suspectSummary } from ".
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(`/api/admin/${path}`, { cache: "no-store", ...init });
   const body = await r.json();
-  if (!r.ok) throw new Error(body.error ?? `HTTP ${r.status}`);
+  if (!r.ok) throw new Error(body.error === "DATABASE_REQUIRED" ? "Disponible seulement avec la base de données (serveur en ligne)." : body.error === "UNAUTHORIZED" ? "Réservé à l'organisateur : connecte-toi avec ton compte." : body.error ?? `HTTP ${r.status}`);
   return body as T;
 }
 

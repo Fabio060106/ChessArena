@@ -1,6 +1,8 @@
 import type pg from "pg";
 import type { AnalysisRequest, AnalysisResult } from "@chessarena/shared";
 import type { GameStat } from "./rules.js";
+import { moveClasses, type V3Game } from "./rulesV3.js";
+import type { Color, MoveAnalysis } from "@chessarena/shared";
 
 /**
  * Accès base du service d'analyse. LECTURE des comptes, ÉCRITURE des seules
@@ -15,6 +17,10 @@ export interface AnalysisStore {
   /** requête d'origine d'une partie déjà analysée (pour la réanalyse de confirmation) */
   loadRequest(gameId: string): Promise<AnalysisRequest | null>;
   hasAnalysis(gameId: string, depth: number): Promise<boolean>;
+  /** règle v3 : parties récentes (ordre chronologique) avec le classement des coups du joueur */
+  v3History?(userId: string, limit: number, minDepth: number): Promise<V3Game[]>;
+  /** parties déjà jugées « propres » par un modérateur (le joueur n'est pas re-signalé pour les mêmes faits) */
+  judgedCleanGames?(userId: string): Promise<Set<string>>;
   getAnalysis(gameId: string): Promise<{ depth: number; engine: string; moves: unknown; stats: unknown[] }[]>;
 }
 
@@ -85,6 +91,28 @@ export class PgAnalysisStore implements AnalysisStore {
         timeDifficultyCorr: x.time_difficulty_corr,
       }),
     }));
+  }
+
+  async v3History(userId: string, limit: number, minDepth: number): Promise<V3Game[]> {
+    const r = await this.pool.query<{ game_id: string; depth: number; rating: number; color: Color; ended: Date; moves: MoveAnalysis[] }>(
+      `SELECT * FROM (
+         SELECT DISTINCT ON (s.game_id) s.game_id, s.depth, s.rating, s.color, s.game_ended_at AS ended, a.moves
+           FROM anticheat_player_stats s
+           JOIN anticheat_analyses a ON a.game_id = s.game_id AND a.depth = s.depth
+          WHERE s.user_id = $1 AND s.depth >= $3
+          ORDER BY s.game_id, s.depth DESC
+       ) best ORDER BY ended DESC, game_id DESC LIMIT $2`,
+      [userId, limit, minDepth],
+    );
+    return r.rows.reverse().map((x) => ({ gameId: x.game_id, rating: x.rating, depth: x.depth, classes: moveClasses(x.moves ?? [], x.color) }));
+  }
+
+  async judgedCleanGames(userId: string): Promise<Set<string>> {
+    const r = await this.pool.query<{ id: string }>(
+      `SELECT DISTINCT unnest(trigger_game_ids)::text AS id FROM anticheat_cases
+        WHERE user_id = $1 AND status = 'resolved' AND resolution IN ('clean', 'watch')`, [userId],
+    );
+    return new Set(r.rows.map((x) => x.id));
   }
 
   async isWatched(userId: string): Promise<boolean> {

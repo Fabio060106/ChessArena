@@ -18,6 +18,7 @@ export function describeEntry(e: HistoryEntry): WalletEntry {
       if (a.startsWith("t-")) return { ...base, kind: "tournament", label: "Gains de tournoi", href: `/tournoi/${a.slice(2)}` };
       return { ...base, kind: "duel", label: "Gain de duel", href: `/partie/${a}` };
     case "tlock": return { ...base, kind: "tournament", label: "Entrée de tournoi", href: `/tournoi/${a}` };
+    case "rakeback": return { ...base, kind: "gift", label: "Remise Pass (commission réduite)", href: `/tournoi/${a}` };
     case "tunreg": return { ...base, kind: "refund", label: "Désinscription remboursée", href: `/tournoi/${a}` };
     case "tcancel": return { ...base, kind: "refund", label: "Tournoi annulé, entrée remboursée", href: `/tournoi/${a}` };
     case "bet": case "betpay": case "bet-undo": return { ...base, kind: "other", label: "Pronostic", href: null };

@@ -35,6 +35,7 @@ export default function WalletPage() {
             <a href="/play" className="neon-btn flex-1 rounded-lg px-3 py-2 text-center text-sm font-semibold">Duel avec mise</a>
             <a href="/tournois" className="flex-1 rounded-lg border border-gold/50 px-3 py-2 text-center text-sm font-semibold text-gold">Tournois payants</a>
           </div>
+          <a href="/pass" className="mt-3 block rounded-lg border border-line px-3 py-2 text-xs text-muted hover:border-gold/50">🎟️ <b className="text-text">Pass ChessAurum</b> : commission réduite sur chaque tournoi payant et deux freerolls par mois →</a>
         </section>
 
         {w && (

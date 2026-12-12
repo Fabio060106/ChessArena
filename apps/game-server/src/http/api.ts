@@ -9,6 +9,7 @@ import { BASES_MAX_BYTES, REPERTOIRE_MAX_BYTES, SETTINGS_MAX_BYTES, type GameRep
 import { TIME_CONTROLS, streakFromDays, todayIn, type ArenaJwtClaims, type DecisionRequest, type RgLimitKind, type TimeControlId } from "@chessarena/shared";
 import type { IntegrityService } from "../fairplay/integrity.js";
 import type { PgAnalysisQueue } from "../anticheat/inprocess.js";
+import { rakebackCents, type PassStore } from "../pass/PassService.js";
 import type { GameServerConfig } from "../config.js";
 import { CaseAlreadyResolvedError, CaseNotFoundError, type ModerationService } from "../fairplay/ModerationService.js";
 import { WithdrawalError, type WithdrawalService } from "../settlement/withdrawals.js";
@@ -67,6 +68,8 @@ export interface ApiDeps {
   /** file d'analyse anti-triche (PostgreSQL) et analyseur intégré */
   analysisQueue?: PgAnalysisQueue | null;
   analyserActive?: boolean;
+  /** Pass ChessAurum (abonnement) */
+  passes?: PassStore;
   /** import de parties depuis Lichess */
   imports?: ImportService;
   moderation: ModerationService | null;
@@ -813,6 +816,25 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
       try { id = decodeURIComponent(fm[1]!); } catch { throw new HttpError(400, "BAD_PSEUDO"); }
       await need(d.repo).removeFriend(claims.sub, id);
       send(200, { ok: true });
+      return true;
+    }
+    // ─── Pass ChessAurum : état, essai gratuit de la bêta ───
+    if (url.pathname === "/account/pass" && req.method === "GET") {
+      const passes = need(d.passes);
+      const st = await passes.status(claims.sub);
+      send(200, {
+        ...st, trialAvailable: st.trialAvailable && d.cfg.passTrialDays > 0, trialDays: d.cfg.passTrialDays,
+        rakeBps: d.cfg.rakeBps, passRakeBps: d.cfg.passRakeBps,
+        /** remise par entrée de 5 € (exemple affiché) */
+        exampleRakebackCents: rakebackCents(500, d.cfg.rakeBps, d.cfg.passRakeBps),
+      });
+      return true;
+    }
+    if (url.pathname === "/account/pass/trial" && req.method === "POST") {
+      if (d.cfg.passTrialDays <= 0) throw new HttpError(409, "TRIAL_CLOSED");
+      const st = await need(d.passes).startTrial(claims.sub, d.cfg.passTrialDays);
+      if (!st) throw new HttpError(409, "TRIAL_USED");
+      send(200, st);
       return true;
     }
     // portefeuille de jetons : solde, derniers mouvements en clair, commissions en vigueur

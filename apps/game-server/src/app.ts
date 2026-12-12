@@ -42,6 +42,7 @@ import { FairPlayEnforcer } from "./fairplay/FairPlayEnforcer.js";
 import { InProcessAnalyser, PgAnalysisQueue, analysisEngineCommand } from "./anticheat/inprocess.js";
 import { checkClearance, DEFAULT_CLEARANCE } from "./fairplay/clearance.js";
 import { IntegrityService } from "./fairplay/integrity.js";
+import { InMemoryPassStore, PgPassStore, payRakeback, type PassStore } from "./pass/PassService.js";
 import { createHmac } from "node:crypto";
 import { ModerationService } from "./fairplay/ModerationService.js";
 import { handleApi } from "./http/api.js";
@@ -111,6 +112,8 @@ export interface GameServerDeps {
   relayLichess?: string;
   relayPool?: string;
   relayIntervals?: { watched: number; idle: number; finished: number };
+  /** Pass ChessAurum (tests : stockage en mémoire) */
+  passStore?: PassStore;
 }
 
 export interface GameServer {
@@ -181,6 +184,7 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
 
   // ─── Argent réel, fair-play, modération (nécessitent PostgreSQL) ──────────────
   const enforcer = pool ? new FairPlayEnforcer(pool, audit) : null;
+  const passes: PassStore = deps.passStore ?? (pool ? new PgPassStore(pool) : new InMemoryPassStore());
   // ─── Intégrité des tournois : empreintes (HMAC), multi-comptes, parties arrangées, sandbagging ───
   const integrity = pool
     ? new IntegrityService(pool, cfg.fingerprintSecret || createHmac("sha256", cfg.jwtSecret || "dev").update("fingerprints").digest("hex"))
@@ -243,7 +247,7 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
 
   const http = createServer((req, res) => {
     if (/^\/(admin|wallet|account|kyc|auth)\//.test(req.url ?? "")) {
-      void handleApi(req, res, { ledger, imports, relays, reviews, parseRelaySource, cfg, moderation, withdrawals, integrity, analysisQueue, analyserActive: !!analyser, limits, kyc, deposits, killSwitch, geo, exporter, pool, repo, accounts, liveGameOf: (u) => games.activeGameOf(u)?.id ?? null, chatMuted,
+      void handleApi(req, res, { ledger, imports, relays, reviews, parseRelaySource, cfg, moderation, withdrawals, integrity, analysisQueue, analyserActive: !!analyser, passes, limits, kyc, deposits, killSwitch, geo, exporter, pool, repo, accounts, liveGameOf: (u) => games.activeGameOf(u)?.id ?? null, chatMuted,
         clubs, tournaments: { live: (id) => tournaments.get(id)?.snapshot() ?? null, store, showcase: () => tournaments.showcase(), mine: (u) => tournaments.activeFor(u)[0]?.snapshot() ?? null }, memoryReports,
       fairplayMem, isOnline: (u) => (io.of("/").adapter.rooms.get(userRoom(u))?.size ?? 0) > 0, kickUser: (u) => { for (const sk of io.of("/").sockets.values()) if (sk.data.user?.userId === u) sk.disconnect(true); } });
       return;
@@ -345,6 +349,8 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
   // un joueur qui perd la connexion (téléphone en veille, changement d'appli) garde sa place quelques secondes
   const queueGrace = new Map<string, ReturnType<typeof setTimeout>>();
   const integrityChecked = new Set<string>();
+  const rakebackDone = new Set<string>();
+
   const tournaments = new TournamentManager(cfg.tournamentFormats, {
     ledger, store, audit, rakeBps: cfg.rakeBps,
     startGame: async (r) => {
@@ -359,6 +365,10 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
     },
     emitTournament: (s) => {
       io.to(tournamentRoom(s.id)).emit("sng:update", s);
+      if (s.status === "finished" && s.buyInCents > 0 && !rakebackDone.has(s.id)) {
+        rakebackDone.add(s.id);
+        void payRakeback(ledger, passes, s, cfg.passRakeBps).catch((e) => console.error("[pass] remise", s.id, e));
+      }
       // départ d'un tournoi en argent réel : inscrits vus sur la même connexion ou le même appareil
       if (integrity && s.currency === "EUR" && s.status === "running" && !integrityChecked.has(s.id)) {
         integrityChecked.add(s.id);
@@ -874,6 +884,8 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
       const blocked = canJoinTournament();
       if (blocked) return reply({ ok: false, code: blocked });
       const rating = (await repo.getRatings(user.userId))[snap.timeControl].rating;
+      // freeroll du Pass : réservé aux abonnés
+      if (snap.passOnly && !(await passes.status(user.userId)).active) return reply({ ok: false, code: "PASS_REQUIRED" });
       // tournoi de club réservé aux membres
       if (snap.club && snap.membersOnly && !(await clubs.isMember(snap.club.slug, user.userId).catch(() => false))) return reply({ ok: false, code: "NOT_CLUB_MEMBER" });
       // bataille de clubs : on défend le premier des clubs engagés dont on est membre

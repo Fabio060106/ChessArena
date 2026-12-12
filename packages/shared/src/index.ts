@@ -254,6 +254,8 @@ export interface SngSnapshot {
   club?: ClubRef;
   /** tournoi de club réservé à ses membres */
   membersOnly?: boolean;
+  /** réservé aux abonnés du Pass ChessAurum (freeroll) */
+  passOnly?: boolean;
   /** bataille de clubs (arena uniquement) : clubs engagés et leurs scores */
   teamBattle?: TeamBattleView;
   /** arena : durée (minutes) et heure de fin (une fois lancé) */
@@ -352,6 +354,8 @@ export interface TournamentCard {
   finishedAt: string | null;
   /** les trois premiers (en cours : classement provisoire ; terminé : podium) */
   leaders: Array<{ userId: string; points: number | null }>;
+  /** freeroll réservé au Pass ChessAurum */
+  passOnly?: boolean;
 }
 
 export interface TournamentsPageResponse {

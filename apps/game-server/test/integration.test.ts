@@ -1103,3 +1103,40 @@ describe("recharge quotidienne de jetons", () => {
     third.disconnect();
   });
 });
+
+describe("Pass ChessAurum : essai, freeroll réservé, badge de confiance", () => {
+  const sng = (c: Client, p: { tournamentId: string }) =>
+    new Promise<SngAck>((res) => (c.emit as (e: string, p: unknown, cb: (r: SngAck) => void) => void)("sng:join", p, res));
+  const api = (path: string, sub: string, init: RequestInit = {}) =>
+    fetch(`${url}${path}`, { ...init, headers: { authorization: `Bearer ${token({ sub })}`, ...(init.body ? { "content-type": "application/json" } : {}) } });
+
+  it("freeroll du Pass : refusé sans Pass, accepté après l'essai gratuit (une seule fois)", async () => {
+    const created = server.tournaments.ensureOfficial(Date.now(), [
+      { name: "Freeroll test", system: "swiss", timeControl: "blitz_3_2", rounds: 3, size: 16, hour: new Date(Date.now() + 3 * 3600_000).getUTCHours(), minute: 0, buyInCents: 0, addedCents: 1_000, passOnly: true },
+    ]);
+    const t = created.find((x) => x.name === "Freeroll test")!;
+    expect(t.passOnly).toBe(true);
+    const c = client({ token: token({ sub: "pass-ana", flag: "FR" }) });
+    await connected(c);
+    expect(await sng(c, { tournamentId: t.id })).toMatchObject({ ok: false, code: "PASS_REQUIRED" });
+
+    const before = (await (await api("/account/pass", "pass-ana")).json()) as Record<string, unknown>;
+    expect(before).toMatchObject({ active: false, trialAvailable: true, trialDays: 30, rakeBps: 1000, passRakeBps: 700, exampleRakebackCents: 15 });
+    const trial = await api("/account/pass/trial", "pass-ana", { method: "POST", body: "{}" });
+    expect(trial.status).toBe(200);
+    expect(await trial.json()).toMatchObject({ active: true, source: "beta_trial" });
+    expect((await api("/account/pass/trial", "pass-ana", { method: "POST", body: "{}" })).status).toBe(409);
+
+    const ok = await sng(c, { tournamentId: t.id });
+    expect(ok).toMatchObject({ ok: true });
+    c.disconnect();
+  });
+
+  it("badge de confiance : nombre de parties, jamais d'historique", async () => {
+    const r = await api("/account/trust?ids=pass-ana,inconnu", "pass-ana");
+    expect(r.status).toBe(200);
+    const body = (await r.json()) as Record<string, { verified: boolean; games: number }>;
+    expect(body["pass-ana"]).toMatchObject({ verified: false, games: 0 });
+    expect(JSON.stringify(body)).not.toMatch(/recent|pgn|opponent/);
+  });
+});

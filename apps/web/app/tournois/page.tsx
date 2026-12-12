@@ -43,7 +43,11 @@ export default function TournamentsPage() {
             Suisse ou élimination directe : crée le tournoi de ton club en 30 secondes, programme-le à l'heure que tu veux et partage le lien.
             Tout le monde suit le classement en direct.
           </p>
-          <a href="/play?onglet=tournoi" className="neon-btn mt-3 inline-block rounded-xl px-4 py-2.5 font-semibold">＋ Créer un tournoi</a>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <a href="/play?onglet=tournoi" className="neon-btn inline-block rounded-xl px-4 py-2.5 font-semibold">＋ Créer un tournoi</a>
+            <a href="/pass" className="inline-block rounded-xl border border-gold/50 px-4 py-2.5 text-sm font-semibold text-gold hover:bg-gold/10">🎟️ Pass ChessAurum : commission réduite et freerolls</a>
+            <a href="/fair-play" className="text-xs text-muted underline-offset-2 hover:text-text hover:underline">🛡️ Fair-play</a>
+          </div>
         </section>
 
         {data === null ? <p className="panel p-4 text-sm text-muted">Chargement…</p>

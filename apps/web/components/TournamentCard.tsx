@@ -16,7 +16,7 @@ export function TournamentCardView({ c, now }: { c: TournamentCard; now: number 
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-display text-base font-bold">{c.name ?? (c.teams ? c.teams.map((x) => x.name).join(" vs ") : c.club ? `Tournoi · ${c.club.name}` : c.createdBy ? `Tournoi de ${c.createdBy}` : "Tournoi")}</p>
-          {official && <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-gold">★ Tournoi officiel</p>}
+          {official && <p className="text-[11px] font-semibold uppercase tracking-[.12em] text-gold">{c.passOnly ? "🎟️ Freeroll du Pass" : "★ Tournoi officiel"}</p>}
           <p className="text-xs text-muted">{format} · {TC_LABEL[c.timeControl]} · {c.buyInCents > 0 ? `entrée ${formatMoney(c.buyInCents, c.currency)}` : "gratuit"}</p>
           {c.repeatWeekly && c.startsAt && <p className="text-xs text-neon">🔁 {weeklyLabel(c.startsAt)}</p>}
           {c.club && c.name && <p className="truncate text-xs text-muted">Club : <span className="text-text">{c.club.name}</span></p>}

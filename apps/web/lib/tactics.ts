@@ -98,7 +98,8 @@ export function addTactics(doc: RepertoireDoc, gameId: string, cards: readonly O
 
 /** Les exercices : à revoir maintenant (les plus récents d'abord), en attente, maîtrisés. */
 export function tacticsOf(doc: RepertoireDoc | null, now = Date.now()) {
-  const all = Object.entries(doc?.tactics ?? {}).map(([key, c]) => ({ key, ...c }));
+  // les finales gâchées (« :fin ») ont leur propre entraînement
+  const all = Object.entries(doc?.tactics ?? {}).filter(([, c]) => (c as { kind?: string }).kind !== "endgame").map(([key, c]) => ({ key, ...c }));
   const due = all.filter((c) => Date.parse(c.due) <= now).sort((a, b) => a.streak - b.streak || b.date.localeCompare(a.date) || a.ply - b.ply);
   return { all, due, mastered: all.filter((c) => c.streak >= TACTIC_MASTERED).length };
 }
