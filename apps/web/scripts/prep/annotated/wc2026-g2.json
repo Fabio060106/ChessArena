@@ -5,14 +5,14 @@
  "event": "Championnat du monde 2026, 2e partie",
  "result": "1/2-1/2",
  "side": "w",
- "intro": "La 2e partie, et un système de Londres au plus haut niveau. Gukesh suit le schéma classique avec 7.Ce5, que tu retrouves dans ton cours. Sindarov répond par les plans typiques : …Db6, échange en e5, puis la manœuvre du fou par e8. La partie se termine par une répétition au 20e coup. Elle vaut surtout pour ses plans, qu'un joueur de Londres doit connaître des deux côtés.",
+ "intro": "Deuxième partie, premier Blancs de Gukesh dans le match. Surprise : le champion, qui avait ouvert trois fois par 1.e4 contre Ding Liren en 2024, joue 1.d4 et le système de Londres, qu'il n'avait jamais employé à ce niveau. Sindarov n'est pas pris au dépourvu : il joue vite et choisit les plans typiques (…Db6, échange en e5, puis la manœuvre du fou par e8). C'est Gukesh qui consomme son temps : 25 minutes sur un seul coup au 12e coup, 30 minutes au 16e. Quand la position se ferme, il propose lui-même la répétition. Une partie courte, mais un résumé parfait des plans du Londres, des deux côtés.",
  "moves": "d4 d5 Nf3 Nf6 Bf4 c5 e3 e6 Nbd2 Nc6 c3 Be7 Ne5 Qb6 Rb1 Nxe5 Bxe5 Bd7 a4 O-O Bd3 Qd8 O-O Rc8 Ra1 Be8 Qe2 Nd7 Bg3 f5 f3 Nf6 Be5 Nd7 Bg3 Nf6 Be5 Nd7 Bg3 Nf6",
  "notes": {
   "1": {
    "t": "L'ouverture"
   },
   "5": {
-   "c": "Le Londres, à un match de championnat du monde. Gukesh prend la voie la plus solide face à un adversaire réputé pour son jeu tactique."
+   "c": "Le Londres, à un match de championnat du monde : un choix de solidité. Gukesh, qui avait été critiqué en 2024 pour avoir pris trop de risques avec les Blancs, cherche une position stable où il pourra manœuvrer sans danger. Sindarov dira ne pas l'avoir attendu, mais avoir étudié la ligne."
   },
   "11": {
    "c": "La pyramide c3-d4-e3 est en place : c'est exactement la position de ton cours après 5…e6 6.c3. Les Noirs n'ont pas encore choisi entre …Fd6 et …Fe7."
@@ -32,10 +32,10 @@
    "c": "Le coup de ton cours : le cavalier prend la case e5 avant que les Noirs ne puissent la contrôler. C'est aussi le coup le plus joué par les maîtres dans cette position (46 parties sur 108 dans la base)."
   },
   "14": {
-   "c": "Le thème habituel : la dame frappe b2. 7…Cd7, pour échanger le cavalier e5, est la réponse la plus fréquente."
+   "c": "Le thème habituel : la dame frappe b2. C'est le premier coup qui fait vraiment réfléchir Gukesh. 7…Cd7, pour échanger le cavalier e5, est la réponse la plus fréquente ; …Db6 pose une question plus directe."
   },
   "15": {
-   "c": "Les Blancs défendent b2 simplement : c'est la réponse jouée dans les 7 parties de maîtres de la base."
+   "c": "Six minutes de réflexion pour la réponse la plus simple : la tour défend b2. C'est le coup des 7 parties de maîtres de la base."
   },
   "16": {
    "c": "Sindarov élimine le cavalier e5 tout de suite."
@@ -54,7 +54,8 @@
    "c": "Un coup de Londres à retenir : a4-a5 menace de chasser la dame b6, et le pion gagne de l'espace à l'aile dame avant que les Noirs ne jouent …b5."
   },
   "22": {
-   "c": "La dame recule d'elle-même avant d'être chassée par a5. Les Noirs reconnaissent que leur jeu à l'aile dame ne mène à rien."
+   "n": "!?",
+   "c": "Un retour qui surprend tout le monde, et qui coûte 25 minutes de réflexion à Gukesh. La dame recule d'elle-même avant d'être chassée par a5 : Sindarov reconnaît que son jeu à l'aile dame ne mène à rien et prépare …Fe8 et …f5. Le moteur jouait …Fe8 tout de suite, mais l'idée est la même (=)."
   },
   "25": {
    "c": "La tour revient en a1 : sans la dame noire en b6, b2 n'a plus besoin d'elle. On comprend la logique des Blancs : chaque coup répond à un coup adverse, rien n'est gaspillé."
@@ -82,7 +83,16 @@
    ]
   },
   "31": {
-   "c": "Gukesh prépare e4 malgré tout. Le moteur préférait 16.a5, qui gagne encore de l'espace à l'aile dame. C'est là que les Blancs avaient le plus de jeu."
+   "c": "Trente minutes de réflexion pour préparer e4 malgré tout. Le moteur préférait 16.Tfc1 ou 16.a5, qui cherchent du jeu à l'aile dame, là où les Blancs avaient de l'espace. Après f3, le centre devient le seul terrain de bataille, et il est verrouillé.",
+   "vars": [
+    {
+     "moves": "Rfc1 a6 h3 Nf6 dxc5 Bxc5",
+     "c": "La colonne c s'ouvre et les Blancs gardent une petite initiative."
+    }
+   ]
+  },
+  "32": {
+   "c": "Le cavalier revient en f6 et règle la question : e4 est impossible, et e5 restera la case du fou blanc, sans plus."
   },
   "33": {
    "c": "Le fou revient en e5, la case conquise. Les Noirs n'ont qu'une façon de le chasser : …Cd7."
@@ -92,7 +102,7 @@
   },
   "40": {
    "s": "=",
-   "c": "Nulle par répétition. Une partie courte, mais une leçon de Londres : le choix 9.Fxe5 contre 9.dxe5, la poussée a4-a5 contre la dame b6, et la manœuvre …Fd7-e8-h5 que tu rencontreras dans tes propres parties."
+   "c": "Nulle par répétition au 20e coup, 1–1. Gukesh expliquera qu'il est devenu plus prudent : prendre des risques, dit-il, peut mener à la défaite aussi facilement qu'à la victoire. Sindarov, lui, glisse qu'il croit encore que ce sont les bons coups au milieu de partie, plus que l'ouverture, qui décident des parties. Pour toi, retiens les trois idées : 9.Fxe5 contre 9.dxe5, la poussée a4-a5 contre la dame b6, et la manœuvre …Fd7-e8-h5 qui sauve le mauvais fou des Noirs."
   }
  }
 }

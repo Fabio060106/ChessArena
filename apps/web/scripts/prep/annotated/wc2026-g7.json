@@ -5,31 +5,129 @@
  "event": "Championnat du monde 2026, 7e partie",
  "result": "1/2-1/2",
  "side": "w",
- "intro": "Gukesh choisit la française et Sindarov l'échange. Les deux rois vont à l'aile dame et la partie reste équilibrée : poussées de pions à l'aile roi, échange des dames, puis une finale très tactique où Gukesh gagne une pièce contre des pions, sans pouvoir l'emporter.",
+ "intro": "Sindarov mène 4–2 et a les Blancs : il choisit la sécurité avec la variante d'échange de la française, une structure symétrique et réputée pour ses nulles, que Gukesh attendait vu le score. Anish Giri jugera que ni l'un ni l'autre n'était vraiment préparé pour cette partie. Gukesh doit gagner : il déséquilibre avec …Cc6 et …Cge7, roque du côté opposé à son pion h qui avance, refuse l'échange des dames, puis ouvre le centre par …c5 et …Td5. Sindarov, tombé sous les deux minutes, trouve une série de coups uniques (29.Cc3 !, 30.Ra2 !, 36.Tg2 !), puis rend son fou pour éliminer tous les pions dangereux. Nulle au 48e coup.",
  "moves": "e4 e6 d4 d5 exd5 exd5 Nf3 Nc6 Nc3 Nge7 h3 Ng6 a3 Bf5 Bd3 Qd7 Qe2+ Be7 Be3 O-O-O O-O-O h5 Bxf5 Qxf5 Qd3 Qd7 Kb1 h4 Rde1 Bf6 Nh2 Nf8 Ng4 Be7 f4 f5 Ne5 Nxe5 fxe5 g6 Ne2 Qc6 Reg1 Qc4 Qxc4 dxc4 g4 hxg3 Rxg3 Rh4 Rf1 c5 dxc5 Rd5 e6 Re5 Nc3 a6 Ka2 Kd8 Rd1+ Ke8 Nd5 Nxe6 Rxg6 Rxh3 Bg1 Rh1 Rg8+ Bf8 Rg2 f4 Nf6+ Kf7 Nd7 Rf5 Nxf8 Nxf8 Rg4 f3 Rdd4 f2 Bxf2 Rxf2 Rxc4 Ne6 c6 bxc6 Rxc6 a5 Re4 Nf4 Rec4 Ne6 Re4 Nf4",
  "notes": {
-  "1": { "t": "L'ouverture" },
-  "6": { "c": "La française d'échange : une structure symétrique, réputée pour ses nulles. Pour jouer le gain, il faut déséquilibrer la position, et Gukesh choisit un schéma ambitieux avec …Cc6 et …Cge7." },
-  "10": { "c": "Le cavalier passe par e7 pour aller en g6, et le fou c8 garde sa liberté." },
-  "13": { "c": "Sindarov enlève la case b4 au cavalier c6. Avec 6.h3, il avait déjà empêché …Fg4." },
-  "17": { "c": "L'échec oblige le fou à se placer en e7, moins actif qu'en d6." },
-  "21": { "c": "Les deux rois sont sur la même aile, à l'aile dame. À l'aile roi, les pions deviennent des armes sans exposer son propre roi." },
-  "22": { "c": "Gukesh avance son pion h pour gagner de l'espace." },
-  "28": { "d": 1, "h": { "g2": "o", "g3": "r" }, "c": "Le pion h4 fixe le pion g2 et enlève la case g3 aux pièces blanches." },
-  "35": { "n": "?!", "t": "Le milieu de partie", "c": "18.f4 gagne de l'espace, mais Gukesh répond 18…f5 !, et le cavalier g4 doit partir. 18.Td1, plus patient, gardait un léger avantage." },
-  "36": { "n": "!" },
-  "39": { "d": 1, "h": { "e5": "g", "d5": "b" }, "c": "Le pion e5, soutenu par d4, gêne les pièces noires. Le pion d5 est solide, mais les Noirs n'ont plus de rupture facile." },
-  "44": { "c": "Gukesh échange les dames. Après 23.Dxc4 dxc4, ses pions c sont doublés : le pion c4 sera une faiblesse à long terme." },
-  "46": { "t": "Sans les dames" },
-  "47": { "n": "!", "a": ["g1g6"], "c": "24.g4 ! ouvre la colonne g : après …hxg3, la tour g1 vise directement g6." },
-  "52": { "n": "!", "c": "Gukesh ne reste pas passif : il ouvre le jeu à l'aile dame pour activer ses tours." },
-  "55": { "c": "Le pion e avance, mais il est désormais isolé et les Noirs vont le bloquer." },
-  "64": { "c": "Les Noirs gagnent le pion e6, les Blancs vont prendre g6 : le matériel reste égal." },
-  "72": { "n": "!", "c": "Le pion f devient un vrai pion passé, et il va coûter une pièce aux Blancs." },
-  "74": { "c": "Le seul bon coup. 37…Re7 ? aurait coûté du matériel." },
-  "83": { "c": "Les Blancs rendent le fou pour éliminer le pion f2. Les Noirs ont une pièce de plus, mais les pions blancs de l'aile dame vont compenser." },
-  "85": { "c": "Le pion c4 tombe enfin." },
-  "89": { "t": "La finale", "c": "Un cavalier contre trois pions : avec si peu de matériel, la pièce de plus ne suffit pas. Les trois pions blancs liés tiennent la balance." },
-  "96": { "s": "=", "c": "Nulle par répétition. Une française d'échange longtemps équilibrée, animée par les poussées f4-f5 et g4, puis par le pion f noir." }
+  "1": {
+   "t": "L'ouverture"
+  },
+  "6": {
+   "c": "La française d'échange : avec deux points d'avance, Sindarov choisit une structure symétrique, réputée pour ses nulles, et Gukesh s'y attendait. Pour jouer le gain dans une position pareille, il faut la déséquilibrer : d'où le schéma ambitieux …Cc6 et …Cge7."
+  },
+  "10": {
+   "c": "Le cavalier passe par e7 pour aller en g6, et le fou c8 garde sa liberté."
+  },
+  "13": {
+   "c": "Sindarov enlève la case b4 au cavalier c6. Avec 6.h3, il avait déjà empêché …Fg4."
+  },
+  "17": {
+   "c": "L'échec oblige le fou à se placer en e7, moins actif qu'en d6."
+  },
+  "21": {
+   "c": "Les deux rois sont sur la même aile, à l'aile dame. À l'aile roi, les pions deviennent des armes sans exposer son propre roi."
+  },
+  "22": {
+   "c": "Gukesh avance son pion h pour gagner de l'espace."
+  },
+  "26": {
+   "c": "Gukesh refuse l'échange des dames : sans elles, la position serait trop simple pour jouer le gain."
+  },
+  "28": {
+   "d": 1,
+   "h": {
+    "g2": "o",
+    "g3": "r"
+   },
+   "c": "Le pion h4 fixe le pion g2 et enlève la case g3 aux pièces blanches."
+  },
+  "30": {
+   "c": "Le plan de Gukesh : amener le cavalier de g6 en e6, vers d4 et f4. Il joue d'abord …Ff6 pour empêcher 16.Fg5, qui aurait échangé son bon fou."
+  },
+  "35": {
+   "n": "?!",
+   "t": "Le milieu de partie",
+   "c": "18.f4 gagne de l'espace, mais Gukesh répond 18…f5 !, et le cavalier g4 doit partir. 18.Td1, plus patient, gardait un léger avantage."
+  },
+  "36": {
+   "n": "!"
+  },
+  "39": {
+   "d": 1,
+   "h": {
+    "e5": "g",
+    "d5": "b"
+   },
+   "c": "Le pion e5, soutenu par d4, gêne les pièces noires. Le pion d5 est solide, mais les Noirs n'ont plus de rupture facile."
+  },
+  "44": {
+   "c": "Gukesh échange les dames. Après 23.Dxc4 dxc4, ses pions c sont doublés : le pion c4 sera une faiblesse à long terme."
+  },
+  "46": {
+   "t": "Sans les dames"
+  },
+  "47": {
+   "n": "!?",
+   "a": [
+    "g1g6"
+   ],
+   "c": "24.g4 ouvre la colonne g : après …hxg3, la tour g1 vise directement g6. Le moteur préférait 24.Td1, plus calme, mais l'équilibre reste intact (=)."
+  },
+  "52": {
+   "n": "!",
+   "c": "Gukesh ne reste pas passif : il ouvre le centre pour activer ses tours. Il dira plus tard que les Blancs pouvaient tenir, mais que leur position devenait « pratiquement désagréable »."
+  },
+  "54": {
+   "c": "La tour vient en d5 : elle reprendra c5 et attaquera le pion e5, isolé."
+  },
+  "55": {
+   "c": "Le pion e avance, mais il est désormais isolé et les Noirs vont le bloquer."
+  },
+  "57": {
+   "n": "!",
+   "c": "Le seul coup qui garde l'équilibre. Les commentateurs l'avaient d'abord écarté en riant ; le moteur l'approuve sans réserve : 29.Cg1 ou 29.b4 laissaient les Noirs nettement mieux (−0,7). Le cavalier vient défendre e4 et viser d5."
+  },
+  "59": {
+   "n": "!",
+   "c": "Encore un coup discret et précis : le roi quitte la première rangée et la diagonale du fou noir avant qu'elles ne deviennent dangereuses."
+  },
+  "64": {
+   "c": "Les Noirs gagnent le pion e6, les Blancs vont prendre g6 : le matériel reste égal."
+  },
+  "69": {
+   "c": "Il reste moins de deux minutes à Sindarov pour six coups, contre dix minutes à Gukesh."
+  },
+  "71": {
+   "n": "!",
+   "d": 1,
+   "h": {
+    "g2": "g",
+    "f4": "o"
+   },
+   "c": "Le coup qui sauve, en zeitnot : la tour revient défendre la deuxième rangée. 36.Tg3 ? permettait …f4 avec gain de temps, et les Noirs auraient été nettement mieux (−0,8)."
+  },
+  "72": {
+   "n": "!",
+   "c": "Le pion f devient un vrai pion passé, et il va coûter une pièce aux Blancs."
+  },
+  "74": {
+   "c": "Le seul bon coup. 37…Re7 ? aurait coûté du matériel."
+  },
+  "75": {
+   "c": "Le cavalier va chercher le fou f8 : avec le fou noir disparu, Sindarov pourra rendre son propre fou contre le pion f, puis liquider l'aile dame."
+  },
+  "83": {
+   "c": "Les Blancs rendent le fou pour éliminer le pion f2. Les Noirs ont une pièce de plus, mais les pions blancs de l'aile dame vont compenser."
+  },
+  "85": {
+   "c": "Le pion c4 tombe enfin."
+  },
+  "89": {
+   "t": "La finale",
+   "c": "Un cavalier contre trois pions : avec si peu de matériel, la pièce de plus ne suffit pas. Les trois pions blancs liés tiennent la balance."
+  },
+  "96": {
+   "s": "=",
+   "c": "Nulle par répétition, 4,5–2,5 pour Sindarov. Arturs Neiksans soulignera que Sindarov n'a pas fait la moindre erreur ; Peter Leko y verra pourtant son premier signe de fragilité : il a dû trouver des coups uniques avec deux minutes à la pendule. Gukesh décrira une position presque en zugzwang pour les deux camps. La leçon : en défense, cherche d'abord les coups qui ne lâchent rien (Cc3, Ra2, Tg2), même s'ils paraissent passifs, puis simplifie dès que l'adversaire n'a plus de pions dangereux."
+  }
  }
 }

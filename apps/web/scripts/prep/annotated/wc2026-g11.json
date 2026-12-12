@@ -1,0 +1,124 @@
+{
+ "id": "wc2026-g11",
+ "white": "Javokhir Sindarov",
+ "black": "Gukesh D.",
+ "event": "Championnat du monde 2026, 11e partie",
+ "result": "0-1",
+ "side": "b",
+ "intro": "6–4 pour Sindarov : il lui manque 1,5 point en quatre parties, et Gukesh n'a plus le droit de perdre. Avec les Blancs, Sindarov choisit un système tranquille (1.Cf3, 2.g3, 4.d3) pour éviter toute préparation. Gukesh refuse la tranquillité : …g5, …h5, et il roque derrière ses pions avancés. Au 33e coup, Sindarov donne un pion pour pousser un pion passé jusqu'en d6. L'idée est correcte, mais deux décisions imprécises (37.Dc4 ?! et 42.Dxb7 ?!) mènent à une finale de tours difficile. Sindarov la défend longtemps, puis craque au 54e coup. Gukesh termine avec la précision d'un technicien. Une partie à étudier pour la finale de tours : où mettre le roi, où mettre la tour, et quand le pion a passé décide de tout.",
+ "moves": "Nf3 d5 g3 Nf6 Bg2 c6 d3 Bf5 O-O Nbd7 Nc3 h6 Qe1 e5 e4 dxe4 Nxe4 Nxe4 dxe4 Be6 b3 g5 Qc3 f6 Be3 Bd6 Ne1 h5 h3 Bc7 Nd3 Bb6 b4 Bxe3 fxe3 Qe7 a4 O-O a5 Rac8 Rfd1 Rc7 Nc5 Nxc5 bxc5 Rd8 Rd3 Rcd7 Rad1 Kf8 Kh2 Kg7 Qb4 Rxd3 cxd3 Qc7 Rd2 Rd7 Kg1 Rf7 Qc3 b6 d4 bxc5 d5 cxd5 exd5 Bd7 d6 Qc8 Bd5 Be6 Qc4 Bxd5 Qxd5 Rd7 g4 hxg4 hxg4 c4 Rh2 Qb7 Qxb7 Rxb7 Rc2 Kf7 Rxc4 Ke6 Rc6 Rd7 Kf2 Rxd6 Rc5 Rd5 Rc6+ Rd6 Rc5 e4 Ke2 a6 Ke1 Rd5 Rc6+ Rd6 Rc5 Kd7 Rc4 Rd5 Rxe4 Rxa5 Rd4+ Kc6 e4 Ra2 Kf1 a5 Rc4+ Kd6 Rd4+ Kc6 Rc4+ Kd6 Rd4+ Ke5 Rd5+ Kxe4 Rf5 a4 Rxf6 a3 Ra6 Kf3 Kg1 Kxg4 Ra5 Kf4",
+ "notes": {
+  "1": {
+   "t": "L'ouverture"
+  },
+  "13": {
+   "n": "!?",
+   "c": "Neuf minutes de réflexion pour un coup peu habituel : la dame vient soutenir la poussée e2-e4. 7.e4 tout de suite était plus direct (+0,4) ; Sindarov cherche surtout à sortir Gukesh de sa préparation."
+  },
+  "22": {
+   "n": "!?",
+   "c": "La déclaration de guerre. Gukesh doit gagner : il prend de l'espace à l'aile roi, quitte à affaiblir son propre roque. 11…Fe7 était plus sobre (=), mais une partie sobre ne lui suffit pas."
+  },
+  "28": {
+   "c": "Le plan noir se dessine : …h5, puis le fou ira en b6 pour être échangé contre son homologue e3."
+  },
+  "34": {
+   "d": 1,
+   "h": {
+    "e3": "o",
+    "e4": "o"
+   },
+   "c": "Après 17…Fxe3 18.fxe3, les Blancs ont des pions doublés en e3 et e4, mais une colonne f semi-ouverte. Le cavalier d3 et la poussée a4-a5 doivent compenser."
+  },
+  "38": {
+   "c": "Gukesh roque malgré ses pions avancés g5 et h5 : son roi ira en g7, où les pions le protègent encore assez, car le centre est bloqué."
+  },
+  "43": {
+   "c": "L'échange des cavaliers laisse un pion en c5 qui gêne les Noirs, mais qui deviendra aussi une cible."
+  },
+  "63": {
+   "t": "La percée",
+   "c": "Sindarov ouvre le jeu au centre. Le moteur reste à l'équilibre, mais la position change de nature : finie la manœuvre, place au calcul."
+  },
+  "65": {
+   "n": "!?",
+   "c": "Un pion de moins pour un pion passé. 33.dxc5 restait plus prudent (−0,3) ; le moteur ne désapprouve pas 33.d5 (=), mais toute la position blanche va dépendre de ce pion."
+  },
+  "69": {
+   "d": 1,
+   "h": {
+    "d6": "g"
+   },
+   "c": "Le pion est en d6, à deux cases de la promotion. Il immobilise les pièces noires, mais personne ne le protège solidement : c'est autant une force qu'une faiblesse."
+  },
+  "73": {
+   "n": "?!",
+   "c": "Après 37…Fxd5, les Blancs perdent leur bon fou, le protecteur naturel du pion d6. 37.Fxe6 Dxe6 38.h4, en ouvrant le jeu au roi noir, gardait l'équilibre.",
+   "vars": [
+    {
+     "moves": "Bxe6 Qxe6 h4",
+     "c": "Les Blancs attaquent le pion g5 et gardent l'équilibre (=)."
+    }
+   ]
+  },
+  "80": {
+   "c": "Le pion c passe à l'attaque : il menace d'aller en c3, et Sindarov, qui n'a plus qu'une douzaine de minutes avant le 40e coup contre une demi-heure pour Gukesh, doit maintenant calculer à chaque coup."
+  },
+  "82": {
+   "n": "!",
+   "c": "Vingt-cinq minutes de réflexion. Gukesh écarte 41…Dg8 et 41…c3 et propose l'échange des dames : sans dames, le pion d6 n'est plus dangereux, et son pion de plus va compter."
+  },
+  "83": {
+   "n": "?!",
+   "t": "La finale de tours",
+   "c": "Cinq minutes, et Sindarov accepte l'échange. 42.De6 ! gardait les dames et l'équilibre (=) : la dame blanche, bien placée, soutient le pion d6. Après l'échange, le pion d6 tombera, et Gukesh aura une finale de tours avec un pion de plus (−0,8).",
+   "vars": [
+    {
+     "moves": "Qe6 Qb1+ Kf2 Rb7",
+     "c": "Les dames restent sur l'échiquier et le pion d6 garde sa force (=)."
+    }
+   ]
+  },
+  "92": {
+   "c": "Le pion d6 tombe : finale de tours, trois pions contre deux… plus le pion a5 blanc, qui va bientôt tomber aussi."
+  },
+  "95": {
+   "n": "!",
+   "c": "Le seul coup : en repoussant le roi, la tour blanche reste active. 48.Tc8 ? ou 48.Tc4 ? perdaient le pion a5 dans de mauvaises conditions (−4,5)."
+  },
+  "105": {
+   "n": "?!",
+   "c": "53.Tc8 ! était plus précis (−0,2) : la tour se met derrière les lignes ennemies et le roi noir ne peut pas avancer sans laisser filer des pions."
+  },
+  "107": {
+   "n": "?",
+   "t": "La faute décisive",
+   "c": "La tour se rapproche du pion e4, mais laisse les Noirs organiser leur jeu. 54.Rf2 ou 54.Re2 (−0,6) gardaient de bonnes chances de nulle, de même que 54.Tf5 (−0,9), selon les analystes : la tour attaque f6 et le roi blanc reste près des pions.",
+   "vars": [
+    {
+     "moves": "Kf2 Re6 Rd5+ Kc6 Rf5",
+     "c": "La tour harcèle de côté, le roi blanc reste près des pions : la nulle reste en vue."
+    }
+   ]
+  },
+  "110": {
+   "d": 1,
+   "h": {
+    "a6": "g",
+    "a5": "r"
+   },
+   "c": "Les Noirs ont pris le pion a5 et gardent un pion a passé, loin du roi blanc. Dans une finale de tours, un pion passé éloigné vaut souvent bien plus qu'un pion."
+  },
+  "112": {
+   "n": "!",
+   "c": "Le seul coup qui gagne : le roi va vers c5 et b4 pour escorter son pion a. 56…Re6 ?, plus naturel, laissait les Blancs revenir (−1,4)."
+  },
+  "126": {
+   "c": "Le roi noir change d'aile et ramasse le pion e4 : la tour blanche doit à la fois surveiller le pion a et le roi."
+  },
+  "136": {
+   "s": "−+",
+   "c": "Les Blancs abandonnent : le pion a va à dame. 6–5, Gukesh revient dans le match. Il dira avoir dû se calmer pendant la partie ; Sindarov reconnaîtra s'être senti trop sûr de lui. La leçon : en finale de tours, la tour la plus active compte plus qu'un pion, et un pion passé éloigné peut décider seul."
+  }
+ }
+}

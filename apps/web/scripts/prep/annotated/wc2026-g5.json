@@ -5,11 +5,12 @@
  "event": "Championnat du monde 2026, 5e partie",
  "result": "1-0",
  "side": "w",
- "intro": "La 5e partie, la première victoire du match. Sindarov choisit une Attaque est-indienne tranquille, gagne de l'espace avec e5, puis plante un pion en h6 comme une épine dans le roque noir. Gukesh tient longtemps, jusqu'à un échange de dames au 31e coup, et la finale de tours qui suit est une leçon de technique.",
+ "intro": "2–2, et la première victoire du match. Sindarov change d'arme : après deux 1.e4, il ouvre par 1.Cf3 et obtient une Attaque est-indienne tranquille, une position que ni l'un ni l'autre n'avait jouée en partie publiée. Il ne cherche pas d'avantage immédiat ; il veut une bataille, et surtout la pendule de son côté. Gukesh choisit le tranchant 11…b5 et réfléchit longtemps (plus de 20 minutes sur 10…Td8 et sur 13…Cd5) : il a jusqu'à 40 minutes de retard. Sindarov gagne de l'espace avec e5, plante un pion en h6 comme une épine dans le roque noir, et attend. Au 31e coup, avec moins de dix minutes à sa pendule, Gukesh propose l'échange des dames : la finale de tours est perdue, et Sindarov la gagne avec une technique parfaite.",
  "moves": "Nf3 d5 g3 Nf6 Bg2 c5 O-O g6 d3 Bg7 Nbd2 O-O e4 Nc6 c3 dxe4 dxe4 Qc7 Qe2 Rd8 Nc4 b5 Bf4 Qb7 e5 Nd5 Ne3 Be6 Rfd1 Nxf4 gxf4 Bh6 Ng5 Bxg5 fxg5 Qb6 h4 c4 Nd5 Bxd5 Bxd5 e6 Bg2 Qc5 h5 Rac8 Bxc6 Qxc6 h6 Kf8 Kh2 Ke8 Qe3 a6 Kg3 Rd5 Rxd5 Qxd5 a4 Rd8 f3 Qd2 Qxd2 Rxd2 axb5 axb5 Ra8+ Ke7 Rh8 Rd8 Rxh7 Rb8 f4 Rd8 Rg7 Kf8 f5 gxf5 g6 fxg6 Rxg6 Kf7 Rf6+ Kg8 Rxe6 Rd2 Re7 Rxb2 e6 Re2 Rg7+ Kh8 e7",
  "notes": {
   "1": {
-   "t": "L'ouverture"
+   "t": "L'ouverture",
+   "c": "Premier changement de cap : après 1.e4 dans les 1re et 3e parties, Sindarov ouvre par 1.Cf3. Il évite les terrains que Gukesh a préparés et cherche une position simplement jouable."
   },
   "13": {
    "c": "Le schéma de l'Attaque est-indienne : fou en fianchetto, d3, Cbd2, puis e4. Sindarov joue une sorte de Grünfeld avec les couleurs inversées et un temps de plus, sans chercher d'avantage immédiat. Il veut une position qu'il connaît mieux que son adversaire."
@@ -21,11 +22,11 @@
    "c": "La dame s'installe sur la diagonale b8-h2, mais elle sera une cible pour le fou c1. 9…e5 était plus solide : il prend le contrôle de d4 et ferme la porte au pion e4."
   },
   "20": {
-   "c": "Gukesh occupe la colonne d. Encore une fois, …e5 était plus précis : les Blancs vont pouvoir pousser leur pion e4 jusqu'en e5."
+   "c": "Plus de 20 minutes de réflexion pour occuper la colonne d. Encore une fois, …e5 était plus précis : les Blancs vont pouvoir pousser leur pion e4 jusqu'en e5."
   },
   "22": {
    "n": "?!",
-   "c": "Actif mais imprudent. Le pion chasse le cavalier, mais la dame c7 est toujours exposée au fou c1 : les Blancs vont gagner un temps précieux. 11…Fe6 était plus calme.",
+   "c": "Un choix tranchant, dans le style de Gukesh. Le pion chasse le cavalier, mais la dame c7 reste exposée au fou c1 : les Blancs vont gagner un temps précieux. 11…Fe6 était plus calme (+0,1 contre +0,6).",
    "vars": [
     {
      "moves": "Be6 a4 Bxc4 Qxc4",
@@ -58,8 +59,17 @@
    ],
    "c": "Le pion arrive en e5 avec gain de temps sur le cavalier f6. Il prend les cases d6 et f6 aux pièces noires et coupe le fou g7 de son aile roi. Le cavalier c4 est toujours en prise, mais après 13…bxc4 14.exf6, les Blancs récupèrent aussitôt leur pièce."
   },
+  "26": {
+   "c": "Encore plus de 20 minutes. 13…bxc4 était sans doute meilleur (+0,3 contre +0,7) : il abîme la structure noire, mais garde la paire de fous et du jeu sur la colonne b.",
+   "vars": [
+    {
+     "moves": "bxc4 exf6 Bxf6 Ng5 Qb6",
+     "c": "Les Noirs ont des pions c doublés, mais leurs pièces sont actives."
+    }
+   ]
+  },
   "29": {
-   "c": "Les Blancs contestent la colonne d. Le moteur préférait 15.h4 !, qui lance tout de suite le pion vers le roque noir."
+   "c": "Sindarov a vu 15.h4 !, qui lance tout de suite le pion vers le roque noir (+0,8), puis y a renoncé. Après 15.Td1, la position redevient presque équilibrée : c'est la pendule, plus que l'échiquier, qui travaille pour lui."
   },
   "30": {
    "c": "Gukesh élimine le fou f4, mais il le paiera plus tard : les cases noires autour de son roi vont rester sans défenseur."
@@ -112,7 +122,7 @@
   },
   "61": {
    "t": "Le tournant",
-   "c": "La position est équilibrée selon les moteurs : avec les dames sur l'échiquier, le roi blanc reste exposé et les Noirs ont du contre-jeu."
+   "c": "La position est équilibrée selon les moteurs : avec les dames sur l'échiquier, le roi blanc reste exposé et les Noirs ont du contre-jeu. Mais Gukesh est descendu sous les dix minutes, et il lui reste neuf coups à jouer avant le contrôle de temps."
   },
   "62": {
    "n": "??",
@@ -124,7 +134,7 @@
    "a": [
     "a1a8"
    ],
-   "c": "La faute du match. Gukesh propose l'échange des dames, mais la finale de tours est perdue. Après 32.Dxd2 Txd2 33.axb5 axb5, la tour blanche entre par la colonne a, puis vient manger le pion h7, que le pion h6 empêche de bouger. 31…bxa4 ! gardait l'équilibre.",
+   "c": "La faute du match, en zeitnot. Gukesh propose l'échange des dames, mais la finale de tours est perdue : après 32.Dxd2 Txd2 33.axb5 axb5, la tour blanche entre par la colonne a, puis vient manger le pion h7, que le pion h6 empêche de bouger. Sindarov accepte après deux minutes. 31…bxa4 ! gardait l'équilibre (=).",
    "vars": [
     {
      "moves": "bxa4 Rxa4 a5 Qd4 Qb5 Qxc4 Qxe5+",
@@ -137,6 +147,10 @@
   },
   "67": {
    "t": "La finale"
+  },
+  "68": {
+   "n": "?!",
+   "c": "Le roi s'éloigne du pion h7. 34…Td8 résistait un peu plus longtemps (+2,9 contre +4,2), mais la finale était déjà perdue."
   },
   "69": {
    "n": "!",
@@ -176,7 +190,7 @@
   },
   "93": {
    "s": "+-",
-   "c": "Les Noirs abandonnent : 48.Tf7, puis Tf8+ et e8=D, est imparable. Une victoire de patience : le pion planté en h6 au 25e coup a décidé de la finale vingt coups plus tard."
+   "c": "Les Noirs abandonnent : 48.Tf7, puis Tf8+ et e8=D, est imparable. Sindarov mène 3–2. Une victoire de patience : le pion planté en h6 au 25e coup a décidé de la finale vingt coups plus tard. Gukesh parlera d'une défaite « désagréable » mais pas d'une « urgence » ; Sindarov expliquera qu'une fois la position égalisée, presser son adversaire à la pendule était sa seule chance. La leçon : quand la position est équilibrée mais que l'adversaire manque de temps, garde les pièces et pose des problèmes simples."
   }
  }
 }

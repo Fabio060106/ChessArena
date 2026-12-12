@@ -1,0 +1,109 @@
+{
+ "id": "wc2026-g12",
+ "white": "Gukesh D.",
+ "black": "Javokhir Sindarov",
+ "event": "Championnat du monde 2026, 12e partie",
+ "result": "0-1",
+ "side": "b",
+ "intro": "Sindarov mène 6–5, et c'est le jour de ses 21 ans. La veille, il a perdu une longue finale ; son équipe et sa famille l'ont aidé à tourner la page. Gukesh a les Blancs et peut égaliser. Troisième défense russe du match : Sindarov change le premier (6…Cc6 et 7…Ff5, au lieu de 6…Fe7 dans la 10e partie), Gukesh répond par une nouveauté, 8.Dd5. Les deux joueurs roquent côté dame, et la partie reste longtemps équilibrée. Puis Gukesh perd le fil : il abandonne la colonne e (23.Teg1 ?!), promène son roi vers le centre (25.Rc1, 26.Rd2 ?), et les pièces noires envahissent la position. Fin brutale au 33e coup par un sacrifice de dame. Une leçon sur la sécurité du roi : même au centre d'une position fermée, un roi qui se déplace sans raison se retrouve devant les tours adverses.",
+ "moves": "e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 Nc3 Nxc3 dxc3 Nc6 Be3 Bf5 Qd5 Qd7 O-O-O Be7 h4 a6 Kb1 h6 Re1 Be6 Qd2 O-O-O Nd4 Nxd4 Bxd4 Rhg8 c4 h5 b3 g6 f3 Rde8 Qf2 Kb8 Be2 Qd8 g4 Bf6 Bd3 Bd7 Reg1 Bc6 Rh3 Qe7 Kc1 Qe6 Kd2 Be5 c3 Bf4+ Kc2 Re7 Rhh1 Rge8 gxh5 gxh5 Rg7 Bd7 Qg2 c5 Bf2 Qe2+",
+ "notes": {
+  "1": {
+   "t": "L'ouverture"
+  },
+  "5": {
+   "c": "Comme dans la 10e partie, Gukesh prend le pion e5 : la défense russe reste le terrain du match."
+  },
+  "12": {
+   "c": "Sindarov dévie le premier : dans la 10e partie, il avait joué 6…Fe7. 6…Cc6 garde l'option du roque côté dame et prépare …Ff5."
+  },
+  "14": {
+   "c": "Le fou se place en f5 avant que les Blancs ne jouent Fd3 : il vise c2 et prend la diagonale."
+  },
+  "15": {
+   "n": "!?",
+   "d": 1,
+   "a": [
+    "d5f5",
+    "d5b7"
+   ],
+   "c": "La nouveauté de Gukesh : la dame attaque à la fois le fou f5 et le pion b7. Les Noirs doivent réagir tout de suite, et les Blancs gardent un petit avantage (+0,4)."
+  },
+  "17": {
+   "c": "Roque côté dame : la dame d5 est sur la colonne d, et la tour d1 vient la soutenir."
+  },
+  "19": {
+   "c": "Les Blancs prennent de l'espace à l'aile roi. 10.Db5, plus direct contre b7, était un peu meilleur (+0,3)."
+  },
+  "26": {
+   "c": "Les deux rois se retrouvent du même côté : ce ne sera pas une course à l'attaque, mais une partie de manœuvres."
+  },
+  "27": {
+   "c": "L'échange des cavaliers donne au fou d4 une diagonale magnifique, de a7 à g7. Les Noirs vont pourtant s'en accommoder."
+  },
+  "35": {
+   "c": "Objectivement rien de grave (=), mais ce coup bloque la diagonale du fou e2 et affaiblit la case e3. Gukesh reconnaîtra ensuite avoir sous-estimé le danger dans cette phase."
+  },
+  "45": {
+   "n": "?!",
+   "t": "Gukesh perd le fil",
+   "c": "La tour quitte la colonne e, et les tours noires vont s'y installer. 23.g5 !, en échangeant le fou noir de f6, gardait l'équilibre.",
+   "vars": [
+    {
+     "moves": "g5 Bxd4 Qxd4",
+     "c": "Les fous noirs s'échangent et la colonne e reste disputée (=)."
+    }
+   ]
+  },
+  "49": {
+   "n": "?!",
+   "c": "Le roi quitte b1, où il était à l'abri, pour aller vers le centre. Les commentateurs ne trouveront pas d'explication à cette marche du roi."
+  },
+  "51": {
+   "n": "?",
+   "d": 1,
+   "h": {
+    "d2": "r",
+    "e8": "o"
+   },
+   "c": "Le roi s'avance encore vers le centre, juste devant les tours noires de la colonne e. 26.Rb1, en revenant à l'abri, limitait la casse (−0,6). Après 26.Rd2, le fou noir s'installe en e5 et le roi blanc devient une cible (−1,9).",
+   "vars": [
+    {
+     "moves": "Kb1 Be5 a4",
+     "c": "Le roi revient à l'abri : les Noirs sont mieux, mais rien n'est perdu (−0,6)."
+    }
+   ]
+  },
+  "52": {
+   "c": "Le fou se centralise et regarde h2 et c3 : les pièces noires prennent toutes une case active."
+  },
+  "54": {
+   "c": "Avec échec, le fou chasse le roi. 27…hxg4, en ouvrant la colonne h, était encore plus fort (−2,5), mais le coup joué suffit."
+  },
+  "61": {
+   "n": "?",
+   "c": "La tour attaque f7, mais elle laisse la défense de la 2e rangée. 31.Fa7+ Ra8 32.Fd4 tenait mieux (−1,7)."
+  },
+  "62": {
+   "n": "!",
+   "c": "Le fou libère c6 pour …c5, qui chassera le fou d4, défenseur de toute l'aile, et il ouvre la route de la dame vers e2."
+  },
+  "63": {
+   "n": "?",
+   "c": "Après 32.Dg2 ?, la position blanche s'effondre (−6,6). 32.b4 empêchait …c5 et prolongeait la défense (−3,2)."
+  },
+  "66": {
+   "n": "!",
+   "s": "−+",
+   "d": 1,
+   "a": [
+    "e6e2"
+   ],
+   "h": {
+    "e2": "r",
+    "c2": "r"
+   },
+   "c": "Le sacrifice de dame qui conclut. Si 34.Fxe2 Txe2+, la tour gagne le fou f2 et la dame derrière lui ; si 34.Rb1, 34…Dxd3+ mène au mat. Gukesh abandonne. 7–5 pour Sindarov : il lui suffit d'une nulle dans les deux dernières parties. La leçon : le roi n'a rien à faire au centre tant que les tours adverses tiennent les colonnes ouvertes."
+  }
+ }
+}

@@ -5,42 +5,241 @@
  "event": "Championnat du monde 2026, 6e partie",
  "result": "0-1",
  "side": "w",
- "intro": "La 6e partie du championnat du monde 2026. Avec les Blancs, Gukesh sort des sentiers battus dès le 4e coup. Sindarov répond par une partie de combat : un sacrifice de qualité au 13e coup, le refus d'une répétition au 19e, puis une attaque à l'aile dame qui profite d'une seule erreur de défense.",
+ "intro": "Sindarov mène 3–2 et a les Noirs. Plutôt que de se réfugier dans sa défense russe, il choisit la bataille : une sicilienne, puis le Dragon hyper-accéléré dès le 2e coup. Gukesh s'écarte au 7e coup (7.Fd2), mais Sindarov est prêt, et c'est le champion qui s'enlise : 25 minutes sur 11.exf6, 22 sur 12.Dg3, et il avouera ne plus se souvenir de ses analyses. Il a alors consommé 51 minutes, contre 3 pour son adversaire. Au 13e coup, Sindarov sacrifie la qualité en f3, refuse une répétition au 19e, et ses cavaliers envahissent l'aile dame. Une erreur de défense au 21e coup, une seconde au 23e, et Gukesh abandonne au 25e. Une partie que Peter Svidler classera parmi les plus belles de l'histoire des championnats du monde.",
  "moves": "e4 c5 Nf3 g6 d4 cxd4 Qxd4 Nf6 e5 Nc6 Qa4 Nd5 Bd2 Bg7 Nc3 Nb6 Qf4 O-O O-O-O f6 exf6 Rxf6 Qg3 d5 Be3 Rxf3 Qxf3 d4 Ne4 Be6 Bf4 Bd5 a3 Qd7 Nc5 Qc8 Ne4 Na5 Bd3 Qc6 Qe2 Nac4 Rde1 Rc8 Qg4 Na4 Re2 Naxb2 Bxc4 Qxc4",
  "notes": {
-  "1": { "t": "L'ouverture" },
-  "4": { "c": "Le Dragon hyper-accéléré : …g6 avant même …Cc6. Sindarov garde toutes ses options et laisse les Blancs choisir leur structure." },
-  "7": { "n": "!?", "a": ["d4h8"], "c": "La surprise de Gukesh. Presque tout le monde reprend du cavalier : 443 parties de maîtres dans la base, contre 74 pour 4.Dxd4. L'idée est concrète : le fou f8 n'est pas encore en g7, et la dame d4 vise directement la tour h8 par la grande diagonale." },
-  "8": { "c": "Forcé : dans les 74 parties de maîtres de la base, les Noirs ont tous joué ce coup pour boucher la diagonale." },
-  "9": { "c": "Le coup le plus tranchant : le cavalier f6 est chassé avant le roque. Dans la base, il ne marque pourtant que 41 % pour les Blancs, car le cavalier noir trouve une belle case en d5.", "vars": [ { "moves": "Nc3 Nc6 Qa4 d6", "c": "C'est la voie classique (50 parties), plus calme." } ] },
-  "10": { "c": "Avec gain de temps sur la dame. Reculer le cavalier en h5 ou en g8 coûterait trop de temps : le moteur donne alors un net avantage aux Blancs." },
-  "13": { "n": "!?", "c": "Une nouveauté pour notre base : les 13 parties de maîtres connues continuaient par 7.De4 (9 parties) ou 7.Db3. Gukesh préfère développer : le fou libère c1 pour le grand roque, et Cc3 suivra. Objectivement, tout se vaut. L'intérêt est psychologique : Sindarov doit réfléchir seul dès le 7e coup." },
-  "17": { "c": "La dame revient sur l'aile roi, où elle soutient e5. Les deux rois vont roquer de côtés opposés : la course est lancée." },
-  "18": { "c": "Le moteur préférait frapper e5 d'abord, par …d6 ou …d5. Après le roque, les Blancs avaient un coup plus incisif que le grand roque.", "vars": [] },
-  "19": { "c": "Gukesh choisit le grand roque. La partie devient une course entre deux attaques.", "vars": [ { "moves": "h4 d6 h5 Bf5 hxg6 Bxg6", "c": "et la colonne h s'ouvrait déjà vers le roi noir." } ] },
-  "20": { "n": "!", "t": "Le combat", "c": "Typique de Sindarov. Plutôt que de miner e5 tranquillement par …d6, il ouvre tout de suite la colonne f : après la prise, sa tour arrivera en f6 avec gain de temps sur la dame f4. Le moteur met …d6, …d5 et …f6 à égalité : c'est un choix de caractère, pas de calcul." },
-  "23": { "c": "12.Dh4 était un peu plus précis, mais la position reste équilibrée." },
-  "24": { "c": "Le centre noir avance. La tour f6 vise maintenant le cavalier f3, seul défenseur des cases d4 et e5." },
-  "25": { "c": "13.Fg5, qui chasse la tour, était l'autre option." },
-  "26": { "n": "!?", "d": 1, "a": ["d5d4", "g7b2"], "h": { "d4": "g", "b2": "b", "c1": "o" }, "c": "Le moment clé de l'ouverture : Sindarov donne la qualité. En échange de sa tour, il élimine le cavalier qui tenait d4. Il poussera …d4 avec gain de temps sur le cavalier c3 et le fou e3, et son fou g7 regarde déjà b2 et le roi blanc. Le moteur juge le sacrifice correct. En pratique, c'est aux Blancs de trouver les coups pour défendre leur roi. On reconnaît l'idée du Dragon, le sacrifice de qualité en c3, transposée en f3." },
-  "27": { "n": "?!", "c": "Naturel, mais reprendre du pion était plus fort. En reprenant de la dame, Gukesh la place sur la diagonale du futur fou d5.", "vars": [ { "moves": "gxf3 d4 Qh4 Bf5 Bh6", "c": "La dame reste sur l'aile roi pour échanger le fou g7, le meilleur défenseur noir, et les Blancs n'ont rien à craindre." } ] },
-  "28": { "c": "Avec gain de temps : le cavalier c3 doit partir." },
-  "29": { "n": "?!", "c": "Le cavalier est superbe en e4, mais il ne sert plus à reprendre le pion d4. Le moteur préférait 15.Cb5 !, qui allait chercher ce pion.", "vars": [ { "moves": "Nb5 Bf5 g4 Be6 Nxd4 Nxd4 Bxd4 Bxd4", "c": "Les Blancs limitent les dégâts : les Noirs ne gardent qu'un léger avantage." } ] },
-  "30": { "c": "Le fou vise a2 et d5 : le roi blanc commence à sentir le vent." },
-  "32": { "n": "?!", "c": "Trop prudent. Sindarov préfère centraliser son fou contre la dame f3, et Gukesh respire. 16…Fxa2 ! empochait le pion et ouvrait la porte du roi blanc.", "vars": [ { "moves": "Bxa2 Qh3 Nb4 Ng5 h6 Ne6 Qc8", "c": "et les Noirs gardent l'initiative." }, { "moves": "Bxa2 b3 Qc8 h4 Nb4", "c": "Le fou n'est pas enfermé : il ressort par b3 ou b1." } ] },
-  "33": { "c": "Le cavalier noir n'aura pas la case b4." },
-  "37": { "c": "Gukesh se contenterait d'une répétition : 19…Dd7 20.Cc5 Dc8 21.Ce4, et c'est la nulle." },
-  "38": { "n": "!", "c": "Sindarov refuse la nulle avec les Noirs, dans un match de championnat du monde. Le moteur ne voit toujours qu'une égalité, mais la position noire est plus facile à jouer : deux cavaliers en route vers c4 et a4, un fou d5 que rien ne délogera, et un roi blanc qui n'a plus de cavalier pour le défendre." },
-  "40": { "d": 1, "a": ["c6c2", "a5c4", "b6a4"], "h": { "c1": "o", "c2": "r" }, "c": "La dame c6 fait double emploi : derrière le fou d5 sur la grande diagonale, et sur la colonne c, face au roi blanc. Les deux cavaliers n'attendent qu'un signal pour sauter en c4 et a4." },
-  "41": { "t": "Le tournant", "n": "?", "c": "Le début de la fin. La dame quitte l'aile roi pour protéger e4 et le fou d3, mais le coup est trop lent. Les Noirs ont désormais le temps d'installer leurs cavaliers.", "vars": [ { "moves": "Rhe1 Nb3+ Kb1 Nc5 Qe2", "c": "Avec la tour en e1, la dame peut venir en e2 sans rien lâcher, et la balance reste égale." } ] },
-  "42": { "c": "Le coup joué garde un net avantage, mais 21…Tc8 ! était encore plus fort.", "vars": [ { "moves": "Rc8 f3 Nac4 b3 Nxa3 Kd2", "c": "Le roi blanc doit fuir au centre." } ] },
-  "43": { "c": "22.b3 était plus coriace, quitte à donner le pion a3." },
-  "44": { "d": 1, "a": ["c8c2", "b6a4", "c4b2"], "h": { "c2": "r", "b2": "r" }, "c": "Tout est en place : dame et tour sur la colonne c, cavaliers en c4 et b6 prêts à bondir sur a4 et b2. Les Blancs doivent trouver un coup de défense précis." },
-  "45": { "n": "??", "d": 1, "h": { "d3": "r", "e2": "b" }, "c": "La faute décisive. Gukesh veut attaquer à l'aile roi (Fh6, Dxg6), mais sa dame abandonne e2, d'où elle protégeait le fou d3. 23.h4 ! tenait encore.", "vars": [ { "moves": "h4 e5 Bg5 h6 Bd2", "c": "Les Noirs restent mieux, mais tout est encore à jouer." } ] },
-  "46": { "n": "!", "a": ["a4b2", "b2d3"], "c": "Le seul coup gagnant, et pas le plus naturel. Le cavalier vise b2 : de là, il attaquera à la fois le fou d3 et la case d1, pendant que la colonne c s'ouvre vers c2. Le deuxième choix, 23…Tf8, ne laissait qu'un avantage modeste." },
-  "47": { "c": "La tour défend c2 le long de la deuxième rangée. Les autres défenses ne tiennent pas mieux.", "vars": [ { "moves": "b3 Ncb2 Qe2 Bxb3", "c": "et le roi blanc s'effondre." }, { "moves": "b4 Ncb2 Qe2 e5", "c": "Les cavaliers noirs sont intouchables." } ] },
-  "48": { "c": "Le cavalier entre en b2 et menace …Cxd3+." },
-  "49": { "c": "Gukesh élimine un cavalier, mais la dame reprend avec une force terrible." },
-  "50": { "s": "-+", "d": 1, "a": ["d4d3", "b2d3"], "h": { "c1": "o", "e2": "r" }, "c": "Les Blancs abandonnent. La menace …d3 attaque la tour e2 et ouvre la grande diagonale, …Cd3+ suivra, et le roi blanc n'a plus un seul défenseur. Une partie qui raconte bien Sindarov : un sacrifice de qualité au 13e coup, le refus de la nulle au 19e, puis une attaque à l'aile dame menée par des cavaliers qui sautent de case en case." }
+  "1": {
+   "t": "L'ouverture"
+  },
+  "4": {
+   "c": "Le Dragon hyper-accéléré : …g6 avant même …Cc6. Sindarov abandonne sa défense russe des 2e et 4e parties : avec un point d'avance, il choisit pourtant le combat. Il garde toutes ses options et laisse les Blancs choisir leur structure."
+  },
+  "7": {
+   "n": "!?",
+   "a": [
+    "d4h8"
+   ],
+   "c": "Gukesh reprend de la dame, la voie la plus directe. Presque tout le monde reprend du cavalier : 443 parties de maîtres dans la base, contre 74 pour 4.Dxd4. L'idée est concrète : le fou f8 n'est pas encore en g7, et la dame d4 vise directement la tour h8 par la grande diagonale."
+  },
+  "8": {
+   "c": "Forcé : dans les 74 parties de maîtres de la base, les Noirs ont tous joué ce coup pour boucher la diagonale."
+  },
+  "9": {
+   "c": "Le coup le plus tranchant : le cavalier f6 est chassé avant le roque. Dans la base, il ne marque pourtant que 41 % pour les Blancs, car le cavalier noir trouve une belle case en d5.",
+   "vars": [
+    {
+     "moves": "Nc3 Nc6 Qa4 d6",
+     "c": "C'est la voie classique (50 parties), plus calme."
+    }
+   ]
+  },
+  "10": {
+   "c": "Avec gain de temps sur la dame. Reculer le cavalier en h5 ou en g8 coûterait trop de temps : le moteur donne alors un net avantage aux Blancs."
+  },
+  "13": {
+   "n": "!?",
+   "c": "L'écart de Gukesh : 7.Fd2, seulement le sixième coup le plus joué dans cette position. Le fou libère c1 pour le grand roque, et Cc3 suivra. Objectivement, tout se vaut. Mais Sindarov connaît la ligne et répond vite, tandis que Gukesh commence à réfléchir."
+  },
+  "17": {
+   "c": "La dame revient sur l'aile roi, où elle soutient e5. Les deux rois vont roquer de côtés opposés : la course est lancée."
+  },
+  "18": {
+   "c": "Le moteur préférait frapper e5 d'abord, par …d6 ou …d5. Après le roque, les Blancs avaient un coup plus incisif que le grand roque.",
+   "vars": []
+  },
+  "19": {
+   "c": "Gukesh choisit le grand roque. La partie devient une course entre deux attaques.",
+   "vars": [
+    {
+     "moves": "h4 d6 h5 Bf5 hxg6 Bxg6",
+     "c": "et la colonne h s'ouvrait déjà vers le roi noir."
+    }
+   ]
+  },
+  "20": {
+   "n": "!",
+   "t": "Le combat",
+   "c": "Typique de Sindarov. Plutôt que de miner e5 tranquillement par …d6, il ouvre tout de suite la colonne f : après la prise, sa tour arrivera en f6 avec gain de temps sur la dame f4. Le moteur met …d6, …d5 et …f6 à égalité : c'est un choix de caractère, pas de calcul."
+  },
+  "21": {
+   "c": "25 minutes pour ce coup, et 22 de plus pour le suivant. Gukesh dira qu'il ne se souvenait plus de ses analyses. Au 12e coup, il a utilisé 51 minutes, Sindarov… trois."
+  },
+  "23": {
+   "c": "12.Dh4 était un peu plus précis, mais la position reste équilibrée."
+  },
+  "24": {
+   "c": "Le centre noir avance. La tour f6 vise maintenant le cavalier f3, seul défenseur des cases d4 et e5."
+  },
+  "25": {
+   "c": "13.Fg5, qui chasse la tour, était l'autre option."
+  },
+  "26": {
+   "n": "!?",
+   "d": 1,
+   "a": [
+    "d5d4",
+    "g7b2"
+   ],
+   "h": {
+    "d4": "g",
+    "b2": "b",
+    "c1": "o"
+   },
+   "c": "Le moment clé de l'ouverture, après treize minutes de réflexion : Sindarov donne la qualité. En échange de sa tour, il élimine le cavalier qui tenait d4. Il poussera …d4 avec gain de temps sur le cavalier c3 et le fou e3, et son fou g7 regarde déjà b2 et le roi blanc. Le moteur juge le sacrifice correct. En pratique, c'est aux Blancs de trouver les coups pour défendre leur roi. « J'adore ce genre de position, où je sacrifie pour attaquer le roi », dira Sindarov."
+  },
+  "27": {
+   "n": "?!",
+   "c": "Naturel, mais reprendre du pion était plus fort. En reprenant de la dame, Gukesh la place sur la diagonale du futur fou d5.",
+   "vars": [
+    {
+     "moves": "gxf3 d4 Qh4 Bf5 Bh6",
+     "c": "La dame reste sur l'aile roi pour échanger le fou g7, le meilleur défenseur noir, et les Blancs n'ont rien à craindre."
+    }
+   ]
+  },
+  "28": {
+   "c": "Avec gain de temps : le cavalier c3 doit partir."
+  },
+  "29": {
+   "n": "?!",
+   "c": "Le cavalier est superbe en e4, mais il ne sert plus à reprendre le pion d4. Le moteur préférait 15.Cb5 !, qui allait chercher ce pion.",
+   "vars": [
+    {
+     "moves": "Nb5 Bf5 g4 Be6 Nxd4 Nxd4 Bxd4 Bxd4",
+     "c": "Les Blancs limitent les dégâts : les Noirs ne gardent qu'un léger avantage."
+    }
+   ]
+  },
+  "30": {
+   "c": "Le fou vise a2 et d5 : le roi blanc commence à sentir le vent."
+  },
+  "32": {
+   "n": "?!",
+   "c": "Trop prudent. Sindarov préfère centraliser son fou contre la dame f3, et Gukesh respire. 16…Fxa2 ! empochait le pion et ouvrait la porte du roi blanc.",
+   "vars": [
+    {
+     "moves": "Bxa2 Qh3 Nb4 Ng5 h6 Ne6 Qc8",
+     "c": "et les Noirs gardent l'initiative."
+    },
+    {
+     "moves": "Bxa2 b3 Qc8 h4 Nb4",
+     "c": "Le fou n'est pas enfermé : il ressort par b3 ou b1."
+    }
+   ]
+  },
+  "33": {
+   "c": "Le cavalier noir n'aura pas la case b4."
+  },
+  "37": {
+   "c": "Gukesh se contenterait d'une répétition : 19…Dd7 20.Cc5 Dc8 21.Ce4, et c'est la nulle."
+  },
+  "38": {
+   "n": "!",
+   "c": "Sindarov refuse la nulle avec les Noirs, dans un match de championnat du monde. Le moteur ne voit toujours qu'une égalité, mais la position noire est plus facile à jouer : deux cavaliers en route vers c4 et a4, un fou d5 que rien ne délogera, et un roi blanc qui n'a plus de cavalier pour le défendre."
+  },
+  "40": {
+   "d": 1,
+   "a": [
+    "c6c2",
+    "a5c4",
+    "b6a4"
+   ],
+   "h": {
+    "c1": "o",
+    "c2": "r"
+   },
+   "c": "La dame c6 fait double emploi : derrière le fou d5 sur la grande diagonale, et sur la colonne c, face au roi blanc. Les deux cavaliers n'attendent qu'un signal pour sauter en c4 et a4."
+  },
+  "41": {
+   "t": "Le tournant",
+   "n": "?",
+   "c": "Le début de la fin. La dame quitte l'aile roi pour protéger e4 et le fou d3, mais le coup est trop lent : 21.The1 ! gardait l'équilibre (=). Gukesh reconnaîtra avoir « un peu précipité » ce coup. Les Noirs ont désormais le temps d'installer leurs cavaliers.",
+   "vars": [
+    {
+     "moves": "Rhe1 Nb3+ Kb1 Nc5 Qe2",
+     "c": "Avec la tour en e1, la dame peut venir en e2 sans rien lâcher, et la balance reste égale."
+    }
+   ]
+  },
+  "42": {
+   "c": "Le coup joué garde un net avantage, mais 21…Tc8 ! était encore plus fort.",
+   "vars": [
+    {
+     "moves": "Rc8 f3 Nac4 b3 Nxa3 Kd2",
+     "c": "Le roi blanc doit fuir au centre."
+    }
+   ]
+  },
+  "43": {
+   "c": "22.b3 était plus coriace, quitte à donner le pion a3."
+  },
+  "44": {
+   "d": 1,
+   "a": [
+    "c8c2",
+    "b6a4",
+    "c4b2"
+   ],
+   "h": {
+    "c2": "r",
+    "b2": "r"
+   },
+   "c": "Tout est en place : dame et tour sur la colonne c, cavaliers en c4 et b6 prêts à bondir sur a4 et b2. Les Blancs doivent trouver un coup de défense précis."
+  },
+  "45": {
+   "n": "??",
+   "d": 1,
+   "h": {
+    "d3": "r",
+    "e2": "b"
+   },
+   "c": "La faute décisive. Gukesh veut attaquer à l'aile roi (Fh6, Dxg6), mais sa dame abandonne e2, d'où elle protégeait le fou d3. 23.h4 ! tenait encore.",
+   "vars": [
+    {
+     "moves": "h4 e5 Bg5 h6 Bd2",
+     "c": "Les Noirs restent mieux, mais tout est encore à jouer."
+    }
+   ]
+  },
+  "46": {
+   "n": "!",
+   "a": [
+    "a4b2",
+    "b2d3"
+   ],
+   "c": "Le seul coup gagnant, et pas le plus naturel. Le cavalier vise b2 : de là, il attaquera à la fois le fou d3 et la case d1, pendant que la colonne c s'ouvre vers c2. Le deuxième choix, 23…Tf8, ne laissait qu'un avantage modeste."
+  },
+  "47": {
+   "c": "La tour défend c2 le long de la deuxième rangée. Les autres défenses ne tiennent pas mieux.",
+   "vars": [
+    {
+     "moves": "b3 Ncb2 Qe2 Bxb3",
+     "c": "et le roi blanc s'effondre."
+    },
+    {
+     "moves": "b4 Ncb2 Qe2 e5",
+     "c": "Les cavaliers noirs sont intouchables."
+    }
+   ]
+  },
+  "48": {
+   "c": "Le cavalier entre en b2 et menace …Cxd3+."
+  },
+  "49": {
+   "c": "Gukesh élimine un cavalier, mais la dame reprend avec une force terrible."
+  },
+  "50": {
+   "s": "-+",
+   "d": 1,
+   "a": [
+    "d4d3",
+    "b2d3"
+   ],
+   "h": {
+    "c1": "o",
+    "e2": "r"
+   },
+   "c": "Les Blancs abandonnent : Sindarov mène 4–2. La menace …d3 attaque la tour e2 et ouvre la grande diagonale, …Cd3+ suivra, et le roi blanc n'a plus un seul défenseur. Une partie qui raconte bien Sindarov : un sacrifice de qualité au 13e coup, le refus de la nulle au 19e, puis une attaque menée par des cavaliers qui sautent de case en case. Magnus Carlsen estimera que le match pouvait être « pratiquement terminé » ce jour-là ; depuis 2008, chaque vainqueur de la 6e partie a remporté le titre. La leçon : un sacrifice positionnel se juge à ce qu'il donne sur la durée (le centre, une diagonale, un roi exposé), pas au matériel."
+  }
  }
 }

@@ -1,0 +1,91 @@
+{
+ "id": "wc2026-g13",
+ "white": "Javokhir Sindarov",
+ "black": "Gukesh D.",
+ "event": "Championnat du monde 2026, 13e partie",
+ "result": "1/2-1/2",
+ "side": "w",
+ "intro": "7–5 : une nulle suffit à Sindarov pour devenir champion du monde. Gukesh doit gagner avec les Noirs. Il choisit la sicilienne, Sindarov répond par l'Alapin (2.c3), solide et peu théorique. Tout le monde quitte la théorie dès le 14e coup. Sindarov joue d'abord prudemment, perd du temps à la pendule (une demi-heure de retard au 18e coup) et laisse Gukesh prendre l'initiative. Au 54e coup, Gukesh fait une dame en d1 ; Sindarov donne son cavalier, refuse l'échange des dames et trouve une série de seuls coups (43.Db5 !, 58.Dc2+ !, 59.h4 !) pour tenir. Nulle au 69e coup : Sindarov est le 19e champion du monde incontesté, 7½–5½. Le match s'arrête là : il n'y a pas de 14e partie.",
+ "moves": "e4 c5 c3 Nf6 e5 Nd5 Nf3 Nc6 d4 d6 Bc4 Nb6 Bb5 cxd4 cxd4 a6 Bxc6+ bxc6 O-O Bg4 h3 Bh5 Nc3 e6 Ne4 d5 Ng3 Bg6 Bg5 Qd7 Rc1 h6 Be3 Nc4 Qe2 Be7 b3 Nxe3 Qxe3 O-O Ne2 Rfc8 Nf4 Bh7 Nd3 Bxd3 Qxd3 c5 dxc5 Bxc5 Rc2 Ba3 Rxc8+ Qxc8 g4 g6 Re1 a5 Kg2 Bf8 Re2 Ra7 Rc2 Rc7 Rxc7 Qxc7 Qb5 Bb4 Qe2 Kg7 Nd4 g5 Nb5 Qc6 a4 Kg8 Qf3 Bf8 Qe3 Bg7 Nd6 Qc7 Qe2 Qc3 Qb5 Qxe5 Qe8+ Kh7 Qd7 d4 Nxf7 Qe4+ Kg1 d3 Nd8 Qe1+ Kg2 d2 Nxe6 Qe4+ Kh2 Qe5+ Kg2 Qe4+ Kh2 Qe5+ Kg2 d1=Q Nxg5+ hxg5 Qxd1 Qe4+ f3 Qd4 Qc2+ Kh6 h4 gxh4 Qc1+ Kh7 Qg5 Bf6 Qxa5 Be5 Qe1 Qb2+ Kf1 Qh2 Qe4+ Kg7 f4 Qh3+ Kf2 Qg3+ Kf1 Qh3+ Kf2",
+ "notes": {
+  "1": {
+   "t": "L'ouverture"
+  },
+  "3": {
+   "c": "L'Alapin : les Blancs préparent d4 sans laisser les Noirs dans leurs lignes de sicilienne habituelles. Quand une nulle suffit, on choisit le terrain le moins préparé par l'adversaire."
+  },
+  "26": {
+   "n": "?!",
+   "c": "Gukesh ferme le centre. 13…dxe5 14.dxe5 Dd5, en mettant la pression sur e5, gardait l'équilibre (−0,1) ; après 13…d5, les Blancs sont un peu mieux (+0,7)."
+  },
+  "27": {
+   "c": "Les deux joueurs sont maintenant hors de la théorie."
+  },
+  "31": {
+   "n": "?!",
+   "c": "16.Ch4 ! visait le fou g6 et gardait l'avantage (+0,4). Sindarov préfère un coup d'attente."
+  },
+  "35": {
+   "n": "?!",
+   "c": "Encore un coup prudent, et Sindarov a déjà une demi-heure de retard à la pendule. 18.Ch4, avec l'idée Dg4, était plus ambitieux (−0,1). Désormais, ce sont les Noirs qui ont l'initiative."
+  },
+  "56": {
+   "c": "Presque 40 minutes de réflexion. 28…Fc1 ou 28…a5 étaient un peu plus précis (−0,8) ; les Noirs restent légèrement mieux."
+  },
+  "85": {
+   "n": "!",
+   "c": "Le seul coup. La dame attaque le pion d5 et prépare De8+ : la dame noire ne peut pas tout couvrir. 43.Dd1 ? ou 43.Df3 ? perdaient le pion e5 dans de mauvaises conditions (−3)."
+  },
+  "89": {
+   "d": 1,
+   "h": {
+    "d7": "g",
+    "f7": "r",
+    "e6": "r"
+   },
+   "c": "La dame blanche entre en d7 et vise f7 et e6 : en échange du pion d, Sindarov obtient du contre-jeu contre le roi noir."
+  },
+  "93": {
+   "n": "!",
+   "c": "Le roi se met à l'abri au bon moment, avant que le pion d n'avance avec échec."
+  },
+  "95": {
+   "n": "!",
+   "c": "Le cavalier revient défendre et vise e6. Sans ce coup précis, le pion d noir allait à dame dans de bien meilleures conditions."
+  },
+  "108": {
+   "t": "Une dame de chaque côté… puis deux",
+   "c": "Le pion fait dame. Les Noirs ont maintenant deux dames, mais les Blancs ont une réponse immédiate."
+  },
+  "109": {
+   "n": "?!",
+   "c": "Sindarov donne son cavalier pour ouvrir le roi noir. 55.Dxd1 tout de suite était plus simple (=). Après 55…hxg5 56.Dxd1, il a un pion de moins, mais le roi noir est découvert."
+  },
+  "111": {
+   "n": "!",
+   "c": "Le seul coup : il élimine la nouvelle dame. 56.Df5+ ? ou 56.Dc6 ? permettaient un mat."
+  },
+  "112": {
+   "n": "?!",
+   "c": "Les analystes ont pointé 56…Ff8 !, en ramenant le fou à la défense avant de poursuivre l'attaque. Le moteur le confirme (−0,9 contre −0,2), avec de vraies chances de gain pour les Noirs, sans que ce soit décisif. Après l'échec, Sindarov respire.",
+   "vars": [
+    {
+     "moves": "Bf8 Qf3 Kg7",
+     "c": "Le roi noir est abrité, et le pion de plus commence à compter."
+    }
+   ]
+  },
+  "115": {
+   "n": "!",
+   "c": "Le seul coup : l'échec force le roi noir à se décider. 58.De2 ? perdait (−2,3)."
+  },
+  "117": {
+   "n": "!",
+   "c": "Un coup surprenant et le dernier coup difficile : Sindarov rend un pion pour ouvrir le roi noir et s'assurer l'échec perpétuel. 59.Dc6+ ? ou 59.Dc4 ? laissaient les Noirs consolider (−2,1)."
+  },
+  "137": {
+   "s": "=",
+   "c": "Nulle par échecs répétés. Sindarov devient le 19e champion du monde incontesté, 7½–5½. Pour la première fois depuis 2021, le match se termine avant la dernière partie, et il devient le deuxième plus jeune champion incontesté de l'histoire. Gukesh dira sa fierté d'être revenu à 7–6 dans la dernière ligne droite, après une 6e partie qui l'avait vidé ; Sindarov remerciera son grand-père et ses secondants, et dira viser la place de meilleur joueur du monde. La leçon : sous pression, la défense active (contre-attaque, échecs, sacrifice au bon moment) tient mieux que l'attente."
+  }
+ }
+}
