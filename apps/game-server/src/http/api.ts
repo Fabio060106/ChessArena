@@ -7,6 +7,8 @@ import { IMPORT_SPEEDS, importedToRepertoire, validLichessName, type ImportServi
 import { REVIEW_MAX_BYTES, reviewStoreKey, validReview, type ReviewStore } from "../relay/ReviewStore.js";
 import { BASES_MAX_BYTES, REPERTOIRE_MAX_BYTES, SETTINGS_MAX_BYTES, type GameRepository } from "../persistence/GameRepository.js";
 import { TIME_CONTROLS, streakFromDays, todayIn, type ArenaJwtClaims, type DecisionRequest, type RgLimitKind, type TimeControlId } from "@chessarena/shared";
+import type { IntegrityService } from "../fairplay/integrity.js";
+import type { PgAnalysisQueue } from "../anticheat/inprocess.js";
 import type { GameServerConfig } from "../config.js";
 import { CaseAlreadyResolvedError, CaseNotFoundError, type ModerationService } from "../fairplay/ModerationService.js";
 import { WithdrawalError, type WithdrawalService } from "../settlement/withdrawals.js";
@@ -60,6 +62,11 @@ export const AUTH_SERVICE_AUDIENCE = "chessarena-auth-service";
  */
 export interface ApiDeps {
   cfg: GameServerConfig;
+  /** intégrité des tournois (alertes multi-comptes, parties arrangées, sandbagging) */
+  integrity?: IntegrityService | null;
+  /** file d'analyse anti-triche (PostgreSQL) et analyseur intégré */
+  analysisQueue?: PgAnalysisQueue | null;
+  analyserActive?: boolean;
   /** import de parties depuis Lichess */
   imports?: ImportService;
   moderation: ModerationService | null;
@@ -440,6 +447,36 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
         send(200, await moderation.getCase(m[1]!));
         return true;
       }
+      // ─── alertes d'intégrité (multi-comptes, parties arrangées, sandbagging) ───
+      if (req.method === "GET" && url.pathname === "/admin/anticheat/integrity") {
+        const st = url.searchParams.get("status");
+        send(200, await need(d.integrity).list(st === "dismissed" || st === "confirmed" ? st : "open"));
+        return true;
+      }
+      const ia = url.pathname.match(/^\/admin\/anticheat\/integrity\/(\d+)\/decision$/);
+      if (ia && req.method === "POST") {
+        const b = await body(req);
+        const decision = b.decision === "dismissed" || b.decision === "confirmed" ? b.decision : null;
+        if (!decision) throw new HttpError(400, "BAD_DECISION");
+        if (typeof b.note !== "string" || b.note.trim().length < 5) throw new HttpError(400, "NOTE_REQUIRED");
+        const out = await need(d.integrity).review(Number(ia[1]), decision, claims.sub, b.note);
+        if (!out) throw new HttpError(409, "ALREADY_REVIEWED");
+        send(200, out);
+        return true;
+      }
+      // ─── file d'analyse : état, relance manuelle d'une partie ───
+      if (req.method === "GET" && url.pathname === "/admin/anticheat/analysis") {
+        const q = d.analysisQueue;
+        send(200, { mode: d.analyserActive ? "inprocess" : q ? "queued_only" : d.cfg.redisUrl ? "service" : "off", depth: d.cfg.analysisDepth, counts: q ? await q.counts() : null });
+        return true;
+      }
+      if (req.method === "POST" && url.pathname === "/admin/anticheat/analyse") {
+        const b = await body(req);
+        if (typeof b.gameId !== "string" || !/^[0-9a-f-]{36}$/i.test(b.gameId)) throw new HttpError(400, "BAD_GAME");
+        await need(d.analysisQueue).enqueue(b.gameId, d.cfg.analysisDepth, "manual");
+        send(200, { ok: true });
+        return true;
+      }
       if (m && req.method === "POST" && m[2]) {
         const b = (await body(req)) as Partial<DecisionRequest>;
         if (!b.decision || !["clean", "watch", "cheat"].includes(b.decision)) throw new HttpError(400, "BAD_DECISION");
@@ -691,6 +728,25 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
       // parties du site + parties publiques importées de Lichess (jamais les fichiers PGN personnels)
       const [site, imported] = await Promise.all([repo.listRepertoireGames(p.userId, 200), repo.listImportedGames(p.userId, 300)]);
       send(200, openingTree(p.userId, [...site, ...imported.filter((g) => g.source === "lichess").map(importedToRepertoire)]));
+      return true;
+    }
+    // ─── Confiance (badge des tournois) : identité vérifiée, ancienneté, nombre de parties — jamais l'historique ───
+    if (url.pathname === "/account/trust" && req.method === "GET") {
+      const ids = [...new Set((url.searchParams.get("ids") ?? "").split(",").map((x) => x.trim()).filter((x) => /^[^:\s,]{1,64}$/.test(x)))].slice(0, 64);
+      const out: Record<string, { verified: boolean; since: string | null; games: number }> = {};
+      if (ids.length && d.pool) {
+        const r = await d.pool.query<{ id: string; kyc: string; created_at: Date; games: number }>(
+          `SELECT u.id, u.kyc, u.created_at, COALESCE((SELECT sum(games) FROM ratings r WHERE r.user_id = u.id), 0)::int AS games
+             FROM users u WHERE u.id = ANY($1) AND u.state <> 'suspended'`, [ids],
+        );
+        for (const x of r.rows) out[x.id] = { verified: x.kyc === "verified", since: x.created_at.toISOString(), games: x.games };
+      } else if (ids.length && d.repo) {
+        for (const id of ids) {
+          const rt = await d.repo.getRatings(id).catch(() => null);
+          if (rt) out[id] = { verified: false, since: null, games: Object.values(rt).reduce((a, x) => a + x.games, 0) };
+        }
+      }
+      send(200, out);
       return true;
     }
     const pm = url.pathname.match(/^\/account\/players\/([^/]{1,200})$/);

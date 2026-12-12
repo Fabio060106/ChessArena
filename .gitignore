@@ -10,3 +10,6 @@ node_modules/
 apps/web/scripts/.weapons-cache.json
 apps/web/scripts/.plans-cache.json
 apps/web/scripts/.master-evals-cache.json
+
+# journal d'audit local du serveur de jeu (développement)
+apps/game-server/var/

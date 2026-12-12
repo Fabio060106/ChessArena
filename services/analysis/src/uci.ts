@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { availableParallelism } from "node:os";
+import { availableParallelism, setPriority } from "node:os";
 import { createInterface } from "node:readline";
 
 /**
@@ -17,6 +17,22 @@ export interface EngineEval {
   /** null si pas de mat ; > 0 : le camp au trait mate en N ; < 0 : il est maté en N */
   mate: number | null;
   bestMove: string;
+  /**
+   * 2e meilleur coup (recherche MultiPV 2), même point de vue ; null s'il n'y a qu'un coup légal.
+   * Absent quand l'analyse a été faite en MultiPV 1.
+   */
+  second?: EngineLine | null;
+  /**
+   * Profondeur à partir de laquelle le meilleur coup final ne change plus. Un coup que le
+   * moteur ne trouve qu'à grande profondeur est « profond » : un humain le trouve rarement.
+   */
+  stableDepth?: number;
+}
+
+export interface EngineLine {
+  cp: number;
+  mate: number | null;
+  move: string;
 }
 
 export const MATE_CP = 10_000;
@@ -31,6 +47,11 @@ export interface EngineOptions {
   hashMb?: number;
   /** délai max d'une évaluation (ms) — au-delà, le processus est tué et remplacé */
   evalTimeoutMs?: number;
+  /**
+   * Priorité système (« nice », 0 à 19) : quand l'analyse tourne dans le serveur de jeu,
+   * les parties en cours passent toujours avant elle.
+   */
+  nice?: number;
 }
 
 export function parseInfoScore(line: string): { cp: number; mate: number | null } | null {
@@ -42,16 +63,48 @@ export function parseInfoScore(line: string): { cp: number; mate: number | null 
   return { cp: v > 0 ? MATE_CP - v : -MATE_CP - v, mate: v };
 }
 
+/** Ligne « info » complète : profondeur, numéro MultiPV, score et 1er coup de la variante. */
+export function parseInfoLine(line: string): { depth: number; multipv: number; cp: number; mate: number | null; move: string | null } | null {
+  const score = parseInfoScore(line);
+  const depth = line.match(/ depth (\d+)/);
+  if (!score || !depth) return null;
+  const mpv = line.match(/ multipv (\d+)/);
+  const pv = line.match(/ pv (\S+)/);
+  return { depth: Number(depth[1]), multipv: mpv ? Number(mpv[1]) : 1, ...score, move: pv ? pv[1]! : null };
+}
+
+/**
+ * Plus petite profondeur d à partir de laquelle le 1er coup de la variante principale est
+ * resté le coup final à toutes les profondeurs ≥ d. 0 si aucune profondeur n'a été vue.
+ */
+export function stableDepth(bestByDepth: ReadonlyMap<number, string>, finalMove: string): number {
+  const depths = [...bestByDepth.keys()].sort((a, b) => b - a);
+  let stable = 0;
+  for (const d of depths) {
+    if (bestByDepth.get(d) !== finalMove) break;
+    stable = d;
+  }
+  return stable;
+}
+
 export class UciEngine {
   private proc: ChildProcessWithoutNullStreams;
   private waiters: Array<{ match: (l: string) => boolean; resolve: (l: string) => void; reject: (e: Error) => void }> = [];
   private lastScore: { cp: number; mate: number | null } | null = null;
+  /** lignes de la dernière profondeur vue, par numéro de MultiPV */
+  private lines = new Map<number, EngineLine>();
+  /** 1er coup de la variante principale, par profondeur terminée */
+  private bestByDepth = new Map<number, string>();
+  private multiPv = 1;
   private dead = false;
   name = "stockfish";
 
   constructor(private readonly opts: EngineOptions) {
     const [cmd, ...args] = opts.command.split(" ").filter(Boolean);
     this.proc = spawn(cmd!, args, { stdio: "pipe" });
+    if (opts.nice && this.proc.pid) {
+      try { setPriority(this.proc.pid, opts.nice); } catch { /* plateforme sans priorité : sans effet */ }
+    }
     createInterface({ input: this.proc.stdout }).on("line", (l) => this.onLine(l));
     this.proc.on("exit", () => this.die(new EngineCrashedError("processus moteur terminé")));
     this.proc.on("error", (e) => this.die(new EngineCrashedError(e.message)));
@@ -75,8 +128,15 @@ export class UciEngine {
     await this.ready();
   }
 
-  async evaluate(fen: string, depth: number): Promise<EngineEval> {
+  async evaluate(fen: string, depth: number, opts: { multiPv?: number } = {}): Promise<EngineEval> {
+    const multiPv = Math.max(1, Math.min(5, opts.multiPv ?? 1));
+    if (multiPv !== this.multiPv) {
+      this.send(`setoption name MultiPV value ${multiPv}`);
+      this.multiPv = multiPv;
+    }
     this.lastScore = null;
+    this.lines = new Map();
+    this.bestByDepth = new Map();
     this.send(`position fen ${fen}`);
     this.send(`go depth ${depth}`);
     let line: string;
@@ -88,7 +148,13 @@ export class UciEngine {
     }
     const bestMove = line.split(" ")[1] ?? "(none)";
     const s = this.lastScore ?? { cp: 0, mate: null };
-    return { cp: s.cp, mate: s.mate, bestMove };
+    const out: EngineEval = { cp: s.cp, mate: s.mate, bestMove };
+    if (multiPv > 1) {
+      const second = this.lines.get(2);
+      out.second = second && second.move !== bestMove ? second : null;
+    }
+    out.stableDepth = stableDepth(this.bestByDepth, bestMove);
+    return out;
   }
 
   kill(): void {
@@ -114,8 +180,15 @@ export class UciEngine {
   private onLine(l: string): void {
     if (l.startsWith("id name ")) this.name = l.slice(8).trim();
     // dernière ligne "info" principale (multipv 1) portant un score
-    if (l.startsWith("info") && l.includes(" score ") && !/ multipv [2-9]/.test(l) && !l.includes(" lowerbound") && !l.includes(" upperbound")) {
-      this.lastScore = parseInfoScore(l);
+    if (l.startsWith("info") && l.includes(" score ") && !l.includes(" lowerbound") && !l.includes(" upperbound")) {
+      const info = parseInfoLine(l);
+      if (info) {
+        if (info.multipv === 1) {
+          this.lastScore = { cp: info.cp, mate: info.mate };
+          if (info.move) this.bestByDepth.set(info.depth, info.move);
+        }
+        if (info.move) this.lines.set(info.multipv, { cp: info.cp, mate: info.mate, move: info.move });
+      }
     }
     const i = this.waiters.findIndex((w) => w.match(l));
     if (i >= 0) this.waiters.splice(i, 1)[0]!.resolve(l);

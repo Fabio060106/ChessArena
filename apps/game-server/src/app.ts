@@ -39,6 +39,10 @@ import { makeAnalysisClient } from "./anticheat/analysisClient.js";
 import { makeAnalysisProducer, redisConnection } from "./anticheat/analysisQueue.js";
 import { WithdrawalService, type Psp } from "./settlement/withdrawals.js";
 import { FairPlayEnforcer } from "./fairplay/FairPlayEnforcer.js";
+import { InProcessAnalyser, PgAnalysisQueue, analysisEngineCommand } from "./anticheat/inprocess.js";
+import { checkClearance, DEFAULT_CLEARANCE } from "./fairplay/clearance.js";
+import { IntegrityService } from "./fairplay/integrity.js";
+import { createHmac } from "node:crypto";
 import { ModerationService } from "./fairplay/ModerationService.js";
 import { handleApi } from "./http/api.js";
 import { AccountService, InMemoryAccountStore, PgAccountStore, type AccountStore } from "./auth/accounts.js";
@@ -123,6 +127,9 @@ export interface GameServer {
   withdrawals: WithdrawalService | null;
   moderation: ModerationService | null;
   enforcer: FairPlayEnforcer | null;
+  /** file d'analyse PostgreSQL (null avec Redis ou sans base) et analyseur intégré (ANALYSIS_MODE=inprocess) */
+  analysisQueue: PgAnalysisQueue | null;
+  analyser: InProcessAnalyser | null;
   limits: LimitsService | null;
   kyc: KycService | null;
   deposits: DepositService | null;
@@ -173,8 +180,44 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
   }));
 
   // ─── Argent réel, fair-play, modération (nécessitent PostgreSQL) ──────────────
-  const withdrawals = pool && ledger instanceof PgLedger ? new WithdrawalService(pool, ledger, deps.psp) : null;
   const enforcer = pool ? new FairPlayEnforcer(pool, audit) : null;
+  // ─── Intégrité des tournois : empreintes (HMAC), multi-comptes, parties arrangées, sandbagging ───
+  const integrity = pool
+    ? new IntegrityService(pool, cfg.fingerprintSecret || createHmac("sha256", cfg.jwtSecret || "dev").update("fingerprints").digest("hex"))
+    : null;
+  // ─── Analyse anti-triche : file PostgreSQL (rien n'est perdu), analyseur intégré si ANALYSIS_MODE=inprocess ───
+  const analysisQueue = pool && cfg.analysisEnabled && !cfg.redisUrl ? new PgAnalysisQueue(pool) : null;
+  const analyser = analysisQueue && cfg.analysisInProcess && enforcer
+    ? new InProcessAnalyser(pool!, analysisQueue, {
+        depth: cfg.analysisDepth, confirmDepth: 18, engineCommand: analysisEngineCommand(), includePlay: cfg.analysisIncludePlay,
+        onVerdict: (v) => enforcer.apply(v), log: (m) => console.log(m),
+        // partie offerte : abandon dans une position qui n'était pas perdue (argent réel)
+        onAnalysed: async (req, r) => {
+          if (req.currency !== "EUR" || !integrity) return;
+          const g = (await pool!.query<{ result: string; termination: string; tournament_id: string | null }>(
+            "SELECT result, termination, tournament_id FROM games WHERE id = $1", [req.gameId])).rows[0];
+          const last = r.moves.at(-1);
+          if (!g || !last || g.result === "1/2-1/2") return;
+          const loserColor = g.result === "1-0" ? "b" : "w";
+          await integrity.checkThrownGame({
+            gameId: req.gameId, tournamentId: g.tournament_id, termination: g.termination, plies: r.moves.length,
+            loser: req.players[loserColor].userId, winner: req.players[loserColor === "w" ? "b" : "w"].userId,
+            evalForLoser: loserColor === "w" ? last.evalAfterWhite : -last.evalAfterWhite,
+          });
+        },
+      })
+    : null;
+  // gains retirables après contrôle fair-play : analyses faites et propres, aucun dossier ouvert
+  const withdrawals = pool && ledger instanceof PgLedger
+    ? new WithdrawalService(pool, ledger, deps.psp, {
+        check: (c, userId) => checkClearance(c, userId, { ...DEFAULT_CLEARANCE, minDepth: cfg.analysisDepth }),
+        onPending: async (gameIds) => {
+          if (!analysisQueue) return;
+          for (const id of gameIds) await analysisQueue.enqueue(id, cfg.analysisDepth, "clearance");
+          analyser?.poke();
+        },
+      })
+    : null;
   const moderation = pool && withdrawals && ledger instanceof PgLedger
     ? new ModerationService(pool, ledger, withdrawals, audit, {
         onBanned: (userId) => io.in(userRoom(userId)).disconnectSockets(true),
@@ -200,7 +243,7 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
 
   const http = createServer((req, res) => {
     if (/^\/(admin|wallet|account|kyc|auth)\//.test(req.url ?? "")) {
-      void handleApi(req, res, { ledger, imports, relays, reviews, parseRelaySource, cfg, moderation, withdrawals, limits, kyc, deposits, killSwitch, geo, exporter, pool, repo, accounts, liveGameOf: (u) => games.activeGameOf(u)?.id ?? null, chatMuted,
+      void handleApi(req, res, { ledger, imports, relays, reviews, parseRelaySource, cfg, moderation, withdrawals, integrity, analysisQueue, analyserActive: !!analyser, limits, kyc, deposits, killSwitch, geo, exporter, pool, repo, accounts, liveGameOf: (u) => games.activeGameOf(u)?.id ?? null, chatMuted,
         clubs, tournaments: { live: (id) => tournaments.get(id)?.snapshot() ?? null, store, showcase: () => tournaments.showcase(), mine: (u) => tournaments.activeFor(u)[0]?.snapshot() ?? null }, memoryReports,
       fairplayMem, isOnline: (u) => (io.of("/").adapter.rooms.get(userRoom(u))?.size ?? 0) > 0, kickUser: (u) => { for (const sk of io.of("/").sockets.values()) if (sk.data.user?.userId === u) sk.disconnect(true); } });
       return;
@@ -275,7 +318,9 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
 
   const games = new GameManager(
     io, ledger, audit, repo, cfg,
-    analysisProducer ? (r) => analysisProducer.submit(r) : cfg.analysisEnabled ? makeAnalysisClient(cfg.analysisUrl) : null,
+    analysisProducer ? (r) => analysisProducer.submit(r)
+      : analysisQueue ? (r) => analysisQueue.submit(r).then(() => analyser?.poke())
+      : cfg.analysisEnabled ? makeAnalysisClient(cfg.analysisUrl) : null,
   );
   const matchmaker = new Matchmaker(
     // setImmediate : un tick qui apparie des centaines de paires ne monopolise pas la
@@ -299,6 +344,7 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
   statsTimer.unref?.();
   // un joueur qui perd la connexion (téléphone en veille, changement d'appli) garde sa place quelques secondes
   const queueGrace = new Map<string, ReturnType<typeof setTimeout>>();
+  const integrityChecked = new Set<string>();
   const tournaments = new TournamentManager(cfg.tournamentFormats, {
     ledger, store, audit, rakeBps: cfg.rakeBps,
     startGame: async (r) => {
@@ -311,7 +357,14 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
       });
       return room.id;
     },
-    emitTournament: (s) => io.to(tournamentRoom(s.id)).emit("sng:update", s),
+    emitTournament: (s) => {
+      io.to(tournamentRoom(s.id)).emit("sng:update", s);
+      // départ d'un tournoi en argent réel : inscrits vus sur la même connexion ou le même appareil
+      if (integrity && s.currency === "EUR" && s.status === "running" && !integrityChecked.has(s.id)) {
+        integrityChecked.add(s.id);
+        void integrity.checkTournament(s.id, s.players.map((p) => p.userId)).catch((e) => console.error("[intégrité] tournoi", s.id, e));
+      }
+    },
     emitLobby: (tables) => io.emit("sng:lobby", tables),
     isInGame: (u) => !!games.activeGameOf(u),
   });
@@ -368,6 +421,19 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
   const rematchGone = new Map<string, ReturnType<typeof setTimeout>>();
   const announceSpectators = (gameId: string) => io.to(gameId).emit("game:spectators", { gameId, count: spectatorCount(gameId) });
   games.onGameFinished(async (g) => {
+    if (g.aborted || !integrity) return;
+    const plies = g.moveTimesMs.length;
+    if (g.stake.currency === "EUR") {
+      await integrity.checkGame({ gameId: g.gameId, tournamentId: g.tournament?.tournamentId ?? null, white: g.white.userId, black: g.black.userId, result: g.result, termination: g.termination, plies })
+        .catch((e) => console.error("[intégrité] partie", g.gameId, e));
+    }
+    // sandbagging : le perdant d'une partie classée a-t-il « expédié » ses défaites cette semaine ?
+    if (g.rated && g.result !== "1/2-1/2") {
+      const loser = g.result === "1-0" ? g.black.userId : g.white.userId;
+      await integrity.checkSandbagging(loser, g.timeControl.id).catch((e) => console.error("[intégrité] sandbagging", e));
+    }
+  });
+  games.onGameFinished(async (g) => {
     if (g.aborted) return;
     const sigs = basicSignals({ ...g, timeControl: g.timeControl.id });
     if (pool) {
@@ -421,6 +487,8 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
       }
       const origin = geo.originOf(socket.handshake.address, socket.handshake.headers);
       socket.data.ipCountry = origin.country;
+      const device = (socket.handshake.auth as { device?: unknown } | undefined)?.device;
+      void integrity?.record(user.userId, origin.ip, typeof device === "string" ? device : null).catch(() => {});
       socket.data.selfExcluded = selfExcluded;
       socket.data.mode = await geo.modeFor(origin.country, user.country || null, selfExcluded);
       const r = await repo.getRatings(user.userId);
@@ -1311,7 +1379,7 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
   }
 
   return {
-    http, io, games, matchmaker, tournaments, ledger, audit, repo, metrics, pool, withdrawals, moderation, enforcer,
+    http, io, games, matchmaker, tournaments, ledger, audit, repo, metrics, pool, withdrawals, moderation, enforcer, analysisQueue, analyser,
     limits, kyc, deposits, killSwitch, geo, exporter,
     async listen(port = cfg.port) {
       await recover();
@@ -1332,6 +1400,8 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
       // tournois officiels (Arena du soir, Grand Suisse du dimanche…), sauf OFFICIAL_TOURNAMENTS=0 et en test
       if (process.env.NODE_ENV !== "test" && process.env.OFFICIAL_TOURNAMENTS !== "0") stopOfficial = tournaments.startOfficial();
       if (enforcer && redis) verdictWorker = enforcer.startWorker(redis, cfg.queuePrefix);
+      if (analyser) { analyser.start(); console.log(`[analyse] anti-triche intégré actif (profondeur ${cfg.analysisDepth})`); }
+      else if (analysisQueue) console.log("[analyse] parties mises en file ; analyseur intégré inactif (ANALYSIS_MODE=inprocess pour l'activer)");
       if (withdrawals && cfg.withdrawalIntervalMs > 0) {
         withdrawalTimer = setInterval(() => void withdrawals.process().catch((e) => console.error("[withdrawals]", e)), cfg.withdrawalIntervalMs);
         withdrawalTimer.unref();
@@ -1353,6 +1423,7 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
       wdlEngine?.close();
       await verdictWorker?.close();
       await analysisProducer?.close();
+      await analyser?.stop();
       matchmaker.close();
       relays.close();
       clearInterval(statsTimer);

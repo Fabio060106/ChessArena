@@ -3,6 +3,7 @@ import type pg from "pg";
 import type { Cents, WithdrawalView } from "@chessarena/shared";
 import { withTx } from "../db/tx.js";
 import { acct, InsufficientFundsError, LedgerError, type PgLedger } from "./ledger.js";
+import type { ClearanceResult } from "../fairplay/clearance.js";
 
 /**
  * Retraits en argent réel (EUR) et blocage WITHDRAWAL_HOLD.
@@ -72,10 +73,27 @@ export interface ProcessReport {
   errors: number;
 }
 
+/**
+ * Contrôle fair-play avant paiement (voir fairplay/clearance.ts). `onPending` reçoit les parties
+ * encore à analyser, pour les faire passer en tête de file.
+ */
+export interface WithdrawalFairPlay {
+  check(c: pg.PoolClient, userId: string): Promise<ClearanceResult>;
+  onPending?(gameIds: string[]): Promise<void> | void;
+}
+
+/** Motifs de retenue levés automatiquement (sans modérateur) dès que la condition disparaît. */
+export const AUTO_RELEASE_REASONS = ["kyc_pending", "kyc_unverified", "kyc_rejected", "fairplay_pending"] as const;
+
 export class WithdrawalService {
   static readonly MIN_CENTS = 1_000; // 10 €
 
-  constructor(private readonly pool: pg.Pool, private readonly ledger: PgLedger, private readonly psp: Psp = sandboxPsp) {}
+  constructor(
+    private readonly pool: pg.Pool,
+    private readonly ledger: PgLedger,
+    private readonly psp: Psp = sandboxPsp,
+    private readonly fairPlay: WithdrawalFairPlay | null = null,
+  ) {}
 
   async request(userId: string, amountCents: Cents): Promise<WithdrawalView> {
     if (!Number.isSafeInteger(amountCents) || amountCents < WithdrawalService.MIN_CENTS) throw new WithdrawalError("INVALID_AMOUNT");
@@ -117,8 +135,8 @@ export class WithdrawalService {
     const pending = await this.pool.query<{ id: string }>(
       // + retraits retenus pour un motif levable sans modérateur (KYC à refaire, auto-exclusion…)
       `SELECT id FROM withdrawal_requests
-        WHERE status = 'requested' OR (status = 'on_hold' AND hold_reason IN ('kyc_pending', 'kyc_unverified', 'kyc_rejected'))
-        ORDER BY created_at LIMIT $1`, [limit],
+        WHERE status = 'requested' OR (status = 'on_hold' AND hold_reason = ANY($2::text[]))
+        ORDER BY created_at LIMIT $1`, [limit, AUTO_RELEASE_REASONS],
     );
     for (const { id } of pending.rows) {
       try {
@@ -141,11 +159,13 @@ export class WithdrawalService {
    * retrait (une reprise après conflit renvoie la même référence, aucun double envoi).
    */
   async processOne(id: string): Promise<"sent" | "held" | "skipped"> {
+    let pendingGames: string[] = [];
     try {
-      return await withTx(this.pool, async (c) => {
+      const out = await withTx(this.pool, async (c) => {
         const w = await c.query<Row>("SELECT * FROM withdrawal_requests WHERE id = $1 FOR UPDATE", [id]);
         const row = w.rows[0];
-        if (!row || (row.status !== "requested" && !(row.status === "on_hold" && row.hold_reason?.startsWith("kyc_")))) return "skipped" as const;
+        const autoRelease = (AUTO_RELEASE_REASONS as readonly string[]).includes(row?.hold_reason ?? "");
+        if (!row || (row.status !== "requested" && !(row.status === "on_hold" && autoRelease))) return "skipped" as const;
         if (row.status === "on_hold") {
           await c.query("UPDATE withdrawal_requests SET status = 'requested', hold_reason = NULL WHERE id = $1", [id]);
           row.status = "requested";
@@ -160,6 +180,15 @@ export class WithdrawalService {
           await c.query("UPDATE withdrawal_requests SET status = 'on_hold', hold_reason = $2 WHERE id = $1", [id, `account_${state}`]);
           return "held" as const;
         }
+        // gains retirables après contrôle fair-play (un compte clôturé ou auto-exclu y passe aussi)
+        if (this.fairPlay) {
+          const cl = await this.fairPlay.check(c, row.user_id);
+          if (!cl.cleared) {
+            await c.query("UPDATE withdrawal_requests SET status = 'on_hold', hold_reason = $2, updated_at = now() WHERE id = $1", [id, cl.reason]);
+            pendingGames = cl.pendingGameIds;
+            return "held" as const;
+          }
+        }
         const amount = Number(row.amount_cents);
         const { pspRef } = await this.psp.payout(row.id, row.user_id, amount);
         await this.ledger.postWithin(c, `payout:${row.id}`, "EUR", [
@@ -169,6 +198,8 @@ export class WithdrawalService {
         await c.query("UPDATE withdrawal_requests SET status = 'sent', psp_ref = $2, sent_at = now() WHERE id = $1", [row.id, pspRef]);
         return "sent" as const;
       });
+      if (pendingGames.length) await Promise.resolve(this.fairPlay?.onPending?.(pendingGames)).catch((e) => console.error("[withdrawals] analyses de contrôle non demandées", e));
+      return out;
     } catch (e) {
       // Un garde-fou SQL a refusé la sortie d'argent : le retrait est retenu, l'argent reste en escrow.
       if (e instanceof LedgerError || (e as { constraint?: string }).constraint === "withdrawal_requires_active_account") {

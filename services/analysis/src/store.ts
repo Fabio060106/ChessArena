@@ -40,10 +40,13 @@ export class PgAnalysisStore implements AnalysisStore {
       for (const p of r.players) {
         await c.query(
           `INSERT INTO anticheat_player_stats (game_id, depth, user_id, color, rating, currency, time_control, analysed_moves,
-             acpl, engine_match_rate, time_mean_ms, time_variance, time_cv, focus_loss, game_ended_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+             acpl, engine_match_rate, time_mean_ms, time_variance, time_cv, focus_loss, game_ended_at,
+             critical_moves, critical_found, deep_moves, deep_matched, top2_matched, blunders, time_difficulty_corr)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
           [r.gameId, r.depth, p.userId, p.color, p.rating, req.currency, req.timeControl, p.analysedMoves,
-            p.acpl, p.engineMatchRate, p.timeMeanMs, p.timeVariance, p.timeCv, p.focusLoss, endedAt],
+            p.acpl, p.engineMatchRate, p.timeMeanMs, p.timeVariance, p.timeCv, p.focusLoss, endedAt,
+            p.criticalMoves ?? null, p.criticalFound ?? null, p.deepMoves ?? null, p.deepMatched ?? null,
+            p.top2Matched ?? null, p.blunders ?? null, p.timeDifficultyCorr ?? null],
         );
       }
       await c.query("COMMIT");
@@ -60,10 +63,13 @@ export class PgAnalysisStore implements AnalysisStore {
     const r = await this.pool.query<{
       game_id: string; ended: Date; depth: number; rating: number; analysed_moves: number;
       acpl: string; engine_match_rate: string; time_cv: number; focus_loss: number;
+      critical_moves: number | null; critical_found: number | null; deep_moves: number | null; deep_matched: number | null;
+      top2_matched: number | null; blunders: number | null; time_difficulty_corr: number | null; time_control: string; currency: string;
     }>(
       `SELECT * FROM (
          SELECT DISTINCT ON (game_id) game_id, game_ended_at AS ended, depth, rating, analysed_moves,
-                acpl, engine_match_rate, time_cv, focus_loss
+                acpl, engine_match_rate, time_cv, focus_loss, critical_moves, critical_found, deep_moves,
+                deep_matched, top2_matched, blunders, time_difficulty_corr, time_control, currency
            FROM anticheat_player_stats WHERE user_id = $1
           ORDER BY game_id, depth DESC
        ) best ORDER BY ended DESC, game_id DESC LIMIT $2`,
@@ -72,7 +78,12 @@ export class PgAnalysisStore implements AnalysisStore {
     return r.rows.reverse().map((x) => ({
       gameId: x.game_id, endedAt: x.ended.toISOString(), depth: x.depth, rating: x.rating,
       analysedMoves: x.analysed_moves, acpl: Number(x.acpl), engineMatchRate: Number(x.engine_match_rate),
-      timeCv: x.time_cv, focusLoss: x.focus_loss,
+      timeCv: x.time_cv, focusLoss: x.focus_loss, timeControl: x.time_control, currency: x.currency,
+      ...(x.critical_moves === null ? {} : {
+        criticalMoves: x.critical_moves, criticalFound: x.critical_found ?? 0, deepMoves: x.deep_moves ?? 0,
+        deepMatched: x.deep_matched ?? 0, top2Matched: x.top2_matched ?? 0, blunders: x.blunders ?? 0,
+        timeDifficultyCorr: x.time_difficulty_corr,
+      }),
     }));
   }
 

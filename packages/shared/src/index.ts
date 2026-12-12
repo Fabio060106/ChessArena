@@ -942,6 +942,17 @@ export interface MoveAnalysis {
   timeMs: number;
   included: boolean;
   excludedBy: ExclusionReason | null;
+  // ── Signaux v3 (analyses MultiPV 2 ; absents des analyses plus anciennes) ──
+  /** 2e meilleur coup du moteur */
+  secondUci?: string | null;
+  /** écart entre le meilleur et le 2e coup, camp au trait (centipions, borné) : grand = un seul bon coup */
+  gapCp?: number | null;
+  /** profondeur à partir de laquelle le moteur n'a plus changé d'avis */
+  stableDepth?: number | null;
+  /** position critique : un seul coup tient, dans une position encore disputée */
+  critical?: boolean;
+  /** coup « profond » : le moteur ne le trouve qu'en cherchant loin, et il se détache des autres */
+  deep?: boolean;
 }
 
 export interface PlayerAnalysis {
@@ -957,6 +968,19 @@ export interface PlayerAnalysis {
   /** coefficient de variation (écart-type / moyenne) : indépendant de la cadence */
   timeCv: number;
   focusLoss: number;
+  // ── Signaux v3 (absents des analyses plus anciennes) ──
+  /** positions critiques rencontrées / bien jouées (meilleur coup trouvé) */
+  criticalMoves?: number;
+  criticalFound?: number;
+  /** coups profonds possibles / trouvés */
+  deepMoves?: number;
+  deepMatched?: number;
+  /** coups joués parmi les deux meilleurs du moteur */
+  top2Matched?: number;
+  /** grosses fautes (≥ 2 pions perdus dans une position disputée) */
+  blunders?: number;
+  /** corrélation (Spearman) entre temps de réflexion et difficulté ; null si trop peu de coups */
+  timeDifficultyCorr?: number | null;
 }
 
 export interface AnalysisResult {
@@ -1020,6 +1044,13 @@ export interface CaseGameView {
   timeMeanMs: number;
   timeCv: number;
   focusLoss: number;
+  // signaux v3 (analyses MultiPV 2)
+  criticalMoves?: number;
+  criticalFound?: number;
+  deepMoves?: number;
+  deepMatched?: number;
+  blunders?: number;
+  timeDifficultyCorr?: number | null;
   isTrigger: boolean;
   moves: MoveAnalysis[];
   pgn: string;

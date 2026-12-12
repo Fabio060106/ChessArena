@@ -72,7 +72,8 @@ export async function processAnalysisJob(data: AnalysisJobData, deps: PipelineDe
     if (outcome.verdict === "CLEAN") continue;
     if (outcome.verdict === "CONFIRM") {
       for (const gid of outcome.needsDeepAnalysis) {
-        await deps.enqueueConfirm(gid, deps.depthFull);
+        // profondeur exigée par la règle de blocage (= depthFull dans le service d'analyse)
+        await deps.enqueueConfirm(gid, Math.max(deps.depthFull, deps.rules.confirmDepth));
         out.confirmsQueued.push(gid);
       }
     }

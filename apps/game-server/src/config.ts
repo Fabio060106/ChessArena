@@ -41,6 +41,18 @@ export interface GameServerConfig {
   auditLogPath: string;
   /** Envoi des parties au service d'analyse (désactivé dans les tests). */
   analysisEnabled: boolean;
+  /**
+   * Analyse anti-triche DANS ce serveur (file PostgreSQL + Stockfish à basse priorité).
+   * ANALYSIS_MODE=inprocess. Sans cela, les parties sont mises en file (PostgreSQL) mais
+   * attendent qu'un analyseur tourne : rien n'est perdu.
+   */
+  analysisInProcess: boolean;
+  /** profondeur des analyses (règles v3 calibrées à 14) */
+  analysisDepth: number;
+  /** analyser aussi les parties en jetons (historique de chaque joueur avant l'argent réel) */
+  analysisIncludePlay: boolean;
+  /** clé secrète des empreintes de connexion (HMAC des adresses IP) ; vide = dérivée de JWT_SECRET */
+  fingerprintSecret: string;
   /** Applique les migrations SQL au démarrage (dev / staging). */
   migrateOnStart: boolean;
   /** Formats de Sit & Go proposés dans le lobby (une table ouverte par format). */
@@ -87,6 +99,10 @@ export const defaultConfig: GameServerConfig = {
   playFaucetCents: 10_000,
   auditLogPath: "./var/audit.jsonl",
   analysisEnabled: true,
+  analysisInProcess: false,
+  analysisDepth: 14,
+  analysisIncludePlay: true,
+  fingerprintSecret: "",
   migrateOnStart: false,
   redisUrl: "",
   queuePrefix: "arena",
@@ -122,6 +138,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GameServerConf
     realMoneyCountries: (env.REAL_MONEY_COUNTRIES ?? "").split(",").map((s) => s.trim()).filter(Boolean),
     auditLogPath: env.AUDIT_LOG_PATH ?? defaultConfig.auditLogPath,
     analysisEnabled: env.ANALYSIS_ENABLED !== "0",
+    analysisInProcess: env.ANALYSIS_MODE === "inprocess",
+    analysisDepth: Math.min(20, Math.max(10, Number(env.ANALYSIS_DEPTH ?? 14) || 14)),
+    analysisIncludePlay: env.ANALYSIS_PLAY !== "0",
+    fingerprintSecret: env.FINGERPRINT_SECRET ?? "",
     migrateOnStart: env.MIGRATE_ON_START === "1",
     redisUrl: env.REDIS_URL ?? "",
     queuePrefix: env.QUEUE_PREFIX ?? "arena",
@@ -140,6 +160,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GameServerConf
     if (cfg.kycWebhookSecret.length < 32) throw new Error("KYC_WEBHOOK_SECRET requis (≥ 32 caractères) avec l'argent réel");
     if (!cfg.exportSigningKeyPem) throw new Error("EXPORT_SIGNING_KEY requis avec l'argent réel");
     if (!cfg.geoIpCsvPath && !cfg.edgeCountryHeader) throw new Error("géolocalisation requise : GEOIP_CSV_PATH ou EDGE_COUNTRY_HEADER");
+    // pas d'argent réel sans anti-triche qui tourne réellement
+    if (!cfg.analysisEnabled || (!cfg.analysisInProcess && !cfg.redisUrl)) {
+      throw new Error("argent réel : un analyseur anti-triche est obligatoire (ANALYSIS_MODE=inprocess ou REDIS_URL + service d'analyse)");
+    }
   }
   return cfg;
 }

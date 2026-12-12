@@ -18,7 +18,7 @@ export default function Conditions() {
         </section>
         <section>
           <h2 className="mb-1 font-semibold">3. Fair-play</h2>
-          <p>Pendant une partie, aucune aide extérieure n'est permise : moteur d'analyse, base de données, autre personne. L'analyse Stockfish du site n'est disponible que sur les parties terminées. Les parties sont contrôlées automatiquement ; un compte qui triche peut être suspendu.</p>
+          <p>Pendant une partie, aucune aide extérieure n'est permise : moteur d'analyse, base de données, autre personne. L'analyse Stockfish du site n'est disponible que sur les parties terminées. Les parties sont contrôlées automatiquement ; un compte qui triche peut être suspendu. Tout le détail dans la <a href="/fair-play" className="text-neon underline-offset-2 hover:underline">charte fair-play</a>.</p>
         </section>
         <section>
           <h2 className="mb-1 font-semibold">4. Ton compte</h2>
@@ -26,7 +26,7 @@ export default function Conditions() {
         </section>
         <section>
           <h2 className="mb-1 font-semibold">5. Données</h2>
-          <p>Nous conservons ton pseudo, ton drapeau, ton e-mail si tu le donnes, tes parties et ton répertoire, uniquement pour faire fonctionner le site. Ils ne sont ni vendus ni partagés. Tu peux demander la suppression de ton compte à l'organisateur de la bêta.</p>
+          <p>Nous conservons ton pseudo, ton drapeau, ton e-mail si tu le donnes, tes parties et ton répertoire, uniquement pour faire fonctionner le site. Pour l'anti-triche, nous gardons aussi une empreinte chiffrée de ta connexion et de ton appareil (jamais ton adresse IP en clair), effacée après 90 jours. Rien n'est vendu ni partagé. Tu peux demander la suppression de ton compte à l'organisateur de la bêta.</p>
         </section>
         <a href="/" className="neon-btn self-start rounded-lg px-4 py-2 font-semibold">Retour</a>
       </article>

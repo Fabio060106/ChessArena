@@ -124,7 +124,8 @@ describe("positions réelles", () => {
   });
 
   it("configuration par défaut conforme à la spécification", () => {
-    expect(DEFAULT_METRICS).toEqual({ openingPlies: 16, extremeEvalCp: 1000, evalCap: 1000 });
+    expect(DEFAULT_METRICS).toMatchObject({ openingPlies: 16, extremeEvalCp: 1000, evalCap: 1000 });
+    expect(DEFAULT_METRICS).toMatchObject({ criticalGapCp: 150, criticalMaxEvalCp: 400, blunderCp: 200 });
   });
 });
 

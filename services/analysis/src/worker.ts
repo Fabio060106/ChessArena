@@ -50,7 +50,7 @@ export async function startAnalysisWorker(cfg: AnalysisConfig, o: WorkerOverride
       const t0 = performance.now();
       const r = await p.use(async (engine) => {
         await engine.newGame();
-        return analyseGame(req, (fen) => engine.evaluate(fen, depth), cfg.metrics);
+        return analyseGame(req, (fen) => engine.evaluate(fen, depth, { multiPv: 2 }), cfg.metrics, depth);
       });
       return { gameId: req.gameId, engine: p.name, depth, players: r.players, moves: r.moves, durationMs: performance.now() - t0 };
     };

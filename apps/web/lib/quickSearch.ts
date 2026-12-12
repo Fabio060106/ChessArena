@@ -12,6 +12,7 @@ export const PAGES: SearchItem[] = [
   { kind: "page", label: "Tactique", href: "/tactique", keywords: "erreurs positions ratées exercices thèmes" },
   { kind: "page", label: "Tournois", href: "/tournois", keywords: "tournoi arena suisse inscription" },
   { kind: "page", label: "Organiser un tournoi", href: "/organisateur", keywords: "créer tournoi organisateur" },
+  { kind: "page", label: "Fair-play", href: "/fair-play", keywords: "triche anti-triche règles sanction remboursement gains contrôle charte" },
   { kind: "page", label: "Clubs", href: "/clubs", keywords: "club équipe créer rejoindre" },
   { kind: "page", label: "Amis", href: "/amis", keywords: "ami défi série inviter" },
   { kind: "page", label: "Classement", href: "/classement", keywords: "elo ranking meilleurs joueurs" },

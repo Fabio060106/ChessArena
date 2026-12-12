@@ -109,6 +109,10 @@ export class ModerationService {
         timeMeanMs: g.time_mean_ms,
         timeCv: g.time_cv,
         focusLoss: g.focus_loss,
+        ...(g.critical_moves === null || g.critical_moves === undefined ? {} : {
+          criticalMoves: g.critical_moves, criticalFound: g.critical_found, deepMoves: g.deep_moves, deepMatched: g.deep_matched,
+          blunders: g.blunders, timeDifficultyCorr: g.time_difficulty_corr,
+        }),
         isTrigger: triggers.includes(g.game_id),
         moves: g.moves as MoveAnalysis[],
         pgn: g.pgn,

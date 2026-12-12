@@ -1,4 +1,5 @@
 "use client";
+import { TrustBadge } from "./TrustBadge";
 import { prizePlan } from "../lib/stakes";
 import { ShareButtons } from "./ShareButtons";
 import { memo, useEffect, useState } from "react";
@@ -147,6 +148,9 @@ export const TournamentHUD = memo(function TournamentHUD(p: Props) {
             <dd className="tabular text-right text-win">+ {formatMoney(prize.sponsorCents, t.currency)}</dd>
           </>)}
         </dl>
+        <a href="/fair-play" className="mt-3 block rounded-lg border border-line px-3 py-2 text-xs text-muted hover:border-gold/50">
+          🛡️ <b className="text-text">Fair-play garanti</b> : chaque partie est analysée, les gains sont versés après contrôle, et si un joueur est banni pour triche, ses adversaires sont remboursés.
+        </a>
         <div className="mt-3 flex gap-2">
           {prize.payouts.map((x) => (
             <div key={x.rank} className="flex-1 rounded-lg bg-surface-2 px-2 py-1.5 text-center">
@@ -278,7 +282,7 @@ function StandingLine({ r, me, currency, rounds, onKick, kicking }: { r: Standin
   return (
     <li className={`grid grid-cols-[1.5rem_1fr_auto_auto] items-center gap-2 rounded-md px-2 py-1.5 text-sm ${me ? "bg-neon/10" : ""}`}>
       <span className="tabular text-muted">{r.rank}</span>
-      <span className="truncate">{r.userId}<span className="tabular ml-1.5 text-xs text-muted">{r.rating}</span></span>
+      <span className="truncate">{r.userId}<TrustBadge userId={r.userId} /><span className="tabular ml-1.5 text-xs text-muted">{r.rating}</span></span>
       <span className="text-xs">{state}</span>
       <span className="tabular min-w-[4.5rem] text-right text-xs">
         {onKick ? (ask

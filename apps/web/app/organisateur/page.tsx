@@ -187,7 +187,10 @@ function FairPlay() {
   const reinstate = async (u: string) => { await call("suspend", { target: u, suspended: false }); await load(); };
   return (
     <section className="panel p-4">
-      <h2 className="font-semibold">Anti-triche</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">Anti-triche</h2>
+        <a href="/admin/anticheat" className="rounded-lg border border-line px-3 py-1.5 text-sm font-semibold hover:border-neon/50">Arbitrage complet : dossiers, alertes, file d'analyse →</a>
+      </div>
       <p className="mt-1 text-sm text-muted">
         Parties à revoir : un joueur est sorti plusieurs fois de l'onglet, a joué à un rythme métronomique, ou a été signalé par son adversaire.
         Ce ne sont que des indices : lance l'analyse Stockfish, puis décide. Rien n'est sanctionné automatiquement.

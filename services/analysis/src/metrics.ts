@@ -25,12 +25,30 @@ export interface MetricsConfig {
   openingPlies: number;
   extremeEvalCp: number;
   evalCap: number;
+  /** position critique : écart meilleur / 2e coup ≥ … */
+  criticalGapCp: number;
+  /** … dans une position où |éval| ≤ … (encore disputée) */
+  criticalMaxEvalCp: number;
+  /** coup profond : meilleur coup stable seulement à partir de cette profondeur… */
+  deepDepth: number;
+  /** … et qui se détache du 2e coup d'au moins … (sinon plusieurs coups se valent) */
+  deepMinGapCp: number;
+  /** grosse faute : perte ≥ … */
+  blunderCp: number;
+  /** … dans une position où |éval| ≤ … */
+  blunderMaxEvalCp: number;
 }
 
 export const DEFAULT_METRICS: MetricsConfig = {
   openingPlies: 16,
   extremeEvalCp: 1000,
   evalCap: 1000,
+  criticalGapCp: 150,
+  criticalMaxEvalCp: 400,
+  deepDepth: 8,
+  deepMinGapCp: 30,
+  blunderCp: 200,
+  blunderMaxEvalCp: 300,
 };
 
 export type Evaluator = (fen: string) => Promise<EngineEval>;
@@ -94,6 +112,12 @@ export function computeMoveAnalyses(
     if (i < cfg.openingPlies) excludedBy = "opening";
     else if (positions[i]!.legal <= 1) excludedBy = "forced";
     else if (Math.abs(before.cp) > cfg.extremeEvalCp) excludedBy = "extreme_eval";
+    const included = excludedBy === null;
+    // écart meilleur / 2e coup (MultiPV 2) : null si l'analyse n'avait pas de 2e ligne
+    const gapCp = before.second ? Math.max(0, clamp(before.cp, cfg.evalCap) - clamp(before.second.cp, cfg.evalCap)) : null;
+    const stable = before.stableDepth ?? null;
+    const critical = included && gapCp !== null && gapCp >= cfg.criticalGapCp && Math.abs(before.cp) <= cfg.criticalMaxEvalCp;
+    const deep = included && gapCp !== null && stable !== null && stable >= cfg.deepDepth && gapCp >= cfg.deepMinGapCp;
     return {
       ply: i,
       color: m.color,
@@ -106,11 +130,51 @@ export function computeMoveAnalyses(
       cpLoss: loss,
       matched: m.uci === before.bestMove,
       timeMs: Math.max(0, Math.round(moveTimesMs[i] ?? 0)),
-      included: excludedBy === null,
+      included,
       excludedBy,
+      ...(before.second !== undefined ? { secondUci: before.second?.move ?? null, gapCp, stableDepth: stable, critical, deep } : {}),
     };
   });
 }
+
+/** Rangs moyens (ex æquo → rang moyen), base 1. */
+function ranks(xs: number[]): number[] {
+  const idx = xs.map((x, i) => [x, i] as const).sort((a, b) => a[0] - b[0]);
+  const r = new Array<number>(xs.length);
+  for (let i = 0; i < idx.length;) {
+    let j = i;
+    while (j + 1 < idx.length && idx[j + 1]![0] === idx[i]![0]) j++;
+    for (let k = i; k <= j; k++) r[idx[k]![1]] = (i + j) / 2 + 1;
+    i = j + 1;
+  }
+  return r;
+}
+
+/** Corrélation de Spearman ; null si moins de 3 points ou une série constante. */
+export function spearman(a: number[], b: number[]): number | null {
+  if (a.length !== b.length || a.length < 3) return null;
+  const ra = ranks(a), rb = ranks(b);
+  const n = a.length, ma = (n + 1) / 2;
+  let num = 0, da = 0, db = 0;
+  for (let i = 0; i < n; i++) {
+    num += (ra[i]! - ma) * (rb[i]! - ma);
+    da += (ra[i]! - ma) ** 2;
+    db += (rb[i]! - ma) ** 2;
+  }
+  return da === 0 || db === 0 ? null : num / Math.sqrt(da * db);
+}
+
+/**
+ * Difficulté d'une position pour un humain, de 0 à ~2 : un seul bon coup (écart avec le 2e)
+ * et un coup que le moteur ne trouve qu'en profondeur. Sert à vérifier qu'un joueur
+ * réfléchit plus longtemps quand c'est difficile — ce que fait tout humain.
+ */
+export function difficulty(m: Pick<MoveAnalysis, "gapCp" | "stableDepth">, depth: number): number {
+  return Math.min(m.gapCp ?? 0, 300) / 300 + Math.min(m.stableDepth ?? 0, depth) / Math.max(1, depth);
+}
+
+/** Nombre minimal de coups chronométrés pour calculer la corrélation temps / difficulté. */
+export const MIN_CORR_MOVES = 12;
 
 export interface TimeStats {
   count: number;
@@ -130,7 +194,7 @@ export function timeStats(timesMs: number[]): TimeStats {
 }
 
 /** Agrégats par joueur. */
-export function aggregatePlayers(req: AnalysisRequest, moves: MoveAnalysis[]): PlayerAnalysis[] {
+export function aggregatePlayers(req: AnalysisRequest, moves: MoveAnalysis[], cfg: MetricsConfig = DEFAULT_METRICS, depth = 18): PlayerAnalysis[] {
   return (["w", "b"] as const).map((color) => {
     const mine = moves.filter((m) => m.color === color && m.included);
     const n = mine.length;
@@ -147,14 +211,33 @@ export function aggregatePlayers(req: AnalysisRequest, moves: MoveAnalysis[]): P
       timeVariance: round(t.variance, 1),
       timeCv: round(t.cv, 4),
       focusLoss: req.focusLoss[color],
+      ...v3Signals(mine, cfg, depth),
     };
   });
 }
 
+/** Signaux v3 d'un joueur sur une partie (vide si l'analyse n'était pas en MultiPV 2). */
+export function v3Signals(mine: MoveAnalysis[], cfg: MetricsConfig = DEFAULT_METRICS, depth = 18): Partial<PlayerAnalysis> {
+  if (!mine.some((m) => m.gapCp !== undefined)) return {};
+  const crit = mine.filter((m) => m.critical);
+  const deep = mine.filter((m) => m.deep);
+  const timed = mine.filter((m) => m.ply >= 2 && m.gapCp !== undefined && m.gapCp !== null);
+  const corr = timed.length >= MIN_CORR_MOVES ? spearman(timed.map((m) => m.timeMs), timed.map((m) => difficulty(m, depth))) : null;
+  return {
+    criticalMoves: crit.length,
+    criticalFound: crit.filter((m) => m.matched).length,
+    deepMoves: deep.length,
+    deepMatched: deep.filter((m) => m.matched).length,
+    top2Matched: mine.filter((m) => m.matched || (m.secondUci != null && m.uci === m.secondUci)).length,
+    blunders: mine.filter((m) => m.cpLoss >= cfg.blunderCp && Math.abs(m.evalBeforeWhite) <= cfg.blunderMaxEvalCp).length,
+    timeDifficultyCorr: corr === null ? null : round(corr, 4),
+  };
+}
+
 /** Analyse complète d'une partie avec un évaluateur (moteur réel ou simulé). */
-export async function analyseGame(req: AnalysisRequest, evaluate: Evaluator, cfg: MetricsConfig = DEFAULT_METRICS) {
+export async function analyseGame(req: AnalysisRequest, evaluate: Evaluator, cfg: MetricsConfig = DEFAULT_METRICS, depth = 18) {
   const { positions, moves } = replay(req.pgn);
   const evals = await evaluatePositions(positions, evaluate);
   const analyses = computeMoveAnalyses(moves, positions, evals, req.moveTimesMs, cfg);
-  return { moves: analyses, players: aggregatePlayers(req, analyses) };
+  return { moves: analyses, players: aggregatePlayers(req, analyses, cfg, depth) };
 }

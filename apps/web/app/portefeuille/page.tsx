@@ -44,6 +44,7 @@ export default function WalletPage() {
               <li>⚔️ <b>Duel</b> : chacun mise la même somme ; le gagnant prend le pot, moins {pct(w.duelRakeBps)} de commission. Nulle : pot partagé.</li>
               <li>🏆 <b>Tournoi</b> : les entrées forment la dotation, moins {pct(w.tournamentRakeBps)} de commission ; le podium est payé. Une dotation garantie ajoutée par le site n'est jamais commissionnée.</li>
               <li>↩︎ Partie annulée avant le 2e coup, tournoi annulé ou désinscription : mise remboursée en entier.</li>
+              <li>🛡️ Adversaire banni pour triche : ta perte contre lui t'est remboursée. Les gains sont retirables après contrôle de tes parties. <a href="/fair-play" className="text-neon underline-offset-2 hover:underline">Charte fair-play</a></li>
               <li>🎁 Solde sous {formatMoney(w.dailyTopUp.belowCents, "PLAY")} : +{formatMoney(w.dailyTopUp.amountCents, "PLAY")} offerts à ta première connexion de la journée.</li>
             </ul>
           </section>

@@ -59,6 +59,16 @@ export interface GameStat {
   engineMatchRate: number;
   timeCv: number;
   focusLoss: number;
+  timeControl?: string;
+  currency?: string;
+  // ── signaux v3 (absents des analyses antérieures) ──
+  criticalMoves?: number;
+  criticalFound?: number;
+  deepMoves?: number;
+  deepMatched?: number;
+  top2Matched?: number;
+  blunders?: number;
+  timeDifficultyCorr?: number | null;
 }
 
 export type Verdict = "CLEAN" | "WATCH" | "CONFIRM" | "HOLD";
