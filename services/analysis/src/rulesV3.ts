@@ -74,34 +74,48 @@ export interface V3Config {
   tauDeep: number;
   /** z utilisé pour la borne haute du niveau ordinaire (le doute profite au joueur) */
   ordUpperZ: number;
-  /** plafond honnête (meilleurs joueurs observés) ; appliqué sous `ceilingMaxRating` Elo */
+  /** minimum de coups d'une classe pour la tester seule */
+  minClass: number;
+  /** deux classes testées séparément : marge retirée au plus grand des deux z (correction de tests multiples) */
+  multiTestMargin: number;
+  /** plafond honnête (meilleurs joueurs observés), par classe ; appliqué sous `ceilingMaxRating` Elo */
+  ceilOrd: number;
   ceilCrit: number;
   ceilDeep: number;
+  tauOrd: number;
   ceilingMaxRating: number;
+  /** minimum de coups difficiles pour le test de plafond (le tricheur complet gagne vite : peu de coups) */
+  ceilingMinHard: number;
   watchZ: number;
   holdZ: number;
-  holdMinHard: number;
+  /** gel des retraits seulement avec au moins autant de coups jugés (toutes classes) */
+  holdMinMoves: number;
 }
 
 export const V3_RULE_VERSION = "2026.12-v3";
 
 /** Valeurs calibrées sur le banc d'essai (voir docs/ANTITRICHE.md). */
 export const DEFAULT_V3: V3Config = {
-  window: 10,
+  window: 20,
   minDepth: 14,
   minOrd: 40,
-  minHard: 20,
-  crit: { a: 2.34, b: 2.11 },
-  deep: { a: -0.31, b: 1.04 },
+  minHard: 8,
+  crit: { a: 2.48, b: 2.29 },
+  deep: { a: -0.38, b: 0.88 },
   tauCrit: 0.06,
   tauDeep: 0.08,
   ordUpperZ: 1,
+  minClass: 8,
+  multiTestMargin: 0.3,
+  ceilOrd: 0.55,
   ceilCrit: 0.92,
   ceilDeep: 0.55,
+  tauOrd: 0.03,
   ceilingMaxRating: 2000,
+  ceilingMinHard: 10,
   watchZ: 3,
   holdZ: 4.5,
-  holdMinHard: 40,
+  holdMinMoves: 60,
 };
 
 const logit = (p: number) => Math.log(p / (1 - p));
@@ -133,11 +147,27 @@ export function ordinaryUpper(nOrd: number, kOrd: number, cfg: V3Config = DEFAUL
   return clip(r + cfg.ordUpperZ * Math.sqrt((r * (1 - r)) / Math.max(1, nOrd)));
 }
 
+/** z d'un nombre de réussites face à un taux attendu, avec marge τ pour les différences entre joueurs. */
+export function zAbove(k: number, n: number, p: number, tau: number): number {
+  const v = n * p * (1 - p) + (n * tau) ** 2;
+  return v > 0 ? (k - n * p) / Math.sqrt(v) : 0;
+}
+
 /** z des réussites sur coups difficiles face à des taux attendus par classe, avec marges τ. */
 export function zHard(t: MoveClasses, pCrit: number, pDeep: number, cfg: V3Config = DEFAULT_V3): number {
   const e = t.nCrit * pCrit + t.nDeep * pDeep;
   const v = t.nCrit * pCrit * (1 - pCrit) + t.nDeep * pDeep * (1 - pDeep) + (t.nCrit * cfg.tauCrit) ** 2 + (t.nDeep * cfg.tauDeep) ** 2;
   return v > 0 ? (t.kCrit + t.kDeep - e) / Math.sqrt(v) : 0;
+}
+
+/** z au-dessus du plafond honnête, sur les trois classes de coups. */
+export function zCeiling(t: MoveClasses, cfg: V3Config = DEFAULT_V3): number {
+  const parts: Array<[number, number, number, number]> = [
+    [t.nOrd, t.kOrd, cfg.ceilOrd, cfg.tauOrd], [t.nCrit, t.kCrit, cfg.ceilCrit, cfg.tauCrit], [t.nDeep, t.kDeep, cfg.ceilDeep, cfg.tauDeep],
+  ];
+  let k = 0, e = 0, v = 0;
+  for (const [n, hit, p, tau] of parts) { k += hit; e += n * p; v += n * p * (1 - p) + (n * tau) ** 2; }
+  return v > 0 ? (k - e) / Math.sqrt(v) : 0;
 }
 
 export function expectedRates(t: MoveClasses, cfg: V3Config = DEFAULT_V3): { crit: number; deep: number } {
@@ -154,17 +184,24 @@ export function evaluateV3(historyChrono: readonly V3Game[], cfg: V3Config = DEF
   const ids = window.map((g) => g.gameId);
   const nHard = totals.nCrit + totals.nDeep;
   const base: V3Outcome = { verdict: "CLEAN", score: 0, zDiscordance: null, zCeiling: null, reasons: [], windowGameIds: ids, totals, expected: null };
-  if (totals.nOrd < cfg.minOrd || nHard < cfg.minHard) return { ...base, reasons: ["v3 : échantillon insuffisant"] };
+  if (totals.nOrd < cfg.minOrd || nHard < Math.min(cfg.minHard, cfg.ceilingMinHard)) return { ...base, reasons: ["v3 : échantillon insuffisant"] };
 
   const expected = expectedRates(totals, cfg);
-  const zD = zHard(totals, expected.crit, expected.deep, cfg);
+  // discordance : chaque classe de coups difficiles testée séparément (un tricheur sélectif peut
+  // briller sur les positions critiques sans jouer de coups profonds, et inversement)
+  const zCrit = totals.nCrit >= cfg.minClass ? zAbove(totals.kCrit, totals.nCrit, expected.crit, cfg.tauCrit) : null;
+  const zDeepOnly = totals.nDeep >= cfg.minClass ? zAbove(totals.kDeep, totals.nDeep, expected.deep, cfg.tauDeep) : null;
+  const zs = [zCrit, zDeepOnly].filter((z): z is number => z !== null);
+  const zD = zs.length ? Math.max(...zs) - cfg.multiTestMargin : null;
   const rating = window.at(-1)!.rating;
-  const zC = rating < cfg.ceilingMaxRating ? zHard(totals, cfg.ceilCrit, cfg.ceilDeep, cfg) : null;
-  const score = Math.max(zD, zC ?? -Infinity);
+  const zC = rating < cfg.ceilingMaxRating && nHard >= cfg.ceilingMinHard ? zCeiling(totals, cfg) : null;
+  const score = Math.max(zD ?? -Infinity, zC ?? -Infinity);
+  if (!Number.isFinite(score)) return { ...base, reasons: ["v3 : échantillon insuffisant"] };
   const reasons: string[] = [];
   const detail = `positions critiques ${totals.kCrit}/${totals.nCrit} (${pct(totals.kCrit, totals.nCrit)}), coups profonds ${totals.kDeep}/${totals.nDeep} (${pct(totals.kDeep, totals.nDeep)}), pour ${pct(totals.kOrd, totals.nOrd)} de meilleurs coups sur les coups ordinaires, sur ${window.length} parties`;
-  if (zD >= cfg.watchZ) reasons.push(`v3 discordance (z ${zD.toFixed(1)}) : ${detail} ; un honnête de ce niveau en trouverait environ ${Math.round(expected.crit * 100)} % et ${Math.round(expected.deep * 100)} %`);
-  if (zC !== null && zC >= cfg.watchZ) reasons.push(`v3 plafond (z ${zC.toFixed(1)}) : ${detail} ; au-dessus des meilleurs joueurs honnêtes observés (${Math.round(cfg.ceilCrit * 100)} % et ${Math.round(cfg.ceilDeep * 100)} %)`);
-  const verdict = score >= cfg.holdZ && nHard >= cfg.holdMinHard ? "HOLD" : score >= cfg.watchZ ? "WATCH" : "CLEAN";
+  if (zD !== null && zD >= cfg.watchZ) reasons.push(`v3 discordance (z ${zD.toFixed(1)}${zCrit !== null && zDeepOnly !== null ? `, positions critiques ${zCrit.toFixed(1)}, coups profonds ${zDeepOnly.toFixed(1)}` : ""}) : ${detail} ; un honnête de ce niveau en trouverait environ ${Math.round(expected.crit * 100)} % et ${Math.round(expected.deep * 100)} %`);
+  if (zC !== null && zC >= cfg.watchZ) reasons.push(`v3 plafond (z ${zC.toFixed(1)}) : ${detail} ; au-dessus des meilleurs joueurs honnêtes observés (${Math.round(cfg.ceilOrd * 100)} % de meilleurs coups ordinaires, ${Math.round(cfg.ceilCrit * 100)} % des critiques, ${Math.round(cfg.ceilDeep * 100)} % des profonds)`);
+  const moves = totals.nOrd + nHard;
+  const verdict = score >= cfg.holdZ && moves >= cfg.holdMinMoves ? "HOLD" : score >= cfg.watchZ ? "WATCH" : "CLEAN";
   return { verdict, score, zDiscordance: zD, zCeiling: zC, reasons, windowGameIds: ids, totals, expected };
 }

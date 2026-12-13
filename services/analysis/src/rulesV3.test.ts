@@ -57,11 +57,11 @@ describe("règle v3", () => {
     expect(evaluateV3(ten({ kOrd: 20, nCrit: 4, kCrit: 4, nDeep: 3, kDeep: 2.4 }, 1500)).zCeiling).not.toBeNull();
   });
 
-  it("seules les analyses assez profondes comptent, et seulement les 10 dernières parties", () => {
+  it("seules les analyses assez profondes comptent, et seulement les 20 dernières parties", () => {
     const shallow = Array.from({ length: 10 }, () => game({ kOrd: 9, nCrit: 4, kCrit: 4, nDeep: 3, kDeep: 3 }, 1500, 12));
     expect(evaluateV3(shallow).reasons[0]).toMatch(/insuffisant/);
     const old = ten({ kOrd: 9, nCrit: 4, kCrit: 4, nDeep: 3, kDeep: 3 });
-    const o = evaluateV3([...old, ...ten({})]);
+    const o = evaluateV3([...old, ...ten({}), ...ten({})]);
     expect(o.verdict).toBe("CLEAN");
   });
 
