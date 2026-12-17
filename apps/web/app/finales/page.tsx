@@ -58,6 +58,14 @@ export default function FinalesPage() {
     }, 800);
     return () => clearTimeout(t);
   }, [doc]);
+  // lien vers un chapitre (/finales#ch-tours) : on y descend une fois la page affichée
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (!doc || jumped.current) return;
+    jumped.current = true;
+    const h = window.location.hash;
+    if (/^#ch-[a-z]+$/.test(h)) requestAnimationFrame(() => document.querySelector(h)?.scrollIntoView({ block: "start" }));
+  }, [doc]);
   // au retour d'un exercice, on retrouve la page là où on l'avait laissée
   useEffect(() => {
     if (mode) return;

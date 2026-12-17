@@ -80,7 +80,7 @@ export function ImportLichess({ onImported, defaultOpen = false }: { onImported:
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-display text-sm font-bold">Mes parties Lichess</h2>
         <p className="text-xs text-muted">
-          {lc ? `${lc} partie${lc > 1 ? "s" : ""} Lichess importée${lc > 1 ? "s" : ""} (${data!.accounts.join(", ")}) · elles comptent dans ton répertoire` : "Importe tes parties pour construire ton répertoire à partir de ce que tu joues vraiment."}
+          {lc ? `${lc} partie${lc > 1 ? "s" : ""} Lichess importée${lc > 1 ? "s" : ""} (${data!.accounts.join(", ")}) · elles comptent dans ton diagnostic` : "Importe tes parties pour ton diagnostic : Stockfish les relit et te dit où partent tes points."}
         </p>
         <button type="button" onClick={() => setOpen((o) => !o)} className="ml-auto rounded-lg border border-line px-3 py-1.5 text-sm text-muted hover:text-text" aria-expanded={open}>
           {lc ? "Mettre à jour" : "Importer"}

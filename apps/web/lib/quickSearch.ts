@@ -11,6 +11,7 @@ export const PAGES: SearchItem[] = [
   { kind: "page", label: "Répertoire", href: "/repertoire", keywords: "ouvertures fichiers chessbase lichess lignes importer" },
   { kind: "page", label: "Tactique", href: "/tactique", keywords: "erreurs positions ratées exercices thèmes" },
   { kind: "page", label: "Culture des finales", href: "/finales", keywords: "finales théorie lucena philidor opposition carré règles verdict" },
+  { kind: "page", label: "Mon diagnostic", href: "/diagnostic", keywords: "diagnostic progresser points perdus faiblesses quoi travailler ordonnance analyse parties" },
   { kind: "page", label: "Ma bibliothèque", href: "/bibliotheque", keywords: "livres livre dvoretsky diagrammes lecture forge exercices bibliothèque manuel" },
   { kind: "page", label: "Tournois", href: "/tournois", keywords: "tournoi arena suisse inscription" },
   { kind: "page", label: "Organiser un tournoi", href: "/organisateur", keywords: "créer tournoi organisateur" },
