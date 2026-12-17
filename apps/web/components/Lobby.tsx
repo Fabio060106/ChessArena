@@ -26,6 +26,8 @@ interface Props {
   disabled: boolean;
   onJoin: (tc: TimeControlId, buyInCents: number) => void;
   onLeave: () => void;
+  /** pôle « Jouer » : parties gratuites seulement (les mises se jouent en tournoi, dans « Mises ») */
+  free?: boolean;
 }
 
 function rememberedStake(): number {
@@ -40,11 +42,11 @@ function rememberedStake(): number {
  * Duel 1v1 : choix de la mise (jetons PLAY) et de la cadence. Les deux joueurs doivent choisir la même cadence
  * ET la même mise : on affiche qui attend, et dans quelle file, pour qu'on se retrouve.
  */
-export function Lobby({ queued, queuedStake, defaultStake, stats = {}, disabled, onJoin, onLeave }: Props) {
-  const [stake, setStake] = useState(defaultStake ?? 0);
+export function Lobby({ queued, queuedStake, defaultStake, stats = {}, disabled, onJoin, onLeave, free = false }: Props) {
+  const [stake, setStake] = useState(free ? 0 : defaultStake ?? 0);
   // après le chargement : le dernier choix de cet appareil (sauf si une partie vient d'imposer sa mise)
-  useEffect(() => { if (defaultStake === undefined) setStake(rememberedStake()); }, [defaultStake]);
-  useEffect(() => { if (typeof queuedStake === "number") setStake(queuedStake); }, [queuedStake]);
+  useEffect(() => { if (!free && defaultStake === undefined) setStake(rememberedStake()); }, [defaultStake, free]);
+  useEffect(() => { if (!free && typeof queuedStake === "number") setStake(queuedStake); }, [queuedStake, free]);
   const pick = (s: number) => {
     setStake(s);
     try { localStorage.setItem(STAKE_KEY, String(s)); } catch { /* best-effort */ }
@@ -56,7 +58,9 @@ export function Lobby({ queued, queuedStake, defaultStake, stats = {}, disabled,
 
   return (
     <section className="flex flex-col gap-3" aria-label="Duel 1 contre 1">
-      <div>
+      {free ? (
+        <h2 className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">Partie rapide · gratuite et classée</h2>
+      ) : <div>
         <h2 className="mb-2 text-[11px] font-semibold uppercase tracking-[.14em] text-muted">Mise · jetons PLAY (sans valeur)</h2>
         <div className="grid grid-cols-4 gap-1.5 rounded-xl bg-surface-2 p-1">
           {PLAY_STAKES.map((s) => (
@@ -67,7 +71,7 @@ export function Lobby({ queued, queuedStake, defaultStake, stats = {}, disabled,
           ))}
         </div>
         <StakeOutcome stake={stake} />
-      </div>
+      </div>}
       <div className="grid grid-cols-2 gap-2">
         {OPTIONS.map((o) => {
           const isQueued = queued === o.id;

@@ -7,7 +7,7 @@ import { Logo } from "./Logo";
 import { BalancePill } from "./BalancePill";
 
 /** En-tête commun des pages hors partie : logo, titre, actions, navigation. */
-export function PageHeader({ title, active, children }: { title: string; active?: Parameters<typeof SiteNav>[0]["active"]; children?: ReactNode }) {
+export function PageHeader({ title, active, children }: { title: string; active?: string; children?: ReactNode }) {
   return (
     <>
       <header className="mx-auto flex h-13 max-w-[1400px] items-center gap-3 px-3 lg:px-6">

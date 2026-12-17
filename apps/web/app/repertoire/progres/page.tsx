@@ -16,7 +16,6 @@ import { activityOf, asDoc, bestStreakOf, curveOf, forecastOf, LINE_MASTERED, ma
 import { getJson } from "../../../lib/fetchRetry";
 import { tacticsOf, weakThemes } from "../../../lib/tactics";
 
-type Weapon = { id: string; title: string; side: Color; lines: number };
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
 
@@ -39,7 +38,6 @@ export default function ProgresPage() {
   const [me, setMe] = useState<string | null>(null);
   const [bases, setBases] = useState<BasesDoc | null>(null);
   const [doc, setDoc] = useState<RepertoireDoc | null>(null);
-  const [catalog, setCatalog] = useState<Weapon[]>([]);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,7 +51,6 @@ export default function ProgresPage() {
       if (!b.ok || !r.ok) { setErr("fail"); return; }
       setErr(null); setBases(asBases(b.data.data)); setDoc(asDoc(r.data.data));
     });
-    void fetch("/courses/index.json").then((r) => (r.ok ? r.json() : { courses: [] })).then((d: { courses: Weapon[] }) => setCatalog(d.courses)).catch(() => {});
   }, [me]);
 
   const files = useMemo(() => (bases ? filesOf(bases) : []), [bases]);
@@ -64,16 +61,8 @@ export default function ProgresPage() {
       const keys = f.lines.map((l) => `${f.course.id}:${l.moves}`);
       const m = masteryOf(doc, keys, now.getTime());
       const errors = Object.entries(doc.mistakes ?? {}).filter(([k, c]) => k.startsWith(`${f.course.id}|`) && Date.parse(c.due) <= now.getTime()).length;
-      return { id: f.course.id, href: `/repertoire/cours/${f.course.id}`, name: f.base.name, side: f.base.side as Color, keys, m, errors, weapon: false };
+      return { id: f.course.id, href: `/repertoire/cours/${f.course.id}`, name: f.base.name, side: f.base.side as Color, keys, m, errors };
     });
-    // les cours de l'Arme secrète, s'ils ont été commencés
-    for (const w of catalog) {
-      const keys = Object.keys(doc.drills ?? {}).filter((k) => k.startsWith(`${w.id}:`));
-      if (!keys.length) continue;
-      const m = masteryOf(doc, keys, now.getTime());
-      const errors = Object.entries(doc.mistakes ?? {}).filter(([k, c]) => k.startsWith(`${w.id}|`) && Date.parse(c.due) <= now.getTime()).length;
-      rows.push({ id: w.id, href: `/repertoire/cours/${w.id}`, name: w.title, side: w.side, keys, m: { ...m, total: Math.max(w.lines, keys.length), fresh: Math.max(0, w.lines - keys.length) }, errors, weapon: true });
-    }
     const allKeys = rows.flatMap((r) => r.keys);
     const tot = rows.reduce((a, r) => ({ total: a.total + r.m.total, mastered: a.mastered + r.m.mastered, seen: a.seen + r.m.total - r.m.fresh, due: a.due + r.m.due, ok: a.ok + r.m.ok, fail: a.fail + r.m.fail, errors: a.errors + r.errors }), { total: 0, mastered: 0, seen: 0, due: 0, ok: 0, fail: 0, errors: 0 });
     const act30 = activityOf(doc, 30, now);
@@ -107,7 +96,7 @@ export default function ProgresPage() {
       mistakes: { total: allMistakes.length, mastered: allMistakes.filter(([, c]) => c.streak >= MISTAKE_MASTERED).length },
       fragile: fragile && pct(fragile.m.ok, fragile.m.ok + fragile.m.fail) < 90 ? { ...fragile, rate: pct(fragile.m.ok, fragile.m.ok + fragile.m.fail) } : null,
     };
-  }, [doc, bases, files, catalog]);
+  }, [doc, bases, files]);
 
   const loading = !view;
   return (
@@ -115,7 +104,6 @@ export default function ProgresPage() {
       <PageHeader title="Mes progrès" active="/repertoire" />
       <div className="mx-auto flex max-w-[1100px] flex-col gap-5 px-3 sm:px-5">
         <RepertoireTabs active="stats" />
-        <a href="/semaine" className="panel flex items-center gap-3 p-3 transition hover:border-neon/50"><span aria-hidden className="text-xl">📊</span><span className="min-w-0 flex-1"><b className="block text-sm">Ma semaine</b><span className="block text-xs text-muted">Ton bilan du lundi au dimanche : parties, Elo, entraînement.</span></span><span className="text-sm font-semibold text-neon">Voir →</span></a>
 
         {loading ? (
           <div className="panel p-5 text-sm text-muted">
@@ -203,14 +191,14 @@ export default function ProgresPage() {
                 </div>
               </div>
               <ul className="divide-y divide-line/60">
-                {[...view.rows].sort((a, b) => Number(a.weapon) - Number(b.weapon) || (a.side === b.side ? 0 : a.side === "w" ? -1 : 1) || b.m.due - a.m.due).map((r) => {
+                {[...view.rows].sort((a, b) => (a.side === b.side ? 0 : a.side === "w" ? -1 : 1) || b.m.due - a.m.due).map((r) => {
                   const steady = r.m.learning - r.m.shaky;
                   const seg = (n: number) => `${(n / Math.max(1, r.m.total)) * 100}%`;
                   return (
                     <li key={r.id} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 py-3 sm:grid-cols-[minmax(0,14rem)_1fr_auto]">
                       <div className="min-w-0">
                         <a href={r.href} className="block truncate text-sm font-semibold hover:text-neon">{r.name}</a>
-                        <span className="text-xs text-muted">{r.weapon ? "Arme secrète · " : ""}{sideLabel(r.side)} · {plural(r.m.total, "ligne")}</span>
+                        <span className="text-xs text-muted">{sideLabel(r.side)} · {plural(r.m.total, "ligne")}</span>
                       </div>
                       <div className="col-span-2 row-start-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1">
                         <div className="flex h-2.5 overflow-hidden rounded-full bg-surface-2 ring-1 ring-line" role="img" aria-label={`${r.m.mastered} maîtrisées, ${steady} en cours, ${r.m.shaky} ratées, ${r.m.fresh} jamais vues`}>

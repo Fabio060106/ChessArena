@@ -31,7 +31,9 @@ describe("recherche rapide", () => {
     const r = searchItems(mine, "MagnusC");
     expect(r[r.length - 1]).toMatchObject({ kind: "player", href: "/profil/MagnusC" });
     expect(searchItems(mine, "raphael").filter((x) => x.kind === "player")).toHaveLength(0);
-    expect(searchItems(mine, "tact").map((x) => x.kind)).toEqual(["page"]);
+    const e = searchItems(mine, "erreurs");
+    expect(e[0]!.href).toBe("/tactique");
+    expect(e.some((x) => x.kind === "player")).toBe(false);
   });
   it("sans recherche : des raccourcis et tes fichiers", () => {
     const r = searchItems(mine, "");

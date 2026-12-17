@@ -9,11 +9,14 @@ import { ReminderToggle } from "../../components/ReminderToggle";
 import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
 import { addTactics, TACTIC_MASTERED, tacticThemes, tacticsOf, weakThemes, type TacticCard, type Theme } from "../../lib/tactics";
 import { scanEndgame, scanGame } from "../../lib/tacticScan";
-import { addEndgame, endgamesOf, type EndgameCard } from "../../lib/endgames";
+import { addEndgame, endgamesOf, isEndgameCard, type EndgameCard } from "../../lib/endgames";
 import { EndgameTrainer } from "../../components/EndgameTrainer";
 import { canUseThreads, Engine, ENGINE_MT_URL } from "../../lib/engine";
 import { frSan, moveNumber } from "../../lib/course";
 import { getJson } from "../../lib/fetchRetry";
+import { diagnose, fmtPoints, trend, type Area, type Leak } from "../../lib/diagnosis";
+import { ImportPgn } from "../../components/ImportPgn";
+import { ImportLichess } from "../../components/ImportLichess";
 import { afterSave, saveRepertoire } from "../../lib/repertoireSync";
 
 type Item = TacticCard & { key: string };
@@ -55,8 +58,8 @@ export default function TactiquePage() {
       if (!r.ok) { setErr("fail"); return; }
       setErr(null);
       const d = asDoc(r.data.data); base.current = d; setDoc((cur) => cur ?? d);
-      // seulement les parties jouées sur ChessAurum (pas les imports), les plus récentes d'abord
-      const list = (r.data.games ?? []).filter((g) => !g.source).sort((a, b) => b.endedAt.localeCompare(a.endedAt));
+      // toutes tes parties (jouées ici, importées de Lichess ou en PGN), les plus récentes d'abord
+      const list = [...(r.data.games ?? [])].sort((a, b) => b.endedAt.localeCompare(a.endedAt));
       setGames(list);
       // la partie qui vient de se terminer peut mettre quelques secondes à être enregistrée : on réessaie
       const want = new URLSearchParams(window.location.search).get("g");
@@ -87,7 +90,9 @@ export default function TactiquePage() {
   const todo = useMemo(() => {
     if (!doc || !games) return null;
     const seen = new Set(doc.tscan ?? []);
-    const left = games.filter((g) => !seen.has(g.gameId));
+    // Stockfish relit tes RECENT_GAMES dernières parties (et celle que tu viens de jouer)
+    const recent = games.slice(0, RECENT_GAMES);
+    const left = [...recent, ...games.filter((g) => g.gameId === focus && !recent.includes(g))].filter((g) => !seen.has(g.gameId));
     return focus ? [...left.filter((g) => g.gameId === focus), ...left.filter((g) => g.gameId !== focus)] : left;
   }, [doc, games, focus]);
   const started = useRef(false);
@@ -130,7 +135,7 @@ export default function TactiquePage() {
   const etodo = useMemo(() => {
     if (!doc || !games) return null;
     const done = new Set(doc.escan ?? []), tdone = new Set(doc.tscan ?? []);
-    return games.filter((g) => !done.has(g.gameId) && tdone.has(g.gameId));
+    return games.slice(0, RECENT_GAMES).filter((g) => !done.has(g.gameId) && tdone.has(g.gameId));
   }, [doc, games]);
   const estarted = useRef(false);
   useEffect(() => {
@@ -178,21 +183,25 @@ export default function TactiquePage() {
   if (training && doc) {
     return <main className="arena-app"><TacticTrainer key={training.map((x) => x.key).join(",")} items={training} update={update} onDone={() => setTraining(null)} /></main>;
   }
-  const scanned = games && doc ? games.length - (todo?.length ?? 0) : 0;
+  const scanned = games && doc ? games.filter((g) => (doc.tscan ?? []).includes(g.gameId)).length : 0;
   return (
     <main className="arena-app pb-16">
-      <PageHeader title="Tactique" active="/tactique" />
+      <PageHeader title="Mes erreurs" active="/tactique" />
       <div className="mx-auto flex max-w-[1100px] flex-col gap-5 px-3 sm:px-5">
         <div>
-          <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="font-display text-2xl font-bold">Tactique</h1>{doc && <ReminderToggle doc={doc} onSaved={(d) => { base.current = d; setDoc(d); }} />}</div>
-          <p className="text-sm text-muted">Uniquement tes parties jouées sur ChessAurum : chaque position où tu as fauté devient un exercice. Trouve le coup que tu n&apos;as pas vu ; le site te le redemande jusqu&apos;à ce que le réflexe soit acquis.</p>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="font-display text-2xl font-bold">Mes erreurs</h1>{doc && <ReminderToggle doc={doc} onSaved={(d) => { base.current = d; setDoc(d); }} />}</div>
+          <p className="text-sm text-muted">Stockfish relit tes parties : chaque position où tu as fauté devient un exercice. Trouve le coup que tu n&apos;as pas vu ; le site te le redemande jusqu&apos;à ce que le réflexe soit acquis.</p>
         </div>
+        {doc && games && <Diagnosis doc={doc} games={games} onTrain={(l) => {
+          const items = [...l.cards].sort((a, b) => Date.parse(a.due) - Date.parse(b.due)).slice(0, 10);
+          if (l.area === "conversion") setEndTraining(items.filter(isEndgameCard) as Array<EndgameCard & { key: string }>); else setTraining(items.filter((c) => !isEndgameCard(c)));
+        }} onImported={() => setReload((n) => n + 1)} />}
 
         {!doc || !games ? (
           <div className="panel p-5 text-sm text-muted">{err === "fail" ? <span className="flex flex-col items-start gap-2"><span>Impossible de charger tes parties pour l&apos;instant.</span><button type="button" onClick={() => window.location.reload()} className="neon-btn rounded-lg px-3 py-1.5 font-semibold text-text">Réessayer</button></span> : err ?? "Chargement de tes parties…"}</div>
         ) : !games.length ? (
           <div className="panel flex flex-col items-start gap-3 p-5 text-sm">
-            <span className="text-muted">Tu n&apos;as pas encore de partie terminée sur ChessAurum. Joue : chaque faute deviendra un exercice, rien qu&apos;à toi.</span>
+            <span className="text-muted">Tu n&apos;as pas encore de partie. Joue sur ChessAurum, ou ajoute tes parties de tournoi (PGN) et de Lichess ci-dessus : chaque faute deviendra un exercice, rien qu&apos;à toi.</span>
             <a href="/play" className="neon-btn rounded-lg px-4 py-2 font-semibold">Jouer une partie</a>
           </div>
         ) : (
@@ -200,11 +209,11 @@ export default function TactiquePage() {
             <section className="panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center" aria-label="Ta séance">
               <div className="min-w-0 flex-1">
                 <p className="font-display text-2xl font-bold tabular sm:text-3xl">{t.due.length ? <><span className="text-neon">{t.due.length}</span> position{t.due.length > 1 ? "s" : ""} à revoir</> : t.all.length ? "Tout est revu ✓" : scan ? "Analyse en cours…" : "Aucune faute trouvée"}</p>
-                <p className="text-sm text-muted">{t.all.length ? `${plural(t.all.length, "exercice")} tiré${t.all.length > 1 ? "s" : ""} de ${plural(scanned, "partie")} · ${t.mastered} maîtrisé${t.mastered > 1 ? "s" : ""}` : `${plural(scanned, "partie")} analysée${scanned > 1 ? "s" : ""} sur ${games.length}`}{!t.due.length && t.all.length ? " · reviens demain, ou rejoue n'importe quelle position ci-dessous." : ""}</p>
+                <p className="text-sm text-muted">{t.all.length ? `${plural(t.all.length, "exercice")} tiré${t.all.length > 1 ? "s" : ""} de ${plural(scanned, "partie")} · ${t.mastered} maîtrisé${t.mastered > 1 ? "s" : ""}` : `${plural(scanned, "partie")} analysée${scanned > 1 ? "s" : ""} sur ${Math.min(games.length, RECENT_GAMES)}${games.length > RECENT_GAMES ? ` (tes ${RECENT_GAMES} dernières)` : ""}`}{!t.due.length && t.all.length ? " · reviens demain, ou rejoue n'importe quelle position ci-dessous." : ""}</p>
               </div>
               <div className="flex flex-col items-stretch gap-1.5 sm:items-end">
                 {t.due.length > 0 && <button type="button" onClick={() => setTraining(t.due)} className="neon-btn w-full rounded-xl px-6 py-3 text-base font-semibold sm:w-auto">▶ S&apos;entraîner</button>}
-                <a href="/repertoire/seance" className="text-center text-xs font-semibold text-muted hover:text-neon sm:text-right">Séance du jour complète (répertoire + tactique) →</a>
+                <a href="/repertoire/seance" className="text-center text-xs font-semibold text-muted hover:text-neon sm:text-right">Ma séance du jour (ouvertures, erreurs, livres) →</a>
               </div>
             </section>
 
@@ -220,7 +229,7 @@ export default function TactiquePage() {
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="font-display text-base font-semibold">Finales gâchées</h2>
-                    <p className="text-xs text-muted">Tu étais gagnant, la partie ne l&apos;a pas été : rejoue la finale contre Stockfish jusqu&apos;à la gagner.{escanning ? ` · recherche dans ta partie contre ${escanning}…` : ""} <a href="/finales" className="font-semibold text-neon hover:underline">La théorie qui sauve ces finales →</a></p>
+                    <p className="text-xs text-muted">Tu étais gagnant, la partie ne l&apos;a pas été : rejoue la finale contre Stockfish jusqu&apos;à la gagner.{escanning ? ` · recherche dans ta partie contre ${escanning}…` : ""}</p>
                   </div>
                   {ends.due.length > 0 && <button type="button" onClick={() => setEndTraining(ends.due)} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">▶ Gagner mes finales ({ends.due.length})</button>}
                 </div>
@@ -321,5 +330,83 @@ export default function TactiquePage() {
         )}
       </div>
     </main>
+  );
+}
+
+/** Parties relues par Stockfish : les plus récentes (le diagnostic compare les 20 dernières aux 20 d'avant). */
+const RECENT_GAMES = 40;
+const AREA: Record<Area, { label: string; color: string }> = {
+  ouverture: { label: "Ouverture", color: "bg-neon-2" },
+  tactique: { label: "Tactique", color: "bg-neon" },
+  finale: { label: "Finales", color: "bg-gold" },
+  conversion: { label: "Finales gagnantes gâchées", color: "bg-danger" },
+};
+const TREND = { mieux: ["↘ en progrès", "text-win"], pire: ["↗ en recul", "text-danger"], stable: ["→ stable", "text-muted"] } as const;
+
+/**
+ * Où partent tes points : sur tes 20 dernières parties relues, ce que t'ont coûté tes fautes, par domaine, et la
+ * comparaison avec les 20 d'avant. Chaque domaine lance ses positions. En dessous : ajouter tes parties d'ailleurs.
+ */
+function Diagnosis({ doc, games, onTrain, onImported }: { doc: RepertoireDoc; games: RepertoireGame[]; onTrain: (l: Leak) => void; onImported: () => void }) {
+  const [more, setMore] = useState(false);
+  const [imp, setImp] = useState(false);
+  const scannedGames = useMemo(() => { const t = new Set(doc.tscan ?? []); return games.filter((g) => t.has(g.gameId)); }, [doc, games]);
+  const dx = useMemo(() => diagnose(doc.tactics, scannedGames, 20), [doc, scannedGames]);
+  const maxArea = Math.max(0.01, ...Object.values(dx.byArea));
+  const enough = dx.games >= 5;
+  const pgnCount = games.filter((g) => g.source === "pgn").length;
+  return (
+    <section className="panel flex flex-col gap-3 p-4 sm:p-5" aria-label="Où partent tes points">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="font-display text-lg font-semibold">Où partent tes points</h2>
+          <p className="text-xs text-muted">{enough ? `Sur tes ${dx.games} dernières parties relues par Stockfish : une faute coûte la baisse de tes chances qu'elle provoque.` : `Il faut au moins 5 parties relues pour un diagnostic fiable (${scannedGames.length} pour l'instant).`}</p>
+        </div>
+        <button type="button" onClick={() => setImp((x) => !x)} aria-expanded={imp} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold hover:border-neon/50">{imp ? "Fermer" : "＋ Ajouter mes parties (tournois, Lichess)"}</button>
+      </div>
+      {imp && (
+        <div className="grid gap-3 md:grid-cols-2">
+          <ImportPgn count={pgnCount} onImported={onImported} />
+          <ImportLichess defaultOpen onImported={onImported} />
+        </div>
+      )}
+      {enough && (
+        <div className="grid gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] md:items-center">
+          <div>
+            <p className="font-display text-3xl font-bold tabular">{fmtPoints(dx.points)}</p>
+            <p className="text-xs text-muted">perdus, soit {fmtPoints(dx.points / dx.games)} par partie</p>
+          </div>
+          <ul className="flex flex-col gap-1.5" aria-label="Par domaine">
+            {(Object.keys(AREA) as Area[]).map((a) => (
+              <li key={a} className="grid grid-cols-[9.5rem_1fr_4.5rem] items-center gap-2 text-xs">
+                <span className="truncate text-muted">{AREA[a].label}</span>
+                <span className="h-2 overflow-hidden rounded-full bg-surface-2"><span className={`block h-full rounded-full ${AREA[a].color}`} style={{ width: `${(100 * dx.byArea[a]) / maxArea}%` }} /></span>
+                <span className="text-right tabular">{fmtPoints(dx.byArea[a])}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {enough && dx.leaks.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {dx.leaks.slice(0, more ? 6 : 3).map((l, i) => {
+            const tr = trend(l);
+            return (
+              <li key={l.key} className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl p-3 ${i === 0 ? "bg-gold/10 ring-1 ring-gold/40" : "bg-surface-2/50"}`}>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">{i === 0 ? "Ta priorité : " : ""}{l.label}</p>
+                  <p className="text-xs text-muted">{fmtPoints(l.points)} sur {l.games} partie{l.games > 1 ? "s" : ""}{tr ? <> · <span className={TREND[tr][1]}>{TREND[tr][0]}</span></> : null} · {l.advice}</p>
+                </div>
+                <button type="button" onClick={() => onTrain(l)} className={i === 0 ? "neon-btn rounded-lg px-3.5 py-2 text-sm font-semibold" : "rounded-lg border border-line px-3.5 py-2 text-sm hover:border-neon/50"}>
+                  ▶ {l.area === "conversion" ? "Rejouer ces finales" : `${l.cards.length} position${l.cards.length > 1 ? "s" : ""}`}
+                </button>
+                {l.area === "ouverture" && <a href="/repertoire" className="rounded-lg border border-line px-3 py-2 text-sm hover:border-neon/50">📖 Mes ouvertures</a>}
+              </li>
+            );
+          })}
+          {dx.leaks.length > 3 && <li><button type="button" onClick={() => setMore((x) => !x)} className="text-xs text-muted hover:text-text">{more ? "Moins" : `Voir les ${Math.min(6, dx.leaks.length) - 3} autres domaines`}</button></li>}
+        </ul>
+      )}
+    </section>
   );
 }

@@ -76,7 +76,7 @@ export default function PassPage() {
           <div className="panel p-4">
             <p className="text-2xl">🎯</p>
             <h2 className="mt-1 font-semibold">Entraînement complet</h2>
-            <p className="mt-1 text-sm text-muted">Répertoire, Arme secrète, Tactique et finales tirées de tes parties, sans limite.</p>
+            <p className="mt-1 text-sm text-muted">Tes ouvertures, tes erreurs de partie et tes livres, sans limite.</p>
           </div>
         </section>
 

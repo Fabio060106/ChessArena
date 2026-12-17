@@ -1,5 +1,4 @@
 import { isEndgameCard, isEndgameFen, type EndgameCard } from "./endgames";
-import type { ChapterId } from "./finales";
 import { tacticThemes, type TacticCard, type Theme } from "./tactics";
 
 /**
@@ -24,8 +23,6 @@ export interface Leak {
   games: number;
   /** les positions de tes parties, de la plus récente à la plus ancienne */
   cards: Array<TacticCard & { key: string }>;
-  /** chapitre de la Culture des finales qui va avec */
-  chapter?: ChapterId;
   /** même mesure sur la fenêtre précédente (null : pas assez de parties pour comparer) */
   before: number | null;
 }
@@ -43,7 +40,6 @@ export function endgameKind(fen: string): EndgameKind {
 }
 
 const KIND_LABEL: Record<EndgameKind, string> = { pions: "de pions", tours: "de tours", mineures: "de pièces mineures", dames: "de dames", mixtes: "mixtes" };
-const KIND_CHAPTER: Partial<Record<EndgameKind, ChapterId>> = { pions: "pions", tours: "tours", mineures: "mineures", dames: "dames" };
 
 const THEME_LABEL: Record<Theme, [string, string]> = {
   "Mat": ["Mats que tu n'as pas vus", "Avant chaque coup, regarde les échecs : les tiens d'abord."],
@@ -59,14 +55,14 @@ const THEME_LABEL: Record<Theme, [string, string]> = {
 type Keyed = TacticCard & { key: string };
 
 /** Le domaine d'une faute. Les 10 premiers coups comptent pour l'ouverture. */
-export function classify(c: TacticCard): Pick<Leak, "key" | "area" | "label" | "advice" | "chapter"> {
+export function classify(c: TacticCard): Pick<Leak, "key" | "area" | "label" | "advice"> {
   if (isEndgameCard(c)) {
     const k = endgameKind(c.fen);
-    return { key: `conversion:${k}`, area: "conversion", label: `Finales ${KIND_LABEL[k]} gagnantes non converties`, advice: "Tu étais gagnant : rejoue ces finales contre le moteur jusqu'à les gagner, et apprends la technique.", ...(KIND_CHAPTER[k] ? { chapter: KIND_CHAPTER[k] } : {}) };
+    return { key: `conversion:${k}`, area: "conversion", label: `Finales ${KIND_LABEL[k]} gagnantes non converties`, advice: "Tu étais gagnant : rejoue ces finales contre le moteur jusqu'à les gagner." };
   }
   if (isEndgameFen(c.fen)) {
     const k = endgameKind(c.fen);
-    return { key: `finale:${k}`, area: "finale", label: `Finales ${KIND_LABEL[k]}`, advice: "Ce sont des positions connues : la théorie te les fait reconnaître sans calculer.", ...(KIND_CHAPTER[k] ? { chapter: KIND_CHAPTER[k] } : {}) };
+    return { key: `finale:${k}`, area: "finale", label: `Finales ${KIND_LABEL[k]}`, advice: "Ce sont souvent des positions connues : la théorie de tes livres te les fait reconnaître sans calculer." };
   }
   if (c.ply < 20) return { key: "ouverture", area: "ouverture", label: "Ouverture (10 premiers coups)", advice: "Revois tes lignes : une erreur d'ouverture se répète à chaque partie." };
   const th = tacticThemes(c)[0] ?? "Défense";

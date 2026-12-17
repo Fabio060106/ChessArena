@@ -17,7 +17,7 @@ import { saveRepertoire } from "../../lib/repertoireSync";
 /**
  * Le répertoire : l'outil de mémorisation. Le joueur importe ses fichiers (ChessBase, études Lichess, PGN), chacun se
  * range en Blancs ou en Noirs, et le site lui fait rejouer toutes les variantes jusqu'à les savoir par cœur, avec des
- * révisions chaque jour. (Les répertoires tout faits sont dans « Arme secrète ».)
+ * révisions chaque jour.
  */
 export default function RepertoirePage() {
   const router = useRouter();
@@ -83,18 +83,17 @@ export default function RepertoirePage() {
 
   return (
     <main className="arena-app pb-16">
-      <PageHeader title="Répertoire" active="/repertoire" />
+      <PageHeader title="Mes ouvertures" active="/repertoire" />
       <div className="mx-auto flex max-w-[1100px] flex-col gap-5 px-3 sm:px-5">
         {bases && !empty && <RepertoireTabs active="files" />}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="font-display text-2xl font-bold">Ton répertoire</h1>
+            <h1 className="font-display text-2xl font-bold">Mes ouvertures</h1>
             <p className="text-sm text-muted">Tes fichiers ChessBase et Lichess, toutes les variantes à rejouer jusqu&apos;à les savoir par cœur.</p>
           </div>
           <button type="button" onClick={() => setAdding(true)} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">+ Importer un fichier</button>
         </div>
         {empty && bases && steps}
-        {empty && <p className="text-sm text-muted">Pas de fichier sous la main ? <a href="/arme-secrete" className="font-semibold text-neon hover:underline">Entraîne-toi tout de suite sur un répertoire tout fait →</a></p>}
 
         {bases && !empty && (
           <section aria-label="Aujourd'hui" className="panel p-4">

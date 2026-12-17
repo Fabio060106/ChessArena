@@ -13,7 +13,7 @@ const flagEmoji = (c: string) => (c ? String.fromCodePoint(...[...c].map((x) => 
 function nextPath(): string {
   if (typeof window === "undefined") return "/play";
   const n = new URLSearchParams(window.location.search).get("next") ?? "";
-  return /^\/(play|history|bienvenue|semaine|repertoire|arme-secrete|tactique|entrainement|direct|classement|profil|partie|amis|retransmissions|tournoi|tournois|club|clubs|analyse|defi|ordinateur|portefeuille|preparation)(\/[\w-]{1,64}){0,2}(\?[\w=&%,-]*)?$/.test(n) ? n : "/play";
+  return /^\/(play|history|bienvenue|repertoire|tactique|bibliotheque|progresser|mises|moi|classement|profil|partie|amis|tournoi|tournois|club|clubs|analyse|defi|ordinateur|portefeuille|pass)(\/[\w-]{1,64}){0,2}(\?[\w=&%,-]*)?$/.test(n) ? n : "/play";
 }
 
 const KNOWN = "arena_has_account"; // ce navigateur a déjà un compte : on propose « Se connecter » d'abord
@@ -81,14 +81,14 @@ export default function Home() {
       <div className="hidden lg:flex lg:flex-col lg:gap-5">
         <p className="font-display text-5xl font-bold tracking-tight"><Logo /></p>
         <p className="max-w-[30ch] font-display text-3xl font-bold leading-tight">Les échecs en compétition, tous les soirs.</p>
-        <p className="max-w-[46ch] text-muted">Des duels avec mise, des tournois payants tous les soirs avec une dotation garantie, tes tournois de club programmés en 30 secondes. Chaque partie analysée par Stockfish 19.</p>
+        <p className="max-w-[46ch] text-muted">Des parties gratuites comme partout, et des tournois à mise tous les soirs avec une dotation garantie : tes tournois entre amis programmés en 30 secondes. Chaque partie analysée par Stockfish 19.</p>
         <LandingShowcase />
         <ul className="grid gap-2 text-sm text-muted">
           <li>🏆 Suisse ou élimination directe, de 3 à 128 joueurs : entrée, dotation, podium payé</li>
-          <li>⚔️ Duels avec mise : le gagnant empoche le pot, 5 % de commission seulement</li>
+          <li>♟ Parties rapides gratuites et classées, comme sur tout site d&apos;échecs</li>
           <li>🏛 La page de ton club : classement du mois, annonces, batailles contre d'autres clubs</li>
           <li>🔗 « Joue contre moi » : un lien WhatsApp, ton ami joue même sans compte</li>
-          <li>📚 L&apos;entraînement : tes fichiers ChessBase et Lichess sus par cœur, la tactique tirée de tes parties · <a href="/entrainement" className="font-semibold text-neon hover:underline">découvrir</a></li>
+          <li>📈 Progresser : tes ouvertures sues par cœur, tes erreurs de partie, tes livres en exercices · <a href="/progresser" className="font-semibold text-neon hover:underline">découvrir</a></li>
         </ul>
       </div>
       <div className="w-full">
@@ -191,7 +191,7 @@ export default function Home() {
 
         {/* essayer avant de s'inscrire, comme sur les sites récents */}
         {mode === "signup" && !invited && (
-          <a href="/entrainement" className="mt-3 block text-center text-sm text-muted hover:text-text">Pas encore décidé ? <span className="font-semibold text-neon">Essaie l&apos;entraînement sans compte →</span></a>
+          <a href="/progresser" className="mt-3 block text-center text-sm text-muted hover:text-text">Pas encore décidé ? <span className="font-semibold text-neon">Essaie l&apos;entraînement sans compte →</span></a>
         )}
 
         {/* présentation publique (lue aussi par les moteurs de recherche) */}
@@ -203,8 +203,8 @@ export default function Home() {
             <li>🪙 Un portefeuille clair : chaque mise, chaque gain, chaque commission, ligne par ligne.</li>
             <li>🏛 Clubs : la page de ton club, son classement interne et ses tournois.</li>
             <li>🔍 Analyse de chaque partie avec Stockfish 19, et essai de tes propres coups.</li>
-            <li>📚 L&apos;entraînement : tes fichiers ChessBase et Lichess à mémoriser, la tactique tirée de tes propres parties, tes progrès jour après jour · <a href="/entrainement" className="font-semibold text-neon hover:underline">découvrir</a>.</li>
-            <li>👁 Parties en direct, chat, revanche, profils ; ton historique reste privé.</li>
+            <li>📈 Progresser : tes fichiers ChessBase et Lichess à mémoriser, la tactique tirée de tes propres parties, les diagrammes de tes livres en exercices · <a href="/progresser" className="font-semibold text-neon hover:underline">découvrir</a>.</li>
+            <li>👥 Amis, chat, revanche, profils ; ton historique reste privé.</li>
           </ul>
         </section>
         <div className="mt-4 lg:hidden"><LandingShowcase /></div>

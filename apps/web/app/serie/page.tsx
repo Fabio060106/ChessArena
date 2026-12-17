@@ -18,11 +18,11 @@ export default async function SeriePage({ searchParams }: Props) {
   const c = readStreakCard(q(await searchParams));
   return (
     <main className="arena-app flex min-h-dvh flex-col items-center gap-6 px-4 py-8">
-      <a href="/entrainement" className="font-display text-xl font-bold"><Logo /></a>
+      <a href="/progresser" className="font-display text-xl font-bold"><Logo /></a>
       <img src={`/api/og/serie?${streakQuery(c)}`} alt={streakText(c)} width={1200} height={630} className="w-full max-w-3xl rounded-2xl border border-line" />
       <p className="max-w-xl text-center text-lg">{c.u ? <b>{c.u}</b> : "Un joueur"} travaille son répertoire chaque jour sur {SITE_NAME} : ses fichiers ChessBase et Lichess, rejoués de mémoire, et la tactique tirée de ses propres parties.</p>
       <div className="flex flex-wrap justify-center gap-3">
-        <a href="/entrainement" className="neon-btn rounded-xl px-5 py-3 font-semibold">Essayer l&apos;entraînement</a>
+        <a href="/progresser" className="neon-btn rounded-xl px-5 py-3 font-semibold">Essayer l&apos;entraînement</a>
         <a href="/?next=%2Frepertoire" className="rounded-xl border border-line px-5 py-3 font-semibold text-muted hover:text-text">Créer un compte</a>
       </div>
     </main>

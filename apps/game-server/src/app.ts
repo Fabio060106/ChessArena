@@ -391,7 +391,10 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
     lichess: deps.relayLichess ?? (process.env.LICHESS_URL || undefined),
   });
   // ─── Pronostics en jetons sur les parties retransmises (cotes Stockfish) ───
-  const wdlCmd = deps.oddsEvaluate === undefined && process.env.NODE_ENV !== "test" && process.env.PREDICTIONS !== "0" ? defaultEngineCommand() : null;
+  // Retransmissions et pronostics n'ont plus de page sur le site : ils ne tournent que si RELAYS=1
+  // (pas de moteur lancé, pas d'appels à Lichess ni à LiveChessCloud en arrière-plan).
+  const relaysOn = process.env.RELAYS === "1" || process.env.NODE_ENV === "test";
+  const wdlCmd = relaysOn && deps.oddsEvaluate === undefined && process.env.NODE_ENV !== "test" && process.env.PREDICTIONS !== "0" ? defaultEngineCommand() : null;
   const wdlEngine = wdlCmd ? new WdlEngine(wdlCmd) : null;
   const betStore = deps.betStore ?? (pool ? new PgBetStore(pool) : new InMemoryBetStore());
   const betStoreLeaders = (since: string) => betStore.leaders(since, 10).catch(() => []);
@@ -1401,9 +1404,9 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
       }
       await killSwitch.state();
       killSwitch.watch();
-      await relays.start().catch((e) => console.error("[relay] démarrage", e));
+      if (relaysOn) await relays.start().catch((e) => console.error("[relay] démarrage", e));
       // Championnat du monde 2026 (Lichess) : ajouté d'office jusqu'à la fin du match, sauf RELAY_SEED=0
-      if (process.env.NODE_ENV !== "test" && process.env.RELAY_SEED !== "0" && Date.now() < Date.parse("2026-12-20")) {
+      if (relaysOn && process.env.NODE_ENV !== "test" && process.env.RELAY_SEED !== "0" && Date.now() < Date.parse("2026-12-20")) {
         const ref = parseRelaySource("https://lichess.org/broadcast/fide-world-chess-championship-2026/game-2/L3j03TZq");
         if (ref) await relays.seed({ name: "Championnat du monde 2026 — Gukesh vs Sindarov", source: ref.source, lccId: ref.id, round: ref.round })
           .then((r) => r && console.log(`[relay] Championnat du monde ajouté (${r.id})`))

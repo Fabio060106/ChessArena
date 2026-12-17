@@ -1,4 +1,5 @@
 import { Chess } from "chess.js";
+import { mainLine, parseLine, serialize } from "./bookLine";
 import { confident, findPair, outcome, uniqueMove, type Oracle, type Outcome, type Tweak } from "./forge";
 import type { CardProgress, FinaleCard } from "./finales";
 import type { TbCategory } from "./tablebase";
@@ -35,6 +36,8 @@ export interface Diagram {
   note?: string;
   /** position essentielle (à connaître par cœur) */
   key?: boolean;
+  /** les coups de l'exposé (suite principale et variantes, SAN anglais, variantes entre parenthèses) */
+  line?: string;
   created: string;
   updated: string;
   /** résultat de la forge ; "unsure" : ni les tables ni le moteur ne sont sûrs */
@@ -143,12 +146,24 @@ export async function forgeDiagram(fen: string, oracle: Oracle, now = new Date()
   };
 }
 
-export type Game = "verdict" | "key" | "pair" | "prove";
+export type Game = "line" | "verdict" | "key" | "pair" | "prove";
 
-/** Les jeux qu'un diagramme forgé permet. */
+/** L'exposé d'un diagramme, s'il a des coups. */
+export function lineOf(d: Pick<Diagram, "fen" | "line">) {
+  if (!d.line) return null;
+  const r = parseLine(d.fen, d.line);
+  return "error" in r || !r.moves ? null : r.tree;
+}
+
+/**
+ * Les jeux qu'un diagramme permet : rejouer l'exposé du livre (s'il a des coups), et ce que la forge en a tiré
+ * (verdict, coup unique, paire minimale, démontre-le).
+ */
 export function gamesOf(d: Diagram): Game[] {
-  if (!d.forged || d.forged === "unsure") return [];
-  const g: Game[] = ["verdict"];
+  const tree = lineOf(d);
+  const g: Game[] = tree && mainLine(tree).length ? ["line"] : [];
+  if (!d.forged || d.forged === "unsure") return g;
+  g.push("verdict");
   if (d.forged.unique) g.push("key");
   if (d.forged.pair) g.push("pair");
   if (d.forged.category !== "loss") g.push("prove");
@@ -168,7 +183,7 @@ export function diagramCard(d: Diagram, bookTitle: string): FinaleCard {
   const f = d.forged && d.forged !== "unsure" ? d.forged : null;
   const where = [d.chapter, d.page ? `p. ${d.page}` : "", d.label].filter(Boolean).join(" · ");
   return {
-    id: d.id, chapter: "pions", level: 1, fen: d.fen,
+    id: d.id, fen: d.fen,
     name: where ? `${bookTitle} · ${where}` : bookTitle,
     verdict: f?.category ?? "draw",
     rule: d.note ?? "",
@@ -199,12 +214,15 @@ export function bookStats(diagrams: readonly Diagram[], prog: Record<string, Car
 
 // ——— import : un fichier PGN de positions (une « partie » par diagramme) ———
 
-export interface ImportedDiagram { fen: string; chapter?: string; page?: string; label?: string; key?: boolean; problem?: string }
+/** Longueur maximale d'un exposé gardé (la bibliothèque vit dans ton document d'étude, de taille limitée). */
+export const LINE_MAX = 2400;
+
+export interface ImportedDiagram { fen: string; chapter?: string; page?: string; label?: string; key?: boolean; line?: string; problem?: string; lineProblem?: string }
 
 /**
  * Lit un PGN de diagrammes : chaque partie porte la position dans [FEN "…"], et, au choix, [Chapitre "…"]
- * (ou [Event]), [Page "…"], [Diagramme "…"] (ou [Round]) et [Essentiel "1"]. Les coups et commentaires éventuels
- * sont ignorés : seule la position compte.
+ * (ou [Event]), [Page "…"], [Diagramme "…"] (ou [Round]) et [Essentiel "1"]. Les coups qui suivent (suite principale
+ * et variantes) deviennent l'exposé à rejouer ; les commentaires sont ignorés.
  */
 export function parseDiagramPgn(text: string): ImportedDiagram[] {
   const games = text.replace(/\r/g, "").split(/\n\s*\n(?=\s*\[)/);
@@ -218,9 +236,17 @@ export function parseDiagramPgn(text: string): ImportedDiagram[] {
     const chapter = tags.chapitre || (tags.event && tags.event !== "?" ? tags.event : "");
     const label = tags.diagramme || (tags.round && tags.round !== "?" && tags.round !== "-" ? tags.round : "");
     const problem = parts[0]?.split("/").length === 8 ? positionProblem(fen) : "Position illisible.";
+    // les coups : tout ce qui suit les en-têtes
+    const movetext = g.replace(/^\s*\[[^\]]*\]\s*$/gm, " ").trim();
+    let line: string | undefined, lineProblem: string | undefined;
+    if (!problem && movetext) {
+      const r = parseLine(fen, movetext);
+      if ("error" in r) lineProblem = r.error;
+      else if (r.moves) line = fitLine(r.tree);
+    }
     out.push({
       fen, ...(chapter ? { chapter } : {}), ...(tags.page ? { page: tags.page } : {}), ...(label ? { label } : {}),
-      ...(tags.essentiel === "1" ? { key: true } : {}), ...(problem ? { problem } : {}),
+      ...(tags.essentiel === "1" ? { key: true } : {}), ...(line ? { line } : {}), ...(lineProblem ? { lineProblem } : {}), ...(problem ? { problem } : {}),
     });
   }
   return out;
@@ -237,4 +263,14 @@ export function importPlan(items: readonly ImportedDiagram[], existing: readonly
     seen.add(k); add.push(it);
   }
   return { add, dup, bad };
+}
+
+/** L'exposé à garder : entier s'il tient, sinon la suite principale (coupée entre deux coups). */
+export function fitLine(tree: import("./bookLine").LineNode): string {
+  const all = serialize(tree);
+  if (all.length <= LINE_MAX) return all;
+  const main = mainLine(tree).join(" ");
+  if (main.length <= LINE_MAX) return main;
+  const cut = main.slice(0, LINE_MAX);
+  return cut.slice(0, cut.lastIndexOf(" "));
 }

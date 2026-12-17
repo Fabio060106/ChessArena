@@ -1,7 +1,6 @@
 "use client";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StartCard, StartPill } from "../../components/StartGuide";
-import { WeekNudge } from "../../components/WeekNudge";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Color } from "@chessarena/shared";
 import { overText, tournamentIntro } from "../../lib/overText";
@@ -27,7 +26,6 @@ import { BalancePill } from "../../components/BalancePill";
 import { refreshWallet } from "../../lib/wallet";
 import { LinkChallenge } from "../../components/LinkChallenge";
 import { OfficialBanner } from "../../components/OfficialBanner";
-import { RelayBanner } from "../../components/RelayBanner";
 import { Lobby } from "../../components/Lobby";
 import { Logo } from "../../components/Logo";
 import { ChatPanel } from "../../components/ChatPanel";
@@ -194,8 +192,9 @@ function Arena({ userId, flag, dev, inviteId, wantTournament = false }: { userId
       defaultStake={view.queue?.stake.buyInCents ?? (view.start && !view.start.tournament ? view.start.stake.buyInCents : undefined)}
       stats={queueStats}
       disabled={!view.connected}
-      onJoin={(timeControl, buyInCents) => joinQueue({ timeControl, stake: { currency: "PLAY", buyInCents } })}
+      onJoin={(timeControl) => joinQueue({ timeControl, stake: { currency: "PLAY", buyInCents: 0 } })}
       onLeave={leaveQueue}
+      free
     />
   );
   const pingOf = (c: Color) => view.net?.rttMs[c] ?? (c === me ? localRtt : null);
@@ -256,10 +255,8 @@ function Arena({ userId, flag, dev, inviteId, wantTournament = false }: { userId
           </button>
         </div>
       </header>
-      <SiteNav active="/play" />
-      {!playing && <RelayBanner className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
+      <SiteNav active={tab === "tournament" || inTournament ? "/tournois" : "/play"} />
       {!playing && !inTournament && <OfficialBanner className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
-      {view.phase === "idle" && !inTournament && <WeekNudge className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
       {view.phase === "idle" && !inTournament && <StartCard className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
       {view.phase === "idle" && !inTournament && <WelcomeCard className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
 

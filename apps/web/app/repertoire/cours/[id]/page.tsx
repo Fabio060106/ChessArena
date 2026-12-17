@@ -10,7 +10,6 @@ import { LineDrill } from "../../../../components/LineDrill";
 import { MistakeTrainer } from "../../../../components/MistakeTrainer";
 import { MemoEditor } from "../../../../components/MemoEditor";
 import { CourseEngine } from "../../../../components/CourseEngine";
-import { loadModels, ModelGames, type CourseModels } from "../../../../components/ModelGames";
 import { MasterTable } from "../../../../components/MasterTable";
 import { RefGames } from "../../../../components/MasterExplorer";
 import { Chess } from "chess.js";
@@ -119,7 +118,8 @@ function CourseView() {
       });
       return;
     }
-    fetch(`/courses/${id}.json`).then((r) => (r.ok ? r.json() : null)).then((c: Course | null) => { setRaw(c); if (!c) setCourse(null); }).catch(() => setCourse(null));
+    // les cours tout faits n'existent plus : seuls tes fichiers s'ouvrent ici
+    setCourse(null);
   }, [id, personal, loadTry]);
   useEffect(() => { void loadMasterMeta().then(setMeta); }, []);
   const [games, setGames] = useState<RepertoireGame[]>([]);
@@ -265,7 +265,7 @@ function CourseView() {
   // quitter « Lire » (autre onglet, autre page) avec des coups pas encore enregistrés : on demande
   const goTab = (k: Tab) => {
     if (k !== "cours" && pending > 0) { setLeave({ tab: k }); return; }
-    setTab(k); setDrillOn(false); setDrillCustom(null); setMistOn(null); setModelFocus(null);
+    setTab(k); setDrillOn(false); setDrillCustom(null); setMistOn(null);
   };
   useEffect(() => {
     if (!pending) return;
@@ -287,7 +287,7 @@ function CourseView() {
     if (save && !(await saveDraft())) return;
     if (!save) discardDraft();
     setLeave(null);
-    if (to?.tab) { setTab(to.tab); setDrillOn(false); setDrillCustom(null); setMistOn(null); setModelFocus(null); }
+    if (to?.tab) { setTab(to.tab); setDrillOn(false); setDrillCustom(null); setMistOn(null); }
     if (to?.href) { leaving.current = true; window.location.href = to.href; }
   };
 
@@ -453,19 +453,14 @@ function CourseView() {
   // « Revoir mes erreurs maintenant » à la fin d'une séance : on ouvre « Tes erreurs » et on lance l'exercice
   const [startErr, setStartErr] = useState(false);
   useEffect(() => { if (startErr && tab === "erreurs" && docReady) { setStartErr(false); if (mist.due.length) setMistOn(mist.due); } }, [startErr, tab, docReady, mist.due]);
-  // parties modèles de forts joueurs, par variante
-  const [models, setModels] = useState<CourseModels | null>(null);
-  const [modelFocus, setModelFocus] = useState<string | null>(null);
-  useEffect(() => { if (course && !personal && !game) void loadModels(course.id).then(setModels); }, [course, personal, game]);
-  const modelLine = useMemo(() => (models && tab === "cours" ? lines.find((l) => path.every((v, i) => l.path[i] === v) && models.lines[l.moves]?.length) ?? null : null), [models, tab, lines, path]);
 
-  if (course === undefined) return <main className="arena-app"><PageHeader title="Cours" active={personal ? "/repertoire" : "/arme-secrete"} /><p className="p-6 text-sm text-muted">{loadMsg ?? (personal ? "Chargement de ton fichier…" : "Chargement du cours…")}</p></main>;
+  if (course === undefined) return <main className="arena-app"><PageHeader title="Mes ouvertures" active="/repertoire" /><p className="p-6 text-sm text-muted">{loadMsg ?? "Chargement de ton fichier…"}</p></main>;
   if (!course) return (
-    <main className="arena-app"><PageHeader title="Cours" active={personal ? "/repertoire" : "/arme-secrete"} />
+    <main className="arena-app"><PageHeader title="Mes ouvertures" active="/repertoire" />
       <div className="flex flex-col items-start gap-2 p-6 text-sm text-muted">
-        <p>{loadMsg ?? (personal ? "Ce fichier n'est plus dans ton compte." : "Ce cours n'existe pas.")}</p>
+        <p>{loadMsg ?? (personal ? "Ce fichier n'est plus dans ton compte." : "Ce cours n'existe plus : seuls tes propres fichiers s'ouvrent ici.")}</p>
         {loadMsg && <button type="button" onClick={() => { setCourse(undefined); setLoadTry((n) => n + 1); }} className="neon-btn rounded-lg px-3 py-1.5 font-semibold">Réessayer</button>}
-        <a href={personal ? "/repertoire" : "/arme-secrete"} className="text-neon hover:underline">{personal ? "Retour au répertoire" : "Retour à l'arme secrète"}</a>
+        <a href="/repertoire" className="text-neon hover:underline">Retour à mes ouvertures</a>
       </div>
     </main>
   );
@@ -476,19 +471,14 @@ function CourseView() {
 
   return (
     <main className="arena-app pb-16">
-      <PageHeader title={course.title} active={personal ? "/repertoire" : "/arme-secrete"} />
+      <PageHeader title={course.title} active="/repertoire" />
       <div className="mx-auto max-w-[1280px] px-3 sm:px-5">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <p className="max-w-3xl text-sm text-muted">{synced ? <b className="text-neon">{synced}</b> : tab === "cours" ? course.intro : ""}</p>
           <p className="text-xs text-muted">{lines.length} variantes · {learned} apprises{saveState === "saving" ? " · enregistrement…" : saveState === "saved" ? " · progression enregistrée ✓" : ""}{saveState === "error" && <b className="text-danger"> · progression pas encore enregistrée, nouvel essai à la prochaine ligne</b>}</p>
         </div>
-        {!personal && !game && <div className={`mb-3 flex flex-wrap items-center gap-2 rounded-xl p-2 ${level == null ? "border border-gold/50 bg-gold/10" : "bg-surface-2/50"}`}>
-          <span className="text-sm font-semibold">{level == null ? "Ton niveau ? Le cours s'adapte :" : "Niveau du cours :"}</span>
-          {LEVELS.map((x) => <Chip key={x.v} on={level === x.v} onClick={() => setLevel(x.v)}>{x.label}</Chip>)}
-          <span className="text-xs text-muted">{level == null ? "Tout l'arbre est affiché tant que tu n'as pas choisi." : `${LEVELS[lv - 1]!.hint} · ${lines.length} variantes. Monte de niveau quand tu progresses.`}</span>
-        </div>}
         <div className={`mb-3 flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1 ${game ? "hidden" : ""}`} role="tablist" aria-label="Rubriques du cours">
-          {([["cours", "Lire"], ["rejouer", "S'entraîner"], ...(models && Object.keys(models.lines).length ? [["plans", "Plans et parties modèles"] as const] : course.plans.length || course.ideas.length ? [["plans", "Plans et idées"] as const] : []), ...(game ? [] : [["erreurs", mist.due.length ? `Tes erreurs (${mist.due.length})` : "Tes erreurs"] as const]), ...(personal ? [] : [["parties", "Tes parties"] as const]), ...(gaps.length && !personal ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
+          {([["cours", "Lire"], ["rejouer", "S'entraîner"], ...(course.plans.length || course.ideas.length ? [["plans", "Plans et idées"] as const] : []), ...(game ? [] : [["erreurs", mist.due.length ? `Tes erreurs (${mist.due.length})` : "Tes erreurs"] as const]), ...(personal ? [] : [["parties", "Tes parties"] as const]), ...(gaps.length && !personal ? [["manque", `Pas encore couvert (${gaps.length})`] as const] : [])] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => goTab(k)}
               className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-ink text-text ring-1 ring-neon/40" : "text-muted hover:text-text"} ${k === "erreurs" && mist.due.length ? "!text-danger ring-1 ring-danger/50" : ""}`}>{l}</button>
           ))}
@@ -634,12 +624,6 @@ function CourseView() {
                   ? <div><GameText parent={course.tree} path={[]} start={0} current={path} onPick={setPath} root={course.tree} side={side} depth={0} /></div>
                   : <Notation parent={shown} path={rootPath} first={0} current={path} onPick={setPath} depth={0} level={lv} root={course.tree} side={side} />}
               </section>
-              {modelLine && (
-                <button type="button" onClick={() => { setModelFocus(modelLine.moves); setTab("plans"); window.scrollTo({ top: 0 }); }} className="panel flex items-center justify-between gap-2 p-3 text-left text-sm hover:border-neon/60">
-                  <span><b>Parties modèles de cette variante</b><span className="block text-xs text-muted">Comment de forts joueurs mènent la suite : {models!.lines[modelLine.moves]!.length} partie{models!.lines[modelLine.moves]!.length > 1 ? "s" : ""} à rejouer</span></span>
-                  <span className="font-semibold text-neon">Voir →</span>
-                </button>
-              )}
               {!personal && <section className="panel p-3 empty:hidden">
                 <RefGames fen={fen} hint="Clique sur une partie pour la rejouer dans l’analyse." onPick={(_, moves) => {
                   const c = new Chess(); const ucis: string[] = [];
@@ -662,7 +646,7 @@ function CourseView() {
 
         {tab === "plans" && (() => {
           const ideas = course.plans.length || course.ideas.length ? (
-            <details className="panel p-4" open={!models}>
+            <details className="panel p-4" open>
               <summary className="cursor-pointer font-display text-lg font-semibold">Les idées et les plans à retenir</summary>
               {course.ideas.length > 0 && <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm">{course.ideas.map((x) => <li key={x}>{x}</li>)}</ul>}
               <div className="mt-3 grid gap-3 md:grid-cols-2">
@@ -676,7 +660,7 @@ function CourseView() {
               </div>
             </details>
           ) : null;
-          return models ? <ModelGames courseId={course.id} lines={lines} chapters={chaps} side={side} focus={modelFocus} header={ideas} /> : ideas;
+          return ideas;
         })()}
 
         {tab === "manque" && (
@@ -804,11 +788,7 @@ function CourseView() {
         )}
         {tab === "rejouer" && drillOn && drillCustom && <p className="mb-2 text-sm text-muted"><b className="text-text">{drillCustom.title}</b> · {drillCustom.lines.length} ligne{drillCustom.lines.length > 1 ? "s" : ""}</p>}
         {tab === "rejouer" && drillOn && <LineDrill key={drillCustom?.title ?? drillChapter} lines={drillLines} context={lines} color={side} doc={doc} update={update} onDone={() => { setDrillOn(false); setDrillCustom(null); }} fmt={frSan}
-          onReviewErrors={() => { setDrillOn(false); setDrillCustom(null); setTab("erreurs"); setStartErr(true); }}
-          afterLine={(l) => {
-            const n = models?.lines[l.moves]?.length ?? 0;
-            return n ? <button type="button" onClick={() => { setModelFocus(l.moves); setDrillOn(false); setDrillCustom(null); setTab("plans"); window.scrollTo({ top: 0 }); }} className="mt-2 text-left text-sm font-semibold text-neon hover:underline">Voir comment de forts joueurs mènent la suite : {n} partie{n > 1 ? "s" : ""} modèle{n > 1 ? "s" : ""} →</button> : null;
-          }} />}
+          onReviewErrors={() => { setDrillOn(false); setDrillCustom(null); setTab("erreurs"); setStartErr(true); }} />}
 
         <p className="mt-6 text-xs text-muted">{course.source}</p>
       </div>

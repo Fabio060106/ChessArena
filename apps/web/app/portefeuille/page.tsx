@@ -24,7 +24,7 @@ export default function WalletPage() {
   }
   return (
     <main className="arena-app">
-      <PageHeader title="Portefeuille" active="/portefeuille" />
+      <PageHeader title="Mes jetons" active="/portefeuille" />
       <div className="mx-auto flex max-w-xl flex-col gap-3 px-3 pb-10 pt-2">
         <section className="panel relative overflow-hidden border-gold/40 p-5" aria-label="Solde">
           <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-gold/15 blur-2xl" />

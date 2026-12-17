@@ -124,7 +124,7 @@ export interface RepertoireDoc {
   tscan?: string[];
   /** parties déjà analysées pour les finales gâchées */
   escan?: string[];
-  /** Culture des finales : progression par carte (révision espacée, coup clé trouvé, position démontrée) */
+  /** ancienne Culture des finales (fiches publiques retirées) : gardé pour ne rien perdre en fusionnant */
   fcards?: Record<string, import("./finales").CardProgress>;
   /** ma bibliothèque : livres, diagrammes recopiés, progression de leurs exercices */
   books?: Record<string, import("./library").Book>;

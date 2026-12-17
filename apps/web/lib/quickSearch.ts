@@ -6,31 +6,27 @@ export type SearchItem = { kind: SearchKind; label: string; href: string; sub?: 
 export const KIND_LABEL: Record<SearchKind, string> = { page: "Page", file: "Fichier", friend: "Ami", club: "Club", tournament: "Tournoi", player: "Joueur" };
 
 export const PAGES: SearchItem[] = [
-  { kind: "page", label: "Jouer", href: "/play", keywords: "partie blitz bullet rapide adversaire lancer" },
-  { kind: "page", label: "Séance du jour", href: "/repertoire/seance", keywords: "révision quotidienne entraînement erreurs hier" },
-  { kind: "page", label: "Répertoire", href: "/repertoire", keywords: "ouvertures fichiers chessbase lichess lignes importer" },
-  { kind: "page", label: "Tactique", href: "/tactique", keywords: "erreurs positions ratées exercices thèmes" },
-  { kind: "page", label: "Culture des finales", href: "/finales", keywords: "finales théorie lucena philidor opposition carré règles verdict" },
-  { kind: "page", label: "Mon diagnostic", href: "/diagnostic", keywords: "diagnostic progresser points perdus faiblesses quoi travailler ordonnance analyse parties" },
-  { kind: "page", label: "Ma bibliothèque", href: "/bibliotheque", keywords: "livres livre dvoretsky diagrammes lecture forge exercices bibliothèque manuel" },
-  { kind: "page", label: "Tournois", href: "/tournois", keywords: "tournoi arena suisse inscription" },
-  { kind: "page", label: "Organiser un tournoi", href: "/organisateur", keywords: "créer tournoi organisateur" },
+  { kind: "page", label: "Jouer", href: "/play", keywords: "partie gratuite blitz bullet rapide adversaire lancer" },
+  { kind: "page", label: "Mises", href: "/mises", keywords: "argent jetons tournoi payant entrée dotation gains" },
+  { kind: "page", label: "Tournois", href: "/tournois", keywords: "tournoi arena suisse inscription mise" },
+  { kind: "page", label: "Créer un tournoi entre amis", href: "/play?onglet=tournoi", keywords: "créer tournoi organiser amis lien" },
+  { kind: "page", label: "Mes jetons", href: "/portefeuille", keywords: "portefeuille jetons argent dépôt retrait solde" },
   { kind: "page", label: "Pass ChessAurum", href: "/pass", keywords: "abonnement commission réduite rake freeroll tickets économies premium" },
   { kind: "page", label: "Fair-play", href: "/fair-play", keywords: "triche anti-triche règles sanction remboursement gains contrôle charte" },
-  { kind: "page", label: "Clubs", href: "/clubs", keywords: "club équipe créer rejoindre" },
-  { kind: "page", label: "Amis", href: "/amis", keywords: "ami défi série inviter" },
-  { kind: "page", label: "Classement", href: "/classement", keywords: "elo ranking meilleurs joueurs" },
-  { kind: "page", label: "Mes parties", href: "/history", keywords: "historique parties jouées" },
-  { kind: "page", label: "Analyse", href: "/analyse", keywords: "stockfish moteur analyser pgn" },
-  { kind: "page", label: "En direct", href: "/direct", keywords: "live retransmission regarder" },
-  { kind: "page", label: "Parties commentées", href: "/parties", keywords: "championnat du monde grandes parties commentaires" },
+  { kind: "page", label: "Progresser", href: "/progresser", keywords: "entraînement s'entraîner progresser outils" },
+  { kind: "page", label: "Ma séance du jour", href: "/repertoire/seance", keywords: "révision quotidienne entraînement erreurs hier séance" },
+  { kind: "page", label: "Mes ouvertures", href: "/repertoire", keywords: "répertoire ouvertures fichiers chessbase lichess lignes importer" },
+  { kind: "page", label: "Mes erreurs", href: "/tactique", keywords: "tactique erreurs positions ratées exercices thèmes diagnostic points perdus" },
+  { kind: "page", label: "Mes livres", href: "/bibliotheque", keywords: "livres livre dvoretsky diagrammes lecture forge exercices bibliothèque manuel finales" },
+  { kind: "page", label: "Analyse", href: "/analyse", keywords: "stockfish moteur analyser pgn position" },
   { kind: "page", label: "Mes progrès", href: "/repertoire/progres", keywords: "statistiques série courbe maîtrise" },
-  { kind: "page", label: "Ma semaine", href: "/semaine", keywords: "bilan hebdomadaire résumé lundi elo" },
-  { kind: "page", label: "Test rapide", href: "/repertoire/test", keywords: "quiz test répertoire" },
-  { kind: "page", label: "Arme secrète", href: "/arme-secrete", keywords: "répertoire tout fait gambit" },
-  { kind: "page", label: "Entraînement", href: "/entrainement", keywords: "présentation outils s'entraîner" },
-  { kind: "page", label: "Portefeuille", href: "/portefeuille", keywords: "jetons argent dépôt retrait solde" },
-  { kind: "page", label: "Mon profil", href: "/profil", keywords: "compte pseudo drapeau réglages" },
+  { kind: "page", label: "Test éclair", href: "/repertoire/test", keywords: "quiz test répertoire" },
+  { kind: "page", label: "Amis", href: "/amis", keywords: "ami défi série inviter" },
+  { kind: "page", label: "Clubs", href: "/clubs", keywords: "club équipe créer rejoindre" },
+  { kind: "page", label: "Classement", href: "/classement", keywords: "elo ranking meilleurs joueurs" },
+  { kind: "page", label: "Moi", href: "/moi", keywords: "compte réglages affichage thème déconnexion" },
+  { kind: "page", label: "Mes parties", href: "/history", keywords: "historique parties jouées" },
+  { kind: "page", label: "Mon profil", href: "/profil", keywords: "compte pseudo drapeau" },
 ];
 
 /** minuscules, sans accents ni ponctuation superflue */
@@ -43,7 +39,8 @@ export function scoreItem(item: SearchItem, query: string): number {
   const q = norm(query);
   if (!q) return 0;
   const label = norm(item.label), lw = words(item.label), kw = item.keywords ? words(item.keywords) : [];
-  let score = label === q ? 50 : label.startsWith(q) ? 30 : 0;
+  // « erreurs » trouve « Mes erreurs » : un mot du titre qui commence comme la recherche compte presque autant
+  let score = label === q ? 50 : label.startsWith(q) ? 30 : q.length >= 3 && !q.includes(" ") && lw.slice(1).some((w) => w.startsWith(q)) ? 25 : 0;
   for (const t of q.split(" ")) {
     const best = lw.some((w) => w.startsWith(t)) ? 10 : label.includes(t) ? 6 : kw.some((w) => w.startsWith(t)) ? 3 : 0;
     if (!best) return 0;

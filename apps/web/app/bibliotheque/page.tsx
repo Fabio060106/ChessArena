@@ -2,26 +2,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "../../components/PageHeader";
 import { StaticBoard } from "../../components/StaticBoard";
-import { KeyMove, ProveIt, VerdictBlitz } from "../../components/finales/FinaleTrainers";
-import { MinimalPair } from "../../components/finales/MinimalPair";
+import { DiagramPlayer } from "../../components/library/DiagramPlayer";
 import { PositionEditor } from "../../components/library/PositionEditor";
 import { useMe } from "../../hooks/useMe";
 import { Engine } from "../../lib/engine";
 import { getJson } from "../../lib/fetchRetry";
 import { dueLabel, reviewCard } from "../../lib/finales";
 import { OUTCOME_LABEL, tweakLabel } from "../../lib/forge";
-import { bookStats, diagramCard, diagramsOf, forgeDiagram, gameFor, gamesOf, importPlan, newId, parseDiagramPgn, positionProblem, reviewQueue, type Book, type Diagram, type Game, type ImportedDiagram } from "../../lib/library";
+import { formatLine, parseLine } from "../../lib/bookLine";
+import { ExposeViewer } from "../../components/library/Expose";
+import { bookStats, diagramsOf, fitLine, lineOf, forgeDiagram, gameFor, gamesOf, importPlan, newId, parseDiagramPgn, positionProblem, reviewQueue, type Book, type Diagram, type Game, type ImportedDiagram } from "../../lib/library";
 import { makeOracle } from "../../lib/oracle";
 import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
 import { afterSave, saveRepertoire } from "../../lib/repertoireSync";
 
 const EMPTY = "8/8/8/8/8/8/8/8 w - - 0 1";
 const SUGGESTED = "Manuel des finales (Dvoretsky)";
-const GAME_LABEL: Record<Game, string> = { verdict: "⚡ Verdict", key: "🔑 Coup unique", pair: "⚖ Paire minimale", prove: "♟ Démontre-le" };
+const GAME_LABEL: Record<Game, string> = { line: "🧠 Rejouer de mémoire", verdict: "⚡ Verdict", key: "🔑 Coup unique", pair: "⚖ Paire minimale", prove: "♟ Démontre-le" };
 const SHORT: Record<string, string> = { w: "1-0", draw: "½-½", b: "0-1" };
 
-type Draft = { id?: string; fen: string; chapter: string; page: string; label: string; note: string; key: boolean };
-type Play = { game: Game; diagram: Diagram; session?: string[] } | null;
+type Draft = { id?: string; fen: string; chapter: string; page: string; label: string; note: string; key: boolean; line: string };
+type Play = { game: Game | "view"; diagram: Diagram; session?: string[] } | null;
 
 /**
  * Ma bibliothèque : tu recopies les diagrammes de tes livres (la position, pas le texte), la forge en tire les
@@ -128,8 +129,9 @@ export default function BibliothequePage() {
     update((d) => ({ ...d, books: { ...(d.books ?? {}), [id]: { id, title: t, created: at, updated: at } } }));
     setBookId(id); setNewTitle("");
   };
+  const draftLine = useMemo(() => (draft?.line.trim() ? parseLine(draft.fen, draft.line) : null), [draft?.fen, draft?.line]);
   const saveDraft = (andNext: boolean) => {
-    if (!draft || !book || positionProblem(draft.fen)) return;
+    if (!draft || !book || positionProblem(draft.fen) || (draftLine && "error" in draftLine)) return;
     const at = new Date().toISOString();
     const id = draft.id ?? newId("dg");
     const prev = doc?.diagrams?.[id];
@@ -138,13 +140,14 @@ export default function BibliothequePage() {
       ...(draft.chapter.trim() ? { chapter: draft.chapter.trim() } : {}), ...(draft.page.trim() ? { page: draft.page.trim() } : {}),
       ...(draft.label.trim() ? { label: draft.label.trim() } : {}), ...(draft.note.trim() ? { note: draft.note.trim() } : {}),
       ...(draft.key ? { key: true } : {}),
+      ...(draftLine && !("error" in draftLine) && draftLine.moves ? { line: fitLine(draftLine.tree) } : {}),
       // la position a changé : la forge recommence ; sinon on garde son travail
       ...(prev && prev.fen === draft.fen && prev.forged ? { forged: prev.forged } : {}),
     };
     update((x) => ({ ...x, diagrams: { ...(x.diagrams ?? {}), [id]: d }, books: { ...(x.books ?? {}), [book.id]: { ...book, updated: at } } }));
     if (andNext) {
       const n = Number(draft.label);
-      setDraft({ fen: draft.fen, chapter: draft.chapter, page: draft.page, label: Number.isFinite(n) && draft.label.trim() ? String(n + 1) : "", note: "", key: false });
+      setDraft({ fen: draft.fen, chapter: draft.chapter, page: draft.page, label: Number.isFinite(n) && draft.label.trim() ? String(n + 1) : "", note: "", key: false, line: "" });
       setNotice("Diagramme enregistré : la forge s'en occupe. Modifie la position pour le suivant.");
     } else { setDraft(null); setNotice("Diagramme enregistré : la forge s'en occupe."); }
   };
@@ -158,7 +161,7 @@ export default function BibliothequePage() {
         // l'ordre du fichier est l'ordre du livre : les dates de création le gardent
         const at = new Date(base0 + i).toISOString();
         const id = newId("dg");
-        next[id] = { id, book: book.id, fen: it.fen, created: at, updated: at, ...(it.chapter ? { chapter: it.chapter } : {}), ...(it.page ? { page: it.page } : {}), ...(it.label ? { label: it.label } : {}), ...(it.key ? { key: true } : {}) };
+        next[id] = { id, book: book.id, fen: it.fen, created: at, updated: at, ...(it.chapter ? { chapter: it.chapter } : {}), ...(it.page ? { page: it.page } : {}), ...(it.label ? { label: it.label } : {}), ...(it.key ? { key: true } : {}), ...(it.line ? { line: it.line } : {}) };
       });
       return { ...x, diagrams: next, books: { ...(x.books ?? {}), [book.id]: { ...book, updated: new Date().toISOString() } } };
     });
@@ -189,16 +192,18 @@ export default function BibliothequePage() {
 
   if (play && book) {
     const { game, diagram, session } = play;
-    const card = diagramCard(diagram, book.title);
-    const done = () => setPlay(null);
-    const onNext = session ? () => goNext(session) : undefined;
-    const res = (ok: boolean) => record(diagram.id, ok);
+    const tree = game === "view" ? lineOf(diagram) : null;
+    if (game === "view") {
+      return tree ? (
+        <main className="arena-app">
+          <ExposeViewer fen={diagram.fen} tree={tree} title={[book.title, diagram.page ? `p. ${diagram.page}` : "", diagram.label ?? ""].filter(Boolean).join(" · ")}
+            onDone={() => setPlay(null)} onTrain={() => setPlay({ game: "line", diagram })} />
+        </main>
+      ) : null;
+    }
     return (
       <main className="arena-app">
-        {game === "verdict" && <VerdictBlitz key={`v-${diagram.id}`} cards={[card]} onAnswer={(_, ok) => res(ok)} onDone={done} onNext={onNext} />}
-        {game === "key" && <KeyMove key={`k-${diagram.id}`} card={card} onResult={res} onDone={done} onNext={onNext} />}
-        {game === "pair" && <MinimalPair key={`m-${diagram.id}`} fen={diagram.fen} name={card.name} rule={diagram.note} onResult={res} onDone={done} onNext={onNext} />}
-        {game === "prove" && <ProveIt key={`p-${diagram.id}`} card={card} onResult={res} onDone={done} onNext={onNext} />}
+        <DiagramPlayer diagram={diagram} bookTitle={book.title} game={game} onResult={(ok) => record(diagram.id, ok)} onDone={() => setPlay(null)} onNext={session ? () => goNext(session) : undefined} />
       </main>
     );
   }
@@ -209,11 +214,11 @@ export default function BibliothequePage() {
 
   return (
     <main className="arena-app pb-16">
-      <PageHeader title="Ma bibliothèque" active="/bibliotheque" />
+      <PageHeader title="Mes livres" active="/bibliotheque" />
       <div className="mx-auto flex max-w-[1100px] flex-col gap-4 px-3 sm:px-5">
-        <section className="panel relative overflow-hidden p-4 sm:p-5" aria-label="Ma bibliothèque">
+        <section className="panel relative overflow-hidden p-4 sm:p-5" aria-label="Mes livres">
           <div className="pointer-events-none absolute -right-12 -top-12 size-48 rounded-full bg-gold/10 blur-3xl" />
-          <h1 className="font-display text-2xl font-bold sm:text-3xl">Ma bibliothèque</h1>
+          <h1 className="font-display text-2xl font-bold sm:text-3xl">Mes livres</h1>
           <p className="mt-1 max-w-[64ch] text-sm text-muted">Tu lis ton livre, tu recopies un diagramme en dix secondes : la forge en tire les exercices toute seule, vérifiés par les tables de finales. Le texte reste dans ton livre ; ici, tout est privé.</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {books.map((b) => (
@@ -258,7 +263,7 @@ export default function BibliothequePage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={startSession} disabled={!queue.length} className="neon-btn rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-40">▶ Réviser{queue.length ? ` (${queue.length})` : ""}</button>
-                <button type="button" onClick={() => { setImporting(null); setDraft({ fen: EMPTY, chapter: chapterNames.at(-1) ?? "", page: "", label: "", note: "", key: false }); }}
+                <button type="button" onClick={() => { setImporting(null); setDraft({ fen: EMPTY, chapter: chapterNames.at(-1) ?? "", page: "", label: "", note: "", key: false, line: "" }); }}
                   className="rounded-xl border border-gold/50 px-4 py-2 text-sm font-semibold text-gold hover:bg-gold/10">＋ Diagramme</button>
                 <button type="button" onClick={() => { setDraft(null); setImporting({ text: "" }); }} title="Ajouter d'un coup les diagrammes d'un fichier PGN"
                   className="rounded-xl border border-line px-4 py-2 text-sm hover:border-gold/50">⇪ Importer</button>
@@ -281,7 +286,8 @@ export default function BibliothequePage() {
                   className="resize-y rounded-lg border border-line bg-surface-2/60 px-2.5 py-2 font-mono text-xs outline-none focus:border-gold/60" />
                 {plan && importing.text.trim() && (
                   <p className="text-xs">
-                    <b className="text-win">{plan.add.length}</b> à ajouter
+                    <b className="text-win">{plan.add.length}</b> à ajouter{plan.add.some((x) => x.line) ? <>, dont <b>{plan.add.filter((x) => x.line).length}</b> avec les coups du livre</> : null}
+                    {plan.add.some((x) => x.lineProblem) ? <> · <span className="text-gold">coups illisibles pour {plan.add.filter((x) => x.lineProblem).length} (la position est gardée) : {plan.add.filter((x) => x.lineProblem).slice(0, 2).map((x) => `${x.page ? `p. ${x.page}` : x.label ?? "?"} : ${x.lineProblem}`).join(" ; ")}</span></> : null}
                     {plan.dup.length ? <> · {plan.dup.length} déjà dans le livre</> : null}
                     {plan.bad.length ? <> · <span className="text-gold">{plan.bad.length} impossible{plan.bad.length > 1 ? "s" : ""} ({plan.bad.slice(0, 3).map((b) => `${b.page ? `p. ${b.page}` : b.label ?? "?"} : ${b.problem}`).join(" ; ")})</span></> : null}
                   </p>
@@ -314,6 +320,13 @@ export default function BibliothequePage() {
                     </label>
                     <datalist id="lib-chapters">{chapterNames.map((c) => <option key={c} value={c} />)}</datalist>
                   </div>
+                  <label className="flex flex-col gap-1 text-xs text-muted">Les coups du livre (facultatif)
+                    <textarea value={draft.line} onChange={(e) => setDraft({ ...draft, line: e.target.value })} rows={3} spellCheck={false} placeholder="1.Td4 Ta1 2.Rc7 Tc1+ 3.Rb6 (variantes entre parenthèses)"
+                      className={`resize-y rounded-lg border bg-surface-2/60 px-2.5 py-2 font-mono text-sm text-text outline-none focus:border-gold/60 ${draftLine && "error" in draftLine ? "border-danger/60" : "border-line"}`} />
+                    {draftLine && ("error" in draftLine
+                      ? <span className="text-danger">{draftLine.error}</span>
+                      : <span className="text-win">✓ {draftLine.moves} coup{draftLine.moves > 1 ? "s" : ""} lu{draftLine.moves > 1 ? "s" : ""} : tu pourras rejouer l&apos;exposé et le revoir de mémoire.</span>)}
+                  </label>
                   <label className="flex flex-col gap-1 text-xs text-muted">Ton idée à retenir (facultatif)
                     <textarea value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} rows={3} placeholder="Dans tes mots : le roi va devant le pion, la tour coupe…"
                       className="resize-y rounded-lg border border-line bg-surface-2/60 px-2.5 py-2 text-sm text-text outline-none focus:border-gold/60" />
@@ -324,8 +337,8 @@ export default function BibliothequePage() {
                   </label>
                   <p className="text-xs text-muted">Recopie la position, pas le texte du livre : la note, c&apos;est ta propre formulation.</p>
                   <div className="mt-auto flex flex-wrap gap-2">
-                    <button type="submit" disabled={!!positionProblem(draft.fen)} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40">Enregistrer ⚒</button>
-                    {!draft.id && <button type="button" onClick={() => saveDraft(true)} disabled={!!positionProblem(draft.fen)} title="Enregistrer et recopier le suivant (Ctrl+Entrée)"
+                    <button type="submit" disabled={!!positionProblem(draft.fen) || !!(draftLine && "error" in draftLine)} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40">Enregistrer ⚒</button>
+                    {!draft.id && <button type="button" onClick={() => saveDraft(true)} disabled={!!positionProblem(draft.fen) || !!(draftLine && "error" in draftLine)} title="Enregistrer et recopier le suivant (Ctrl+Entrée)"
                       className="rounded-lg border border-gold/50 px-4 py-2 text-sm font-semibold text-gold hover:bg-gold/10 disabled:opacity-40">Enregistrer + suivant</button>}
                     <button type="button" onClick={() => setDraft(null)} className="rounded-lg px-3 py-2 text-sm text-muted hover:text-text">Annuler</button>
                   </div>
@@ -351,7 +364,7 @@ export default function BibliothequePage() {
                           <span className="flex items-center justify-between gap-1 px-0.5 text-[12px]">
                             <b className="min-w-0 truncate">{d.key ? "★ " : ""}{[d.page && `p. ${d.page}`, d.label].filter(Boolean).join(" · ") || "Diagramme"}</b>
                             <span className="shrink-0 text-muted" title="Ce que la forge a trouvé">
-                              {forging === d.id ? "⚒…" : d.forged === "unsure" ? "?" : !d.forged ? "⏳" : <>{f!.unique ? "🔑" : ""}{f!.pair ? "⚖" : ""}</>}
+                              {d.line ? "📖" : ""}{forging === d.id ? "⚒…" : d.forged === "unsure" ? (d.line ? "" : "?") : !d.forged ? "⏳" : <>{f!.unique ? "🔑" : ""}{f!.pair ? "⚖" : ""}</>}
                             </span>
                           </span>
                           {state && <span className={`px-0.5 text-[11px] ${state === "à revoir" ? "font-semibold text-neon" : "text-muted"}`}>{state}</span>}
@@ -384,7 +397,7 @@ export default function BibliothequePage() {
               <StaticBoard fen={openD.fen} label="Diagramme" />
               <p className="text-xs text-muted">{openD.fen.split(" ")[1] === "b" ? "Les Noirs jouent" : "Les Blancs jouent"}</p>
               {openD.note && <p className="text-sm"><b>Ton idée : </b>{openD.note}</p>}
-              {openD.forged === "unsure" && <p className="text-xs text-muted">Trop de pièces pour les tables de finales, et le moteur n&apos;est pas assez sûr de lui : pas d&apos;exercice automatique pour cette position.</p>}
+              {openD.forged === "unsure" && <p className="text-xs text-muted">Trop de pièces pour les tables de finales, et le moteur n&apos;est pas assez sûr de lui : pas de verdict ni de paire pour cette position{openD.line ? " (l'exposé, lui, se rejoue)" : ""}.</p>}
               {!openD.forged && <p className="text-xs text-muted">⚒ La forge travaille sur cette position…</p>}
               {f && (
                 <details className="rounded-lg bg-surface-2/50 px-3 py-2 text-xs">
@@ -396,6 +409,12 @@ export default function BibliothequePage() {
                   </ul>
                 </details>
               )}
+              {lineOf(openD) && (
+                <button type="button" onClick={() => { setOpen(null); setPlay({ game: "view", diagram: openD }); }}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-gold/50 bg-gold/10 px-3.5 py-2.5 text-left text-sm hover:bg-gold/15">
+                  <span><b className="text-gold">📖 Voir l&apos;exposé</b><span className="block text-xs text-muted">Les coups du livre, variantes comprises, sur l&apos;échiquier</span></span><span aria-hidden className="text-gold">→</span>
+                </button>
+              )}
               {games.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {games.map((g, i) => (
@@ -405,7 +424,7 @@ export default function BibliothequePage() {
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-2 border-t border-line/60 pt-3 text-sm">
-                <button type="button" onClick={() => { setDraft({ id: openD.id, fen: openD.fen, chapter: openD.chapter ?? "", page: openD.page ?? "", label: openD.label ?? "", note: openD.note ?? "", key: !!openD.key }); setOpen(null); }}
+                <button type="button" onClick={() => { setDraft({ id: openD.id, fen: openD.fen, chapter: openD.chapter ?? "", page: openD.page ?? "", label: openD.label ?? "", note: openD.note ?? "", key: !!openD.key, line: (() => { const t = lineOf(openD); return t ? formatLine(openD.fen, t) : ""; })() }); setOpen(null); }}
                   className="rounded-lg border border-line px-3 py-1.5 hover:border-gold/50">✎ Modifier</button>
                 {!confirmDel ? (
                   <button type="button" onClick={() => setConfirmDel(true)} className="rounded-lg px-3 py-1.5 text-muted hover:text-danger">Supprimer</button>

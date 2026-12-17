@@ -23,7 +23,7 @@ describe("nature des finales", () => {
 describe("classement des fautes", () => {
   it("ouverture avant le 10e coup, finale d'après le matériel, finale gâchée à part", () => {
     expect(classify(card("g", { ply: 12 })).area).toBe("ouverture");
-    expect(classify(card("g", { fen: ROOK_END }))).toMatchObject({ key: "finale:tours", chapter: "tours" });
+    expect(classify(card("g", { fen: ROOK_END }))).toMatchObject({ key: "finale:tours", area: "finale" });
     const wasted = card("g", { fen: ROOK_END, kind: "endgame", result: "draw", before: 90 });
     expect(classify(wasted)).toMatchObject({ key: "conversion:tours", area: "conversion" });
     expect(cost(wasted)).toBeCloseTo(0.4);

@@ -2,7 +2,7 @@
 import { TrustBadge } from "./TrustBadge";
 import { prizePlan } from "../lib/stakes";
 import { ShareButtons } from "./ShareButtons";
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useState, type ReactNode } from "react";
 import { SITE_NAME } from "../lib/site";
 import { ChatPanel } from "./ChatPanel";
 import { isOfficial, SNG_MAX_SIZE, SNG_MIN_SIZE, type ChatAck, type ChatMessage, type ClubSummary, type SngCreatePayload, type SngSnapshot, type TimeControlId } from "@chessarena/shared";
@@ -319,9 +319,9 @@ function Lobby({ lobby, busy, error, onRegister, onJoin, onCreate, invite, userI
                 <div className="h-full rounded-full bg-neon" style={{ width: `${(n / t.size) * 100}%` }} />
               </div>
             </div>
-            <button type="button" disabled={busy !== null} onClick={() => (isCustom(t) ? onJoin(t.id) : onRegister(t.formatId))} className="neon-btn shrink-0 rounded-lg px-3 py-2 text-sm font-semibold">
+            <PaidJoin cents={t.buyInCents} currency={t.currency} disabled={busy !== null} onConfirm={() => (isCustom(t) ? onJoin(t.id) : onRegister(t.formatId))} className="neon-btn shrink-0 rounded-lg px-3 py-2 text-sm font-semibold">
               {busy === key ? "…" : `Rejoindre ${n}/${t.size}`}
-            </button>
+            </PaidJoin>
           </div>
         );
       })}
@@ -542,9 +542,9 @@ function InviteCard({ t, userId, busy, onJoin }: { t: SngSnapshot; userId: strin
       {t.startsAt && t.status === "registering" && <p className="mt-1 text-sm font-semibold text-gold">Départ {startsLabel(t.startsAt)} ({startsIn(t.startsAt)})</p>}
       <p className="mt-1 text-sm">{n}/{t.size} inscrits</p>
       {(t.status === "registering" || arenaJoinable(t)) && !already && (
-        <button type="button" disabled={busy !== null} onClick={() => onJoin(t.id)} className="neon-btn mt-3 w-full rounded-lg px-3 py-2.5 font-semibold">
+        <PaidJoin cents={t.buyInCents} currency={t.currency} disabled={busy !== null} onConfirm={() => onJoin(t.id)} className="neon-btn mt-3 w-full rounded-lg px-3 py-2.5 font-semibold">
           {busy === t.id ? "Inscription…" : arenaJoinable(t) ? "Rejoindre l'arena en cours" : "Rejoindre le tournoi"}
-        </button>
+        </PaidJoin>
       )}
       {t.status !== "registering" && !arenaJoinable(t) && <p className="mt-2 text-sm text-gold">Ce tournoi a déjà {t.status === "running" ? "commencé" : "pris fin"}.</p>}
     </div>
@@ -830,5 +830,22 @@ function Crosstable({ t, userId }: { t: SngSnapshot; userId: string }) {
         <p className="mt-1.5 text-[11px] text-muted">+ victoire, ½ nulle, − défaite ; le nombre est le rang de l'adversaire, B/N la couleur jouée.</p>
       </div>
     </details>
+  );
+}
+
+/**
+ * Bouton d'inscription : si le tournoi a une entrée, on demande d'abord de confirmer le montant prélevé.
+ * Rien n'est pris sur le solde sans ce second clic.
+ */
+function PaidJoin({ cents, currency, disabled, onConfirm, className, children }: { cents: number; currency: SngSnapshot["currency"]; disabled?: boolean; onConfirm: () => void; className: string; children: ReactNode }) {
+  const [ask, setAsk] = useState(false);
+  if (!cents) return <button type="button" disabled={disabled} onClick={onConfirm} className={className}>{children}</button>;
+  if (!ask) return <button type="button" disabled={disabled} onClick={() => setAsk(true)} className={className}>{children}</button>;
+  return (
+    <span role="group" aria-label="Confirmer l'inscription" className="flex shrink-0 flex-wrap items-center gap-1.5 rounded-lg border border-gold/50 bg-gold/10 p-1.5 text-xs">
+      <span className="px-1">Entrée <b className="tabular text-gold">{formatMoney(cents, currency)}</b> prélevée</span>
+      <button type="button" disabled={disabled} onClick={() => { setAsk(false); onConfirm(); }} className="rounded-md bg-gold px-2.5 py-1 font-semibold text-ink">Confirmer</button>
+      <button type="button" onClick={() => setAsk(false)} className="rounded-md px-2 py-1 text-muted hover:text-text">Annuler</button>
+    </span>
   );
 }

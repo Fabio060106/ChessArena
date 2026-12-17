@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { looksFrench, mainLine, parseLine, positionAt, serialize, tokenize, toEnglish } from "./bookLine";
+
+const LUCENA = "1K6/1P2k3/8/8/8/8/r7/3R4 w - - 0 1";
+
+describe("lecture des coups d'un livre", () => {
+  it("numéros, signes et commentaires ignorés, parenthèses gardées", () => {
+    expect(tokenize("1.Td4! Rf7 {le pont} 2.Tf4+?! (2.Rc7?? Tc2+) Re6 1-0")).toEqual(["Td4", "Rf7", "Tf4+", "(", "Rc7", "Tc2+", ")", "Re6"]);
+  });
+  it("français → anglais, roques et promotions", () => {
+    expect(toEnglish("Td4", true)).toBe("Rd4");
+    expect(toEnglish("Rc7", true)).toBe("Kc7");
+    expect(toEnglish("c8=T", true)).toBe("c8=R");
+    expect(toEnglish("b8D+", true)).toBe("b8=Q+");
+    expect(toEnglish("0-0", false)).toBe("O-O");
+    expect(toEnglish("e8Q", false)).toBe("e8=Q");
+    expect(toEnglish("Nf3", false)).toBe("Nf3");
+  });
+  it("notation devinée : D/T/F/C = français ; K/Q/B/N = anglais ; sinon français", () => {
+    expect(looksFrench(["Td4"])).toBe(true);
+    expect(looksFrench(["Kc7", "Rd4"])).toBe(false);
+    expect(looksFrench(["Rc7"])).toBe(true);
+  });
+});
+
+describe("arbre de l'exposé", () => {
+  it("Lucena en français, avec une variante", () => {
+    const r = parseLine(LUCENA, "1.Td4 Ta1 (1...Re6 2.Rc7) 2.Rc7 Tc1+ 3.Rb6");
+    expect("error" in r).toBe(false);
+    if ("error" in r) return;
+    expect(r.moves).toBe(7);
+    expect(mainLine(r.tree)).toEqual(["Rd4", "Ra1", "Kc7", "Rc1+", "Kb6"]);
+    expect(r.tree.k[0]!.k.map((x) => x.m)).toEqual(["Ra1", "Ke6"]);
+    expect(serialize(r.tree)).toBe("Rd4 Ra1 (Ke6 Kc7) Kc7 Rc1+ Kb6");
+    // la forme stockée se relit à l'identique
+    const again = parseLine(LUCENA, serialize(r.tree));
+    expect("error" in again ? null : serialize(again.tree)).toBe(serialize(r.tree));
+  });
+  it("le même exposé en anglais", () => {
+    const r = parseLine(LUCENA, "1. Rd4 Ra1 2. Kc7 Rc1+ 3. Kb6");
+    expect("error" in r ? r.error : mainLine(r.tree)).toEqual(["Rd4", "Ra1", "Kc7", "Rc1+", "Kb6"]);
+  });
+  it("erreurs claires : coup impossible, parenthèses", () => {
+    expect(parseLine(LUCENA, "1.Td4 Tb5")).toMatchObject({ error: expect.stringMatching(/Coup 2 : « Tb5 »/) });
+    expect(parseLine(LUCENA, "(1.Td4)")).toMatchObject({ error: expect.stringMatching(/premier coup/) });
+    expect(parseLine(LUCENA, "1.Td4 (1.Tc1")).toMatchObject({ error: expect.stringMatching(/Il manque/) });
+  });
+  it("position au bout d'un chemin", () => {
+    const r = parseLine(LUCENA, "1.Td4 Ta1 2.Rc7");
+    if ("error" in r) throw new Error(r.error);
+    const p = positionAt(LUCENA, r.tree, [0, 0, 0]);
+    expect(p.sans).toEqual(["Rd4", "Ra1", "Kc7"]);
+    expect(p.last).toBe("b8c7");
+  });
+});
+
+import { formatLine } from "./bookLine";
+describe("affichage de l'exposé", () => {
+  it("numéros et notation française, variantes entre parenthèses ; le texte se relit", () => {
+    const r = parseLine(LUCENA, "1.Td4 Ta1 (1...Re6 2.Rc7) 2.Rc7 Tc1+ 3.Rb6");
+    if ("error" in r) throw new Error(r.error);
+    const txt = formatLine(LUCENA, r.tree);
+    expect(txt).toBe("1.Td4 Ta1 (1...Re6 2.Rc7) 2.Rc7 Tc1+ 3.Rb6");
+    const again = parseLine(LUCENA, txt);
+    expect("error" in again ? again.error : serialize(again.tree)).toBe(serialize(r.tree));
+  });
+  it("les Noirs au trait : 1...", () => {
+    const fen = "4k3/7R/8/3KP3/8/8/8/r7 b - - 0 1";
+    const r = parseLine(fen, "1...Ta6 2.e6 Ta1");
+    if ("error" in r) throw new Error(r.error);
+    expect(formatLine(fen, r.tree)).toBe("1...Ta6 2.e6 Ta1");
+  });
+});
