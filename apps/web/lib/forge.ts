@@ -20,6 +20,8 @@ export interface OracleResult {
   source: "tables" | "moteur";
   /** évaluation du moteur pour le camp au trait (centipions), quand c'est lui qui juge */
   cp?: number;
+  /** les tables auraient dû répondre (7 pièces au plus) mais étaient injoignables : le moteur a pris le relais */
+  fallback?: boolean;
 }
 export type Oracle = (fen: string) => Promise<OracleResult | null>;
 

@@ -10,7 +10,7 @@ import { Engine } from "../../lib/engine";
 import { getJson } from "../../lib/fetchRetry";
 import { dueLabel, reviewCard } from "../../lib/finales";
 import { OUTCOME_LABEL, tweakLabel } from "../../lib/forge";
-import { bookStats, diagramCard, diagramsOf, forgeDiagram, gameFor, gamesOf, newId, positionProblem, reviewQueue, type Book, type Diagram, type Game } from "../../lib/library";
+import { bookStats, diagramCard, diagramsOf, forgeDiagram, gameFor, gamesOf, importPlan, newId, parseDiagramPgn, positionProblem, reviewQueue, type Book, type Diagram, type Game, type ImportedDiagram } from "../../lib/library";
 import { makeOracle } from "../../lib/oracle";
 import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
 import { afterSave, saveRepertoire } from "../../lib/repertoireSync";
@@ -39,6 +39,10 @@ export default function BibliothequePage() {
   const [play, setPlay] = useState<Play>(null);
   const [forging, setForging] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [importing, setImporting] = useState<{ text: string; name?: string } | null>(null);
+  /** diagrammes que la forge n'a pas pu traiter pendant cette visite (tables injoignables) : on réessaiera à la prochaine */
+  const skipped = useRef(new Set<string>());
+  const forgedThisVisit = useRef(0);
   const dirty = useRef(false);
   const base = useRef<RepertoireDoc | null>(null);
   const engine = useRef<Engine | null>(null);
@@ -96,19 +100,26 @@ export default function BibliothequePage() {
   const forgeOne = useCallback(async (d: Diagram) => {
     setForging(d.id);
     let forged: Awaited<ReturnType<typeof forgeDiagram>>;
-    try { forged = await forgeDiagram(d.fen, oracle); } catch { forged = "unsure"; }
+    try { forged = await forgeDiagram(d.fen, oracle); } catch { forged = null; }
+    forgedThisVisit.current += 1;
+    // un temps de pause entre deux diagrammes : on ménage les tables de finales de Lichess
+    await new Promise((r) => setTimeout(r, 1200));
     setForging(null);
+    if (!forged) { skipped.current.add(d.id); return; }
+    const result = forged;
     update((x) => {
       const cur = x.diagrams?.[d.id];
       if (!cur || cur.fen !== d.fen) return x;
-      return { ...x, diagrams: { ...x.diagrams, [d.id]: { ...cur, forged, updated: new Date().toISOString() } } };
+      return { ...x, diagrams: { ...x.diagrams, [d.id]: { ...cur, forged: result, updated: new Date().toISOString() } } };
     });
   }, [oracle, update]);
   useEffect(() => {
-    if (forging || !doc) return;
-    const next = Object.values(doc.diagrams ?? {}).find((d) => !d.forged);
+    if (forging || !doc || forgedThisVisit.current >= 60) return;
+    // d'abord le livre ouvert, dans l'ordre du livre
+    const all = Object.values(doc.diagrams ?? {}).filter((d) => !d.forged && !skipped.current.has(d.id)).sort((a, b) => a.created.localeCompare(b.created));
+    const next = all.find((d) => d.book === bookId) ?? all[0];
     if (next) void forgeOne(next);
-  }, [doc, forging, forgeOne]);
+  }, [doc, forging, forgeOne, bookId]);
 
   const addBook = (title: string) => {
     const t = title.trim();
@@ -136,6 +147,23 @@ export default function BibliothequePage() {
       setDraft({ fen: draft.fen, chapter: draft.chapter, page: draft.page, label: Number.isFinite(n) && draft.label.trim() ? String(n + 1) : "", note: "", key: false });
       setNotice("Diagramme enregistré : la forge s'en occupe. Modifie la position pour le suivant.");
     } else { setDraft(null); setNotice("Diagramme enregistré : la forge s'en occupe."); }
+  };
+  const plan = useMemo(() => (importing ? importPlan(parseDiagramPgn(importing.text), diagrams) : null), [importing, diagrams]);
+  const doImport = (items: readonly ImportedDiagram[]) => {
+    if (!book || !items.length) return;
+    const base0 = Date.now();
+    update((x) => {
+      const next = { ...(x.diagrams ?? {}) };
+      items.forEach((it, i) => {
+        // l'ordre du fichier est l'ordre du livre : les dates de création le gardent
+        const at = new Date(base0 + i).toISOString();
+        const id = newId("dg");
+        next[id] = { id, book: book.id, fen: it.fen, created: at, updated: at, ...(it.chapter ? { chapter: it.chapter } : {}), ...(it.page ? { page: it.page } : {}), ...(it.label ? { label: it.label } : {}), ...(it.key ? { key: true } : {}) };
+      });
+      return { ...x, diagrams: next, books: { ...(x.books ?? {}), [book.id]: { ...book, updated: new Date().toISOString() } } };
+    });
+    setImporting(null);
+    setNotice(`${items.length} diagramme${items.length > 1 ? "s" : ""} importé${items.length > 1 ? "s" : ""} : la forge les prépare au fil de l'eau.`);
   };
   const remove = (id: string) => {
     update((x) => {
@@ -226,14 +254,44 @@ export default function BibliothequePage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="font-display text-xl font-semibold">📖 {book.title}</h2>
-                <p className="text-xs text-muted">{stats.total} diagramme{stats.total > 1 ? "s" : ""}{stats.due ? <> · <b className="text-neon">{stats.due}</b> à revoir</> : null}{stats.fresh ? ` · ${stats.fresh} nouveau${stats.fresh > 1 ? "x" : ""}` : ""}{forging ? " · ⚒ la forge travaille…" : ""}</p>
+                <p className="text-xs text-muted">{stats.total} diagramme{stats.total > 1 ? "s" : ""}{stats.due ? <> · <b className="text-neon">{stats.due}</b> à revoir</> : null}{stats.fresh ? ` · ${stats.fresh} nouveau${stats.fresh > 1 ? "x" : ""}` : ""}{forging ? ` · ⚒ la forge travaille (${diagrams.filter((d) => !d.forged).length} en attente)` : ""}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={startSession} disabled={!queue.length} className="neon-btn rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-40">▶ Réviser{queue.length ? ` (${queue.length})` : ""}</button>
-                <button type="button" onClick={() => setDraft({ fen: EMPTY, chapter: chapterNames.at(-1) ?? "", page: "", label: "", note: "", key: false })}
+                <button type="button" onClick={() => { setImporting(null); setDraft({ fen: EMPTY, chapter: chapterNames.at(-1) ?? "", page: "", label: "", note: "", key: false }); }}
                   className="rounded-xl border border-gold/50 px-4 py-2 text-sm font-semibold text-gold hover:bg-gold/10">＋ Diagramme</button>
+                <button type="button" onClick={() => { setDraft(null); setImporting({ text: "" }); }} title="Ajouter d'un coup les diagrammes d'un fichier PGN"
+                  className="rounded-xl border border-line px-4 py-2 text-sm hover:border-gold/50">⇪ Importer</button>
               </div>
             </div>
+
+            {importing && (
+              <div className="flex flex-col gap-3 rounded-xl border border-gold/40 bg-surface-2/40 p-3 text-sm" aria-label="Importer des diagrammes">
+                <p className="font-display text-base font-semibold">Importer des diagrammes dans « {book.title} »</p>
+                <p className="text-xs text-muted">Un fichier PGN de positions : une partie par diagramme, la position dans [FEN], et si tu veux [Chapitre], [Page], [Diagramme], [Essentiel &quot;1&quot;]. Les coups et commentaires sont ignorés.</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="cursor-pointer rounded-lg border border-line px-3 py-1.5 hover:border-gold/50">
+                    📄 Choisir un fichier
+                    <input type="file" accept=".pgn,.txt,text/plain,application/x-chess-pgn" className="sr-only"
+                      onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((text) => setImporting({ text, name: f.name })); }} />
+                  </label>
+                  {importing.name && <span className="text-xs text-muted">{importing.name}</span>}
+                </div>
+                <textarea value={importing.text} onChange={(e) => setImporting({ text: e.target.value })} rows={5} spellCheck={false} placeholder={'…ou colle le PGN ici\n[Chapitre "1. Finales de pions"]\n[Page "12"]\n[FEN "7k/8/8/8/p3K3/8/8/8 w - - 0 1"]'}
+                  className="resize-y rounded-lg border border-line bg-surface-2/60 px-2.5 py-2 font-mono text-xs outline-none focus:border-gold/60" />
+                {plan && importing.text.trim() && (
+                  <p className="text-xs">
+                    <b className="text-win">{plan.add.length}</b> à ajouter
+                    {plan.dup.length ? <> · {plan.dup.length} déjà dans le livre</> : null}
+                    {plan.bad.length ? <> · <span className="text-gold">{plan.bad.length} impossible{plan.bad.length > 1 ? "s" : ""} ({plan.bad.slice(0, 3).map((b) => `${b.page ? `p. ${b.page}` : b.label ?? "?"} : ${b.problem}`).join(" ; ")})</span></> : null}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => plan && doImport(plan.add)} disabled={!plan?.add.length} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40">Importer {plan?.add.length ? plan.add.length : ""} diagramme{(plan?.add.length ?? 0) > 1 ? "s" : ""}</button>
+                  <button type="button" onClick={() => setImporting(null)} className="rounded-lg px-3 py-2 text-sm text-muted hover:text-text">Annuler</button>
+                </div>
+              </div>
+            )}
 
             {draft && (
               <div className="grid gap-4 rounded-xl border border-gold/40 bg-surface-2/40 p-3 md:grid-cols-[minmax(0,400px)_1fr]" aria-label="Recopier un diagramme">
@@ -306,7 +364,7 @@ export default function BibliothequePage() {
             ))}
           </section>
         )}
-        <p className="text-xs text-muted">Bientôt : ouvrir ton livre en PDF ici même, page à côté de l&apos;échiquier. Le fichier restera sur ton appareil.</p>
+        <p className="text-xs text-muted">Ta bibliothèque est privée : toi seul vois tes livres, tes diagrammes et tes notes.</p>
       </div>
 
       {openD && book && (() => {

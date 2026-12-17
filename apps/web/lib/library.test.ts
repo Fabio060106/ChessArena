@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Oracle } from "./forge";
-import { bookStats, diagramCard, fenFromPlacement, forgeDiagram, formatPieces, gameFor, gamesOf, parsePieces, placementFromFen, positionProblem, reviewQueue, type Diagram, type Placement } from "./library";
+import { bookStats, diagramCard, fenFromPlacement, forgeDiagram, formatPieces, gameFor, gamesOf, importPlan, parseDiagramPgn, parsePieces, placementFromFen, positionProblem, reviewQueue, type Diagram, type Placement } from "./library";
 
 const LUCENA = "1K6/1P2k3/8/8/8/8/r7/3R4 w - - 0 1";
 
@@ -44,14 +44,16 @@ describe("forge d'un diagramme", () => {
   it("verdict, coup unique et paire quand les tables les donnent", async () => {
     const f = await forgeDiagram(LUCENA, tables("win", [{ uci: "d1d4", san: "Rd4", category: "win" }, { uci: "d1d2", san: "Rd2", category: "draw" }]), new Date("2026-12-17T00:00:00Z"));
     expect(f).not.toBe("unsure");
-    if (f === "unsure") return;
+    if (!f || f === "unsure") return;
     expect(f).toMatchObject({ category: "win", outcome: "w", source: "tables", unique: { san: "Rd4" } });
     // toutes les voisines sont nulles dans cet oracle : la première fait la paire
     expect(f.pair?.outcome).toBe("draw");
   });
-  it("moteur pas sûr de lui : « unsure »", async () => {
+  it("moteur pas sûr de lui : « unsure » ; tables injoignables : on réessaiera (null)", async () => {
     const vague: Oracle = async () => ({ category: "win", moves: null, best: null, source: "moteur", cp: 180 });
     expect(await forgeDiagram(LUCENA, vague)).toBe("unsure");
+    const down: Oracle = async () => ({ category: "win", moves: null, best: null, source: "moteur", cp: 180, fallback: true });
+    expect(await forgeDiagram(LUCENA, down)).toBeNull();
   });
 });
 
@@ -80,5 +82,43 @@ describe("révision d'un livre", () => {
   it("le diagramme devient une fiche jouable", () => {
     const c = diagramCard(diag("a", { chapter: "1.1", page: "12", label: "1-3", note: "Le pont !" }), "Dvoretsky");
     expect(c).toMatchObject({ name: "Dvoretsky · 1.1 · p. 12 · 1-3", verdict: "win", ideal: "Rd4", accepted: ["Rd4"], rule: "Le pont !" });
+  });
+});
+
+describe("import d'un PGN de diagrammes", () => {
+  const pgn = `[Event "Manuel"]
+[Chapitre "1. Finales de pions"]
+[Page "12"]
+[Diagramme "1-3"]
+[Essentiel "1"]
+[SetUp "1"]
+[FEN "7k/8/8/8/p3K3/8/8/8 w - - 0 1"]
+
+*
+
+[Event "Finales de tours"]
+[Round "4-1"]
+[FEN "1K6/1P2k3/8/8/8/8/r7/3R4 w - - 0 1"]
+
+1. Rd4 *
+
+[Event "?"]
+[FEN "8/8/8/8/8/8/8/K7 w - - 0 1"]
+
+*
+`;
+  it("positions, chapitre, page, numéro, essentiel ; positions impossibles signalées", () => {
+    const items = parseDiagramPgn(pgn);
+    expect(items).toHaveLength(3);
+    expect(items[0]).toEqual({ fen: "7k/8/8/8/p3K3/8/8/8 w - - 0 1", chapter: "1. Finales de pions", page: "12", label: "1-3", key: true });
+    expect(items[1]).toMatchObject({ chapter: "Finales de tours", label: "4-1" });
+    expect(items[2]!.problem).toMatch(/roi noir/);
+  });
+  it("plan d'import : les doublons et les positions impossibles sont écartés", () => {
+    const items = parseDiagramPgn(pgn);
+    const plan = importPlan([...items, items[0]!], [diag("x", { fen: "1K6/1P2k3/8/8/8/8/r7/3R4 w - - 0 1" })]);
+    expect(plan.add).toHaveLength(1);
+    expect(plan.dup).toHaveLength(2);
+    expect(plan.bad).toHaveLength(1);
   });
 });

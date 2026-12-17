@@ -13,14 +13,14 @@ export function makeOracle(engine: () => Engine | null, depth = 16): Oracle {
   const cache = new Map<string, Promise<OracleResult | null>>();
   let chain: Promise<unknown> = Promise.resolve();
 
-  const viaEngine = (fen: string): Promise<OracleResult | null> => {
+  const viaEngine = (fen: string, fallback = false): Promise<OracleResult | null> => {
     const run = chain.then(async () => {
       const e = engine();
       if (!e) return null;
       const l = await e.analyse(fen, depth);
       if (!l) return null;
       const cp = scoreToCp(l.score) * (fen.split(" ")[1] === "b" ? -1 : 1);
-      return { category: categoryFromCp(cp), moves: null, best: l.pv[0] ?? null, source: "moteur", cp } satisfies OracleResult;
+      return { category: categoryFromCp(cp), moves: null, best: l.pv[0] ?? null, source: "moteur", cp, ...(fallback ? { fallback } : {}) } satisfies OracleResult;
     });
     chain = run.catch(() => null);
     return run;
@@ -38,6 +38,7 @@ export function makeOracle(engine: () => Engine | null, depth = 16): Oracle {
           return { category: t.category, moves: t.moves.map((m) => ({ uci: m.uci, san: m.san, category: m.category })), best: t.moves[0]?.uci ?? null, source: "tables" };
         }
       } catch { /* le moteur prend le relais */ }
+      return viaEngine(fen, true);
     }
     return viaEngine(fen);
   };

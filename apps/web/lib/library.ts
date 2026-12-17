@@ -125,10 +125,15 @@ export function positionProblem(fen: string): string | null {
 
 // ——— la forge ———
 
-/** Tout ce que la forge sait tirer d'une position : verdict, coup unique, paire minimale. */
-export async function forgeDiagram(fen: string, oracle: Oracle, now = new Date()): Promise<Forged | "unsure"> {
+/**
+ * Tout ce que la forge sait tirer d'une position : verdict, coup unique, paire minimale.
+ * null : les tables étaient injoignables et le moteur pas assez sûr — on réessaiera plus tard (rien n'est enregistré).
+ */
+export async function forgeDiagram(fen: string, oracle: Oracle, now = new Date()): Promise<Forged | "unsure" | null> {
   const base = await oracle(fen);
-  if (!confident(base)) return "unsure";
+  if (!base) return null;
+  const fallback = !!base.fallback;
+  if (!confident(base)) return fallback ? null : "unsure";
   const u = uniqueMove(base);
   const p = await findPair(fen, oracle);
   return {
@@ -190,4 +195,46 @@ export function bookStats(diagrams: readonly Diagram[], prog: Record<string, Car
     due: diagrams.filter((d) => gamesOf(d).length && prog?.[d.id] && Date.parse(prog[d.id]!.due) <= now).length,
     fresh: diagrams.filter((d) => gamesOf(d).length && !prog?.[d.id]).length,
   };
+}
+
+// ——— import : un fichier PGN de positions (une « partie » par diagramme) ———
+
+export interface ImportedDiagram { fen: string; chapter?: string; page?: string; label?: string; key?: boolean; problem?: string }
+
+/**
+ * Lit un PGN de diagrammes : chaque partie porte la position dans [FEN "…"], et, au choix, [Chapitre "…"]
+ * (ou [Event]), [Page "…"], [Diagramme "…"] (ou [Round]) et [Essentiel "1"]. Les coups et commentaires éventuels
+ * sont ignorés : seule la position compte.
+ */
+export function parseDiagramPgn(text: string): ImportedDiagram[] {
+  const games = text.replace(/\r/g, "").split(/\n\s*\n(?=\s*\[)/);
+  const out: ImportedDiagram[] = [];
+  for (const g of games) {
+    const tags: Record<string, string> = {};
+    for (const m of g.matchAll(/^\s*\[(\w+)\s+"((?:[^"\\]|\\.)*)"\]/gm)) tags[m[1]!.toLowerCase()] = m[2]!.replace(/\\"/g, '"').trim();
+    if (!tags.fen) continue;
+    const parts = tags.fen.split(/\s+/);
+    const fen = `${parts[0]} ${parts[1] === "b" ? "b" : "w"} - - 0 1`;
+    const chapter = tags.chapitre || (tags.event && tags.event !== "?" ? tags.event : "");
+    const label = tags.diagramme || (tags.round && tags.round !== "?" && tags.round !== "-" ? tags.round : "");
+    const problem = parts[0]?.split("/").length === 8 ? positionProblem(fen) : "Position illisible.";
+    out.push({
+      fen, ...(chapter ? { chapter } : {}), ...(tags.page ? { page: tags.page } : {}), ...(label ? { label } : {}),
+      ...(tags.essentiel === "1" ? { key: true } : {}), ...(problem ? { problem } : {}),
+    });
+  }
+  return out;
+}
+
+/** Les diagrammes à ajouter à un livre : positions valides, sans doublon (même position à la même page). */
+export function importPlan(items: readonly ImportedDiagram[], existing: readonly Diagram[]) {
+  const seen = new Set(existing.map((d) => `${d.fen.split(" ").slice(0, 2).join(" ")}|${d.page ?? ""}`));
+  const add: ImportedDiagram[] = [], dup: ImportedDiagram[] = [], bad: ImportedDiagram[] = [];
+  for (const it of items) {
+    if (it.problem) { bad.push(it); continue; }
+    const k = `${it.fen.split(" ").slice(0, 2).join(" ")}|${it.page ?? ""}`;
+    if (seen.has(k)) { dup.push(it); continue; }
+    seen.add(k); add.push(it);
+  }
+  return { add, dup, bad };
 }
