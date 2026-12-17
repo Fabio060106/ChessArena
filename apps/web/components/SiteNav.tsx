@@ -20,6 +20,7 @@ const LINKS = [
   ["/entrainement", "Entraînement"],
   ["/repertoire", "Répertoire"],
   ["/tactique", "Tactique"],
+  ["/finales", "Culture des finales"],
   ["/arme-secrete", "Arme secrète"],
   ["/semaine", "Ma semaine"],
   ["/portefeuille", "Portefeuille"],
@@ -27,7 +28,7 @@ const LINKS = [
 ] as const;
 
 /** L'entraînement : un seul onglet sur ordinateur, avec ses outils dans un menu. */
-const TRAINING = ["/entrainement", "/repertoire", "/tactique", "/semaine", "/arme-secrete", "/parties"] as const;
+const TRAINING = ["/entrainement", "/repertoire", "/tactique", "/finales", "/semaine", "/arme-secrete", "/parties"] as const;
 const isTraining = (h: string) => (TRAINING as readonly string[]).includes(h);
 /** les outils dans l'ordre du menu (présentation d'abord) */
 const TRAINING_LINKS = () => TRAINING.map((h) => [h, LINKS.find(([x]) => x === h)?.[1] ?? h] as const);
@@ -35,6 +36,7 @@ const TRAINING_HINT: Record<string, string> = {
   "/entrainement": "Présentation et accès à tous les outils",
   "/repertoire": "Tes fichiers ChessBase et Lichess à mémoriser",
   "/tactique": "Les positions ratées dans tes parties",
+  "/finales": "Les positions et règles de finale à connaître par cœur",
   "/semaine": "Ton bilan du lundi au dimanche",
   "/arme-secrete": "Des répertoires tout faits",
   "/parties": "Les grandes parties commentées",

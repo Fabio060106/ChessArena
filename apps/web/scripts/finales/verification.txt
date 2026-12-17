@@ -1,0 +1,26 @@
+carre (Blancs) : Kd3 0.00 | Kd4 0.00 | Kd5 -5.86 | Ke5 -6.23 | Ke3 -10.64 | Kf5 -57.02 | Kf4 -58.62 | Kf3 -60.98
+carre-trait (Noirs) : a3 9.17 | Kg7 0.00 | Kg8 0.00 | Kh7 -0.01
+opposition-defense (Noirs) : Ke6 -0.06 | Kd8 -5.89 | Kd7 -6.73 | Kf6 -6.77 | Kd6 -6.77 | Ke8 -6.80 | Kf8 -6.81 | Kf7 -6.86
+opposition-attaque (Blancs) : Ke4 6.38 | Kd3 0.50 | Kc5 0.00 | Kc3 0.00 | Kc4 0.00 | e4 0.00
+sixieme (Blancs) : Kd6 #12 | Kf6 6.55 | Kf5 0.02 | Kd5 0.00
+sixieme-trait (Noirs) : Kf8 -6.46 | Kd8 -6.65
+pion-tour (Blancs) : h6 0.00 | Kf2 0.00 | Kg2 0.00 | Kh2 0.00 | Kh1 0.00 | Kf1 0.00
+reti (Blancs) : Kg7 0.00 | Kh7 -6.13 | Kg8 -6.75 | c7 -6.75
+percee (Blancs) : b6 6.18 | Kb1 -0.35 | Kb2 -0.36 | Ka2 -0.37 | c6 -5.39 | a6 -5.45
+pion-eloigne (Blancs) : Kd3 9.48 | Ke4 8.52 | Ke3 8.27 | h5 8.25 | Kc3 7.61 | Kc4 7.46 | a5 7.16 | g5 6.38
+lucena (Blancs) : Rc1 6.22 | Rb1 6.14 | Rh1 5.31 | Rg1 5.04 | Rd4 4.79 | Rd5 4.71 | Re1+ 4.66 | Rf1 4.63 | Kc8 4.15 | Kc7 3.94 | Rd3 3.94 | Rd6 0.00 | Rd7+ 0.00 | Rd8 0.00 | Ra1 0.00 | Rd2 -0.01
+philidor (Noirs) : Ra4 0.00 | Ra5+ 0.00 | Ra6 0.00 | Rb1 0.00 | Ra3 -0.01 | Ra2 -0.03 | Kd8 -0.04 | Kf8 -0.06 | Rc1 -0.06 | Re1 -0.06 | Rg1 -0.06 | Rf1 -0.12 | Rd1+ -4.24 | Ra8 -14.00 | Rh1 -15.65 | Ra7 -#8
+philidor-echecs (Noirs) : Ra4 0.00 | Ra3 0.00 | Ra2 0.00 | Ra1 0.00 | Kd8 -4.04 | Rb6 -4.10 | Rc6 -5.26 | Kf8 -5.88 | Ra5+ -8.13 | Ra8 -16.33 | Rxe6+ -#6 | Ra7 -#5 | Rd6 -#5
+vancura (Noirs) : Rf6 0.00 | Rf2+ -0.05 | Rh1 -3.59 | Kh7 -4.08 | Rf5 -4.09 | Rf3 -4.10 | Rf7 -4.12 | Rf4 -4.13 | Rg1 -4.21 | Re1 -4.26 | Ra1 -4.26 | Kh6 -5.68 | Kf7 -6.13 | Kg6 -7.57 | Kf6 -17.07 | Rf8 -35.85 | Rd1 -#11 | Rc1+ -#10 | Rb1 -#10
+saavedra (Blancs) : c8=R #13 | Kc3 5.92 | Kb3 5.23 | c8=Q 0.00 | c8=N -4.22 | c8=B -6.39 | Kc1 -7.28
+mauvais-fou (Blancs) : Bf1 0.79 | Bc2 0.70 | Kh1 0.68 | Kh2 0.67 | Bf5 0.64 | Kf2 0.62 | Kf1 0.62 | Bb1 0.61 | Be2 0.60 | Bg6 0.59 | Kg2 0.59 | Bc4 0.50 | Ba6 0.50 | Be4 0.49 | h6 0.42 | Bb5 0.37 | Bh7 0.00
+bon-fou (Blancs) : Kf1 #19 | Bc1 #835 | Kf2 #835 | Kg2 86.98 | Kh2 77.00 | Kh1 76.05 | Be1 8.76 | Bh6 8.61 | Bb4 8.60 | Bg5 8.60 | Bf4 8.56 | Ba5 8.53 | Be3 8.29 | h6 8.08 | Bc3+ 8.06
+tour-fou-coin (Noirs) : Bb3 -0.06 | Bc4 -0.10 | Bd5 -0.30 | Be6 -#7 | Bh7+ -#3 | Bf7+ -#3 | Ba2 -#2
+deux-cavaliers (Blancs) : Kd6 0.25 | Nb6 0.17 | Ne7 0.10 | Kf6 0.09 | Nc6 0.09 | Nf6+ 0.06 | Kf5 0.05 | Nc7+ 0.05 | Nf4 0.04 | Ne3 0.00 | Nc3 0.00 | Nb4 0.00 | Nd7 0.00 | Nf7 0.00 | Ng6 0.00 | Ng4 0.00 | Nf3 0.00 | Nd3 0.00 | Nc4 0.00
+dame-pion-fou (Blancs) : Kf8 0.00 | Kg8 0.00 | Kh8 0.00 | Kh7 0.00 | Kh6 0.00 | Kg6 0.00 | Kf6 0.00 | Kf7 0.00 | Qf5 0.00 | Qe6 0.00 | Qd7 0.00 | Qc8 0.00 | Qg5 0.00 | Qg6 0.00 | Qh5 0.00 | Qh4 0.00 | Qh3 0.00 | Qg3 0.00 | Qg2 0.00 | Qg1 0.00 | Qf3 0.00 | Qe2 0.00 | Qf4 0.00 | Qe4 0.00 | Qd4+ 0.00 | Qc4 0.00 | Qb4+ 0.00 | Qa4 0.00 | Qd1 -9.76
+dame-pion-tour (Blancs) : Kf8 0.00 | Kg8 0.00 | Kh8 0.00 | Kh7 0.00 | Kh6 0.00 | Kg6 0.00 | Kf6 0.00 | Kf7 0.00 | Qf5+ 0.00 | Qd7 0.00 | Qc8 0.00 | Qg5 0.00 | Qg6+ 0.00 | Qh5 0.00 | Qh4 0.00 | Qh3 0.00 | Qg3 0.00 | Qg2 0.00 | Qg1+ 0.00 | Qf3 0.00 | Qe2 0.00 | Qd1+ 0.00 | Qf4 0.00 | Qe4+ 0.00 | Qd4 0.00 | Qc4 0.00 | Qb4+ 0.00 | Qa4 0.00 | Qe6 -0.08
+dame-pion-cavalier (Blancs) : Qc4+ 12.01 | Qg5+ 10.06 | Qg1+ 9.91 | Qc8+ 6.79 | Qf4+ 5.15 | Kf8 0.00 | Kg8 0.00 | Kh8 0.00 | Kh7 0.00 | Kh6 0.00 | Kg6 0.00 | Kf6 0.00 | Kf7 0.00 | Qf5 0.00 | Qe6 0.00 | Qd7 0.00 | Qg6 0.00 | Qh5 0.00 | Qh4 0.00 | Qh3 0.00 | Qg3 0.00 | Qg2 0.00 | Qf3 0.00 | Qe2 0.00 | Qe4 0.00 | Qd4 0.00 | Qb4 0.00 | Qa4 0.00 | Qd1+ -6.43
+dame-pion-centre (Blancs) : Qc4+ #21 | Qc8+ 9.90 | Qe2 8.89 | Qg2 6.86 | Qe4+ 6.60 | Qa4+ 6.52 | Qf5+ 5.93 | Qg6+ 5.84 | Kf8 0.00 | Kg8 0.00 | Kh8 0.00 | Kh7 0.00 | Kh6 0.00 | Kg6 0.00 | Kf6 0.00 | Kf7 0.00 | Qe6 0.00 | Qd7 0.00 | Qg5 0.00 | Qh5 0.00 | Qh4 0.00 | Qh3 0.00 | Qg3 0.00 | Qg1 0.00 | Qf3 0.00 | Qf4 0.00 | Qd4 0.00 | Qb4 0.00 | Qd1+ -6.75
+dame-tour (Blancs) : Qh8+ #7 | Qh5+ #8 | Qa8+ #11 | Qf1 69.25 | Qb1 66.71 | Qc1 66.25 | Qg1 49.97 | Qa1 40.32 | Qh6 28.64 | Qc6+ 8.97 | Qh3 8.97 | Qh4 8.52 | Qf3 6.86 | Qh2 6.80 | Qg2 5.96 | Kc6 2.77 | Kc5 2.72 | Kd5 2.57 | Qd5 0.00 | Qh7 -4.28 | Qb7 -4.33 | Qe4 -4.45 | Qe1 -5.88 | Qd1 -6.31
+tour-enragee (Noirs) : Rg1+ 0.00 | Ra6+ -2.42 | Ra2 -#1 | Ra3 -#1 | Ra4 -#1 | Ra5 -#1 | Ra7 -#1 | Ra8 -#1 | Rb1 -#1 | Rc1 -#1 | Rd1 -#1 | Re1 -#1 | Rf1 -#1 | Rh1 -#1
+forteresse (Blancs) : Qa3 0.02 | Qe2 0.01 | Qb3+ 0.00 | Qb4 0.00 | Qb5 0.00 | Qb7 0.00 | Qb8+ 0.00 | Qc3 0.00 | Qd4 0.00 | Qe5 0.00 | Qc2 0.00 | Qd2 0.00 | Qg2 0.00 | Qh2 0.00 | Qc1 0.00 | Qb1 0.00 | Qa1 0.00 | Qa2+ 0.00 | Ke2 0.00 | Kd1 0.00 | Qf2 -0.24 | Qxf6 -0.34 | Kd2 -6.11 | Qb6 -7.48

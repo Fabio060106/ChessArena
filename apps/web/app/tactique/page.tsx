@@ -220,7 +220,7 @@ export default function TactiquePage() {
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="font-display text-base font-semibold">Finales gâchées</h2>
-                    <p className="text-xs text-muted">Tu étais gagnant, la partie ne l&apos;a pas été : rejoue la finale contre Stockfish jusqu&apos;à la gagner.{escanning ? ` · recherche dans ta partie contre ${escanning}…` : ""}</p>
+                    <p className="text-xs text-muted">Tu étais gagnant, la partie ne l&apos;a pas été : rejoue la finale contre Stockfish jusqu&apos;à la gagner.{escanning ? ` · recherche dans ta partie contre ${escanning}…` : ""} <a href="/finales" className="font-semibold text-neon hover:underline">La théorie qui sauve ces finales →</a></p>
                   </div>
                   {ends.due.length > 0 && <button type="button" onClick={() => setEndTraining(ends.due)} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">▶ Gagner mes finales ({ends.due.length})</button>}
                 </div>

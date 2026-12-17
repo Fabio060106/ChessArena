@@ -10,6 +10,7 @@ export const PAGES: SearchItem[] = [
   { kind: "page", label: "Séance du jour", href: "/repertoire/seance", keywords: "révision quotidienne entraînement erreurs hier" },
   { kind: "page", label: "Répertoire", href: "/repertoire", keywords: "ouvertures fichiers chessbase lichess lignes importer" },
   { kind: "page", label: "Tactique", href: "/tactique", keywords: "erreurs positions ratées exercices thèmes" },
+  { kind: "page", label: "Culture des finales", href: "/finales", keywords: "finales théorie lucena philidor opposition carré règles verdict" },
   { kind: "page", label: "Tournois", href: "/tournois", keywords: "tournoi arena suisse inscription" },
   { kind: "page", label: "Organiser un tournoi", href: "/organisateur", keywords: "créer tournoi organisateur" },
   { kind: "page", label: "Pass ChessAurum", href: "/pass", keywords: "abonnement commission réduite rake freeroll tickets économies premium" },

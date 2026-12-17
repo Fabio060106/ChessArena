@@ -92,9 +92,9 @@ export function FocusShell({ progress, onExit, board, controls, panel, overlay, 
           <div key={flash === "bad" ? `bad-${flashKey ?? 0}` : "ok"} className={`rounded-md transition-shadow duration-300 ${ring} ${flash === "bad" ? "animate-[arena-shake_.45s_ease-in-out]" : ""}`}>{board}</div>
           {overlay && <div className="absolute inset-0 z-10 grid place-items-center bg-ink/60 p-4 backdrop-blur-[2px]">{overlay}</div>}
           {hint && !overlay && (
-            <div role="status" className="absolute inset-x-2 top-2 z-10 flex items-start gap-2 rounded-xl border border-neon/40 bg-ink/90 px-3 py-2 text-sm shadow-xl backdrop-blur">
+            <div role="status" className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-start gap-2 rounded-xl border border-neon/40 bg-ink/90 px-3 py-2 text-sm shadow-xl backdrop-blur">
               <span className="min-w-0 flex-1">{hint}</span>
-              {onHint && <button type="button" onClick={onHint} aria-label="Fermer le conseil" className="shrink-0 text-muted hover:text-text">✕</button>}
+              {onHint && <button type="button" onClick={onHint} aria-label="Fermer le conseil" className="pointer-events-auto shrink-0 text-muted hover:text-text">✕</button>}
             </div>
           )}
         </div>
