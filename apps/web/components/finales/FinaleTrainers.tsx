@@ -6,10 +6,11 @@ import { FocusBtn, FocusShell, typing } from "../FocusShell";
 import { useSettings } from "../../lib/settings";
 import { sanSound, sound } from "../../lib/sound";
 import { frSan } from "../../lib/course";
-import { Engine, scoreToCp } from "../../lib/engine";
+import { Engine } from "../../lib/engine";
 import { sideToMove, VERDICT_LABEL, type FinaleCard, type Verdict } from "../../lib/finales";
-import { pieceCount, type TablebaseResult, type TbCategory } from "../../lib/tablebase";
-import { categoryFromCp, moveKeeps, proofDone } from "../../lib/proveIt";
+import { type TbCategory } from "../../lib/tablebase";
+import { makeOracle } from "../../lib/oracle";
+import { moveKeeps, proofDone } from "../../lib/proveIt";
 
 const SIDE = { w: "Les Blancs jouent", b: "Les Noirs jouent" } as const;
 const BLITZ_SECONDS = 10;
@@ -183,8 +184,6 @@ export function KeyMove({ card, onResult, onDone, onProve, onNext }: { card: Fin
   );
 }
 
-type Oracle = { category: TbCategory; moves: TablebaseResult["moves"] | null; best: string | null; source: "tables" | "moteur" };
-
 /** Démontre-le : jouer la position contre le meilleur jeu adverse (tables de finales, sinon Stockfish). */
 export function ProveIt({ card, onResult, onDone, onNext }: { card: FinaleCard; onResult: (proven: boolean) => void; onDone: () => void; onNext?: () => void }) {
   const myColor = sideToMove(card.fen);
@@ -207,18 +206,7 @@ export function ProveIt({ card, onResult, onDone, onNext }: { card: FinaleCard; 
   }, []);
 
   /** Verdict et meilleur coup du camp au trait : tables si 7 pièces au plus, sinon moteur. */
-  const oracle = async (f: string): Promise<Oracle | null> => {
-    if (pieceCount(f) <= 7) {
-      try {
-        const r = await fetch(`/api/tablebase?fen=${encodeURIComponent(f)}`, { cache: "force-cache" });
-        if (r.ok) { const t = (await r.json()) as TablebaseResult; return { category: t.category, moves: t.moves, best: t.moves[0]?.uci ?? null, source: "tables" }; }
-      } catch { /* moteur */ }
-    }
-    const l = await engine.current?.analyse(f, 16);
-    if (!l) return null;
-    const cp = scoreToCp(l.score) * (new Chess(f).turn() === "w" ? 1 : -1);
-    return { category: categoryFromCp(cp), moves: null, best: l.pv[0] ?? null, source: "moteur" };
-  };
+  const oracle = useMemo(() => makeOracle(() => engine.current), []);
   const finish = (s: "won" | "held" | "failed", text: string) => {
     setStatus(s); setMsg(text);
     if (s === "failed") setHideHint(false);

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "../../components/PageHeader";
 import { StaticBoard } from "../../components/StaticBoard";
 import { KeyMove, ProveIt, VerdictBlitz } from "../../components/finales/FinaleTrainers";
+import { MinimalPair } from "../../components/finales/MinimalPair";
 import { useMe } from "../../hooks/useMe";
 import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
 import { getJson } from "../../lib/fetchRetry";
@@ -14,6 +15,7 @@ type Mode =
   | { kind: "blitz"; cards: FinaleCard[]; session?: string[] }
   | { kind: "key"; card: FinaleCard; from: From; session?: string[] }
   | { kind: "prove"; card: FinaleCard; from: From; session?: string[] }
+  | { kind: "pair"; card: FinaleCard; from: From }
   | null;
 type Filter = "all" | "due" | "new" | "collected";
 const LEVEL = { 1: "club", 2: "confirmé", 3: "expert" } as const;
@@ -108,6 +110,10 @@ export default function FinalesPage() {
   if (mode?.kind === "prove") {
     const { card, from, session } = mode;
     return <main className="arena-app"><ProveIt key={`p-${card.id}`} card={card} onResult={(ok) => record(card.id, ok, ok ? { proven: true } : {})} onDone={() => back(card, from)} onNext={session ? () => goNext(session) : undefined} /></main>;
+  }
+  if (mode?.kind === "pair") {
+    const { card, from } = mode;
+    return <main className="arena-app"><MinimalPair key={`m-${card.id}`} fen={card.fen} name={card.name} rule={card.rule} onResult={(ok) => record(card.id, ok)} onDone={() => back(card, from)} /></main>;
   }
   if (!me) return null;
 
@@ -208,15 +214,16 @@ export default function FinalesPage() {
         onClose={() => setOpen(null)} onOpen={setOpen}
         onKey={() => launch({ kind: "key", card: open, from: "modal" })}
         onProve={() => launch({ kind: "prove", card: open, from: "modal" })}
-        onVerdict={() => launch({ kind: "blitz", cards: [open] })} />}
+        onVerdict={() => launch({ kind: "blitz", cards: [open] })}
+        onPair={() => launch({ kind: "pair", card: open, from: "modal" })} />}
     </main>
   );
 }
 
 /** Fiche ouverte : règle, état de la révision, et les trois jeux. ← → pour feuilleter, Échap pour fermer. */
-function CardSheet({ card, list, progress: p, now, onClose, onOpen, onKey, onProve, onVerdict }: {
+function CardSheet({ card, list, progress: p, now, onClose, onOpen, onKey, onProve, onVerdict, onPair }: {
   card: FinaleCard; list: FinaleCard[]; progress: CardProgress | undefined; now: number;
-  onClose: () => void; onOpen: (c: FinaleCard) => void; onKey: () => void; onProve: () => void; onVerdict: () => void;
+  onClose: () => void; onOpen: (c: FinaleCard) => void; onKey: () => void; onProve: () => void; onVerdict: () => void; onPair: () => void;
 }) {
   const i = Math.max(0, list.findIndex((c) => c.id === card.id));
   const prev = list[(i - 1 + list.length) % list.length]!;
@@ -234,7 +241,7 @@ function CardSheet({ card, list, progress: p, now, onClose, onOpen, onKey, onPro
   }, [list, prev, nxt, onClose, onOpen]);
   const primaryKey = !!card.ideal && !p?.key;
   return (
-    <div role="dialog" aria-modal="true" aria-label={card.name} className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label={card.name} className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:items-center" onClick={onClose}>
       <div className="panel flex max-h-[92dvh] w-full max-w-md flex-col gap-3 overflow-y-auto p-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -267,6 +274,7 @@ function CardSheet({ card, list, progress: p, now, onClose, onOpen, onKey, onPro
           {card.ideal && <button type="button" onClick={onKey} className={primaryKey ? "neon-btn rounded-lg px-4 py-2 text-sm font-semibold" : "rounded-lg border border-line px-4 py-2 text-sm hover:border-neon/50"}>🔑 Le coup clé</button>}
           {card.verdict !== "loss" && <button type="button" onClick={onProve} className={`rounded-lg px-4 py-2 text-sm font-semibold ${!primaryKey && !p?.proven ? "neon-btn" : "border border-gold/50 text-gold hover:bg-gold/10"}`}>♟ Démontre-le</button>}
           <button type="button" onClick={onVerdict} className="rounded-lg border border-line px-4 py-2 text-sm hover:border-neon/50">⚡ Verdict</button>
+          <button type="button" onClick={onPair} title="La même position avec une pièce déplacée d'une case : laquelle est la bonne ?" className="rounded-lg border border-line px-4 py-2 text-sm hover:border-neon/50">⚖ Paire minimale</button>
         </div>
       </div>
     </div>

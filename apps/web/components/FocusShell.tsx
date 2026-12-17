@@ -10,7 +10,9 @@ import { sound } from "../lib/sound";
 /** Une touche tapée dans un champ (pense-bête…) n'est pas un raccourci. */
 export const typing = (e: KeyboardEvent) => { const el = e.target as HTMLElement | null; return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable); };
 
-export function FocusShell({ progress, onExit, board, controls, panel, overlay, flash, errors = 0, flashKey, hint, onHint, keys = [] }: {
+export function FocusShell({ progress, onExit, board, controls, panel, overlay, flash, errors = 0, flashKey, hint, onHint, keys = [], wide = false }: {
+  /** deux échiquiers côte à côte (empilés en portrait) */
+  wide?: boolean;
   /** raccourcis propres à cet exercice, affichés avec les raccourcis communs (⌨) */
   keys?: ReadonlyArray<readonly [string, string]>;
   /** un conseil discret au-dessus de l'échiquier (première fois), qu'on ferme d'un clic */
@@ -88,7 +90,7 @@ export function FocusShell({ progress, onExit, board, controls, panel, overlay, 
         <button type="button" onClick={toggleFull} aria-pressed={full} aria-label={full ? "Quitter le plein écran" : "Plein écran"} title={full ? "Quitter le plein écran (F)" : "Plein écran (F)"} className="grid size-8 place-items-center rounded-lg text-base text-muted hover:bg-surface-2 hover:text-text">{full ? "⤡" : "⤢"}</button>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center gap-4 px-3">
-        <div className="relative w-[min(100%,calc(100dvh_-_120px))] min-w-0">
+        <div className={`relative min-w-0 ${wide ? "w-[min(100%,calc(2*(100dvh_-_160px)))] portrait:w-[min(100%,calc((100dvh_-_200px)/2))]" : "w-[min(100%,calc(100dvh_-_120px))]"}`}>
           <div key={flash === "bad" ? `bad-${flashKey ?? 0}` : "ok"} className={`rounded-md transition-shadow duration-300 ${ring} ${flash === "bad" ? "animate-[arena-shake_.45s_ease-in-out]" : ""}`}>{board}</div>
           {overlay && <div className="absolute inset-0 z-10 grid place-items-center bg-ink/60 p-4 backdrop-blur-[2px]">{overlay}</div>}
           {hint && !overlay && (
