@@ -281,3 +281,38 @@ export function chapterStats(progress: Record<string, CardProgress>) {
     return { ...ch, total: cards.length, collected: cards.filter((c) => isCollected(c, progress[c.id])).length };
   });
 }
+
+export type NextReason = "due" | "new" | "practice";
+
+/**
+ * La fiche à travailler maintenant, pour le bouton « Continuer » :
+ * d'abord celles à revoir (la plus en retard), puis les nouvelles du niveau le plus accessible,
+ * puis celles pas encore obtenues. `null` quand tout est obtenu et que rien n'est à revoir.
+ */
+export function nextCard(progress: Record<string, CardProgress>, now = Date.now(), exclude: readonly string[] = []): { card: FinaleCard; why: NextReason } | null {
+  const pool = FINALES.filter((c) => !exclude.includes(c.id));
+  const due = pool.filter((c) => progress[c.id] && Date.parse(progress[c.id]!.due) <= now)
+    .sort((a, b) => Date.parse(progress[a.id]!.due) - Date.parse(progress[b.id]!.due));
+  if (due[0]) return { card: due[0], why: "due" };
+  const fresh = pool.filter((c) => !progress[c.id]).sort((a, b) => a.level - b.level);
+  if (fresh[0]) return { card: fresh[0], why: "new" };
+  const pending = pool.filter((c) => !isCollected(c, progress[c.id]))
+    .sort((a, b) => Date.parse(progress[a.id]!.due) - Date.parse(progress[b.id]!.due));
+  if (pending[0]) return { card: pending[0], why: "practice" };
+  return null;
+}
+
+export type CardState = "new" | "due" | "learning" | "collected";
+
+/** État affiché d'une fiche : la révision due passe avant tout (une fiche obtenue garde son liseré doré). */
+export function cardState(card: FinaleCard, p: CardProgress | undefined, now = Date.now()): CardState {
+  if (!p) return "new";
+  if (Date.parse(p.due) <= now) return "due";
+  return isCollected(card, p) ? "collected" : "learning";
+}
+
+/** « aujourd'hui », « demain », « dans 6 j » */
+export function dueLabel(p: CardProgress, now = Date.now()): string {
+  const days = Math.ceil((Date.parse(p.due) - now) / 86_400_000);
+  return days <= 0 ? "aujourd'hui" : days === 1 ? "demain" : `dans ${days} j`;
+}

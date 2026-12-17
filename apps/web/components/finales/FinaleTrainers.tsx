@@ -26,7 +26,7 @@ function Board({ fen, color, interactive, last = null, arrows = [], onMove }: { 
 }
 
 /** « Gagné, nulle ou perdu ? » en 10 secondes : on entraîne l'œil, pas le calcul. */
-export function VerdictBlitz({ cards, onAnswer, onDone }: { cards: FinaleCard[]; onAnswer: (id: string, ok: boolean) => void; onDone: () => void }) {
+export function VerdictBlitz({ cards, onAnswer, onDone, onNext }: { cards: FinaleCard[]; onAnswer: (id: string, ok: boolean) => void; onDone: () => void; onNext?: () => void }) {
   const [idx, setIdx] = useState(0);
   const [answer, setAnswer] = useState<Verdict | "timeout" | null>(null);
   const [left, setLeft] = useState(BLITZ_SECONDS);
@@ -52,7 +52,8 @@ export function VerdictBlitz({ cards, onAnswer, onDone }: { cards: FinaleCard[];
     if (ok) { setScore((n) => n + 1); setStreak((n) => { const x = n + 1; setBest((b) => Math.max(b, x)); return x; }); }
     else { setErrs((n) => n + 1); setStreak(0); }
   };
-  const next = () => setIdx((i) => i + 1);
+  // dans une séance « Continuer », la dernière réponse enchaîne directement sur la fiche suivante
+  const next = () => (idx + 1 >= cards.length && onNext ? onNext() : setIdx((i) => i + 1));
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -74,7 +75,10 @@ export function VerdictBlitz({ cards, onAnswer, onDone }: { cards: FinaleCard[];
             <p className="text-sm text-muted">Verdict éclair terminé</p>
             <p className="font-display text-5xl font-bold tabular"><span className={score === cards.length ? "text-win" : score >= cards.length / 2 ? "text-gold" : "text-danger"}>{score}</span><span className="text-2xl text-muted"> / {cards.length}</span></p>
             <p className="text-sm text-muted">Meilleure série : {best}. Les positions ratées reviennent dès demain.</p>
-            <button type="button" onClick={onDone} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">Retour</button>
+            <div className="flex gap-2">
+              <button type="button" onClick={onDone} className={onNext ? "rounded-lg bg-surface-2 px-4 py-2 text-sm text-muted hover:text-text" : "neon-btn rounded-lg px-4 py-2 text-sm font-semibold"}>Retour</button>
+              {onNext && <button type="button" onClick={onNext} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">Fiche suivante ▶</button>}
+            </div>
           </div>
         } />
     );
@@ -95,7 +99,7 @@ export function VerdictBlitz({ cards, onAnswer, onDone }: { cards: FinaleCard[];
       controls={answer ? (
         <>
           <span className={`min-w-0 truncate text-sm font-semibold ${ok ? "text-win" : "text-danger"}`}>{ok ? `✓ ${VERDICT_LABEL[card.verdict]}` : `${answer === "timeout" ? "⏱ Trop tard" : "✗ Non"} : ${VERDICT_LABEL[card.verdict].toLowerCase()} pour les ${color === "w" ? "Blancs" : "Noirs"}`}</span>
-          <FocusBtn primary label="Position suivante (Entrée)" onClick={next}>Suivante ▶</FocusBtn>
+          <FocusBtn primary label={idx + 1 >= cards.length && onNext ? "Fiche suivante (Entrée)" : "Position suivante (Entrée)"} onClick={next}>Suivante ▶</FocusBtn>
         </>
       ) : (
         <div className="flex w-full flex-col gap-1.5">
@@ -122,7 +126,7 @@ export function VerdictBlitz({ cards, onAnswer, onDone }: { cards: FinaleCard[];
 }
 
 /** Le coup clé : jouer le coup qui montre l'idée de la position. */
-export function KeyMove({ card, onResult, onDone, onProve }: { card: FinaleCard; onResult: (ok: boolean) => void; onDone: () => void; onProve?: () => void }) {
+export function KeyMove({ card, onResult, onDone, onProve, onNext }: { card: FinaleCard; onResult: (ok: boolean) => void; onDone: () => void; onProve?: () => void; onNext?: () => void }) {
   const color = sideToMove(card.fen);
   const [state, setState] = useState<"ask" | "wrong" | "ok">("ask");
   const [tried, setTried] = useState<{ san: string; uci: string; after: string } | null>(null);
@@ -142,6 +146,15 @@ export function KeyMove({ card, onResult, onDone, onProve }: { card: FinaleCard;
     if (good) sound.play(sanSound(m.san));
     return good;
   };
+  useEffect(() => {
+    if (state !== "ok") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (typing(e) || e.ctrlKey || e.metaKey || e.altKey || e.key !== "Enter") return;
+      e.preventDefault(); (onNext ?? onDone)();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [state, onNext, onDone]);
   const arrows = state === "wrong" && ideal ? [...(tried ? [{ from: tried.uci.slice(0, 2), to: tried.uci.slice(2, 4), color: "#ef4444" }] : []), { ...ideal, color: "#22c55e" }] : [];
   return (
     <FocusShell progress={state === "ok" ? 1 : 0} onExit={onDone} errors={state === "wrong" ? 1 : 0} flashKey={state === "wrong" ? 1 : 0}
@@ -151,8 +164,8 @@ export function KeyMove({ card, onResult, onDone, onProve }: { card: FinaleCard;
       controls={state === "ok" ? (
         <>
           <span className="min-w-0 truncate text-sm font-semibold text-win">✓ {frSan(tried?.san ?? card.ideal!)}{tried?.san !== card.ideal ? ` (l'idée : ${frSan(card.ideal!)})` : " !"}</span>
-          {onProve && card.verdict !== "loss" && <FocusBtn label="Démontre-le" onClick={onProve}>Démontre-le ▶</FocusBtn>}
-          <FocusBtn primary label="Retour" onClick={onDone}>Retour</FocusBtn>
+          {onProve && card.verdict !== "loss" && <FocusBtn label="Démontre-le" onClick={onProve}>{onNext ? "Démontre-le" : "Démontre-le ▶"}</FocusBtn>}
+          {onNext ? <FocusBtn primary label="Fiche suivante (Entrée)" onClick={onNext}>Suivante ▶</FocusBtn> : <FocusBtn primary label="Retour" onClick={onDone}>Retour</FocusBtn>}
         </>
       ) : state === "wrong" ? (
         <span className="min-w-0 truncate text-sm">{tried ? <><b className="text-danger">{frSan(tried.san)}</b> → </> : null}le coup : <b className="text-win">{frSan(card.ideal!)}</b> <span className="text-muted">(joue-le)</span></span>
@@ -173,7 +186,7 @@ export function KeyMove({ card, onResult, onDone, onProve }: { card: FinaleCard;
 type Oracle = { category: TbCategory; moves: TablebaseResult["moves"] | null; best: string | null; source: "tables" | "moteur" };
 
 /** Démontre-le : jouer la position contre le meilleur jeu adverse (tables de finales, sinon Stockfish). */
-export function ProveIt({ card, onResult, onDone }: { card: FinaleCard; onResult: (proven: boolean) => void; onDone: () => void }) {
+export function ProveIt({ card, onResult, onDone, onNext }: { card: FinaleCard; onResult: (proven: boolean) => void; onDone: () => void; onNext?: () => void }) {
   const myColor = sideToMove(card.fen);
   const [fen, setFen] = useState(card.fen);
   const [last, setLast] = useState<string | null>(null);
@@ -269,7 +282,7 @@ export function ProveIt({ card, onResult, onDone }: { card: FinaleCard; onResult
         <>
           <span className={`min-w-0 truncate text-sm font-semibold ${status === "failed" ? "text-danger" : "text-win"}`}>{msg}</span>
           {status === "failed" && <FocusBtn label="Réessayer" onClick={reset}>Réessayer</FocusBtn>}
-          <FocusBtn primary label="Retour" onClick={onDone}>Retour</FocusBtn>
+          {onNext ? <FocusBtn primary label="Fiche suivante" onClick={onNext}>Suivante ▶</FocusBtn> : <FocusBtn primary label="Retour" onClick={onDone}>Retour</FocusBtn>}
         </>
       )}
       panel={

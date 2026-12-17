@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Chess } from "chess.js";
-import { blitzSelection, chapterStats, CHAPTERS, FINALES, isCollected, reviewCard, sideToMove } from "./finales";
+import { blitzSelection, cardState, chapterStats, CHAPTERS, dueLabel, FINALES, isCollected, nextCard, reviewCard, sideToMove } from "./finales";
 
 describe("cartes de finales : données", () => {
   it("identifiants uniques, chapitres connus", () => {
@@ -48,5 +48,43 @@ describe("progression", () => {
     expect(pick).toHaveLength(10);
     expect(new Set(pick.map((c) => c.id)).size).toBe(10);
     expect(pick.map((c) => c.id)).toContain("reti");
+  });
+});
+
+describe("bouton Continuer", () => {
+  const now = Date.parse("2026-12-17T10:00:00Z");
+  const day = 86_400_000;
+  const p = (dueIn: number, extra: object = {}) => ({ streak: 1, due: new Date(now + dueIn * day).toISOString(), ok: 1, fail: 0, seen: new Date(now - day).toISOString(), ...extra });
+  it("débutant : la première nouvelle fiche du niveau club", () => {
+    const n = nextCard({}, now)!;
+    expect(n.why).toBe("new");
+    expect(n.card.level).toBe(1);
+    expect(n.card.id).toBe(FINALES.find((c) => c.level === 1)!.id);
+  });
+  it("une révision en retard passe avant les nouvelles, la plus en retard d'abord", () => {
+    const n = nextCard({ lucena: p(-1), carre: p(-3) }, now)!;
+    expect(n).toMatchObject({ why: "due" });
+    expect(n.card.id).toBe("carre");
+  });
+  it("les fiches déjà faites dans la séance sont écartées", () => {
+    const first = nextCard({}, now)!.card.id;
+    expect(nextCard({}, now, [first])!.card.id).not.toBe(first);
+  });
+  it("tout vu : les fiches pas encore obtenues, puis rien quand tout est obtenu", () => {
+    const all = Object.fromEntries(FINALES.map((c) => [c.id, p(5, { key: true, ok: 2 })]));
+    expect(nextCard(all, now)).toBeNull();
+    const n = nextCard({ ...all, reti: p(9) }, now)!;
+    expect(n).toMatchObject({ why: "practice" });
+    expect(n.card.id).toBe("reti");
+  });
+  it("état et échéance affichés", () => {
+    const card = FINALES.find((c) => c.id === "lucena")!;
+    expect(cardState(card, undefined, now)).toBe("new");
+    expect(cardState(card, p(-1, { key: true }), now)).toBe("due");
+    expect(cardState(card, p(3, { key: true }), now)).toBe("collected");
+    expect(cardState(card, p(3), now)).toBe("learning");
+    expect(dueLabel(p(0.5), now)).toBe("demain");
+    expect(dueLabel(p(-2), now)).toBe("aujourd'hui");
+    expect(dueLabel(p(6), now)).toBe("dans 6 j");
   });
 });
