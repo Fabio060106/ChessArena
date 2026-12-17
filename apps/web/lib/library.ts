@@ -1,0 +1,193 @@
+import { Chess } from "chess.js";
+import { confident, findPair, outcome, uniqueMove, type Oracle, type Outcome, type Tweak } from "./forge";
+import type { CardProgress, FinaleCard } from "./finales";
+import type { TbCategory } from "./tablebase";
+
+/**
+ * Ma bibliothèque : les livres de l'utilisateur et les diagrammes qu'il en recopie (positions seulement : le texte
+ * reste dans son livre). La forge en tire les exercices toute seule. Tout est privé, dans son document d'étude.
+ */
+
+export interface Book { id: string; title: string; created: string; updated: string }
+
+export interface Forged {
+  at: string;
+  source: "tables" | "moteur";
+  /** verdict pour le camp au trait */
+  category: TbCategory;
+  outcome: Outcome;
+  /** le seul coup qui garde le verdict, s'il est unique */
+  unique?: { uci: string; san: string };
+  /** paire minimale trouvée par la forge (null : cherchée, aucune) */
+  pair?: { fen: string; tweak: Tweak; category: TbCategory; outcome: Outcome } | null;
+}
+
+export interface Diagram {
+  id: string;
+  book: string;
+  fen: string;
+  /** chapitre ou partie du livre, tel que l'utilisateur le note */
+  chapter?: string;
+  page?: string;
+  /** numéro ou nom du diagramme */
+  label?: string;
+  /** sa propre note : l'idée à retenir, dans ses mots */
+  note?: string;
+  /** position essentielle (à connaître par cœur) */
+  key?: boolean;
+  created: string;
+  updated: string;
+  /** résultat de la forge ; "unsure" : ni les tables ni le moteur ne sont sûrs */
+  forged?: Forged | "unsure";
+}
+
+export const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+// ——— saisie rapide : « Rb8 Td1 b7 » ———
+
+type Kind = "k" | "q" | "r" | "b" | "n" | "p";
+const FR: Record<string, Kind> = { R: "k", D: "q", T: "r", F: "b", C: "n", P: "p" };
+const TO_FR: Record<Kind, string> = { k: "R", q: "D", r: "T", b: "F", n: "C", p: "" };
+const ORDER: Kind[] = ["k", "q", "r", "b", "n", "p"];
+
+export type Placement = Map<string, `${"w" | "b"}${Kind}`>;
+
+/**
+ * Une liste de pièces en notation française, comme sous les diagrammes : « Rb8, Td1, b7 » (R roi, D dame, T tour,
+ * F fou, C cavalier ; un pion s'écrit sans lettre ou avec P). Renvoie les pièces et les morceaux non compris.
+ */
+export function parsePieces(text: string, color: "w" | "b"): { pieces: Array<{ square: string; code: `${"w" | "b"}${Kind}` }>; bad: string[] } {
+  const pieces: Array<{ square: string; code: `${"w" | "b"}${Kind}` }> = [];
+  const bad: string[] = [];
+  for (const tok of text.split(/[\s,;]+/).filter(Boolean)) {
+    const m = /^([RDTFCP]?)([a-h])([1-8])$/.exec(tok.trim());
+    if (!m) { bad.push(tok); continue; }
+    const kind = m[1] ? FR[m[1]]! : "p";
+    pieces.push({ square: `${m[2]}${m[3]}`, code: `${color}${kind}` });
+  }
+  return { pieces, bad };
+}
+
+/** L'inverse : « Rb8 Td1 b7 », roi d'abord puis les pièces, les pions à la fin. */
+export function formatPieces(board: Placement, color: "w" | "b"): string {
+  const list = [...board.entries()].filter(([, c]) => c[0] === color)
+    .sort(([sa, a], [sb, b]) => ORDER.indexOf(a[1] as Kind) - ORDER.indexOf(b[1] as Kind) || sa.localeCompare(sb));
+  return list.map(([sq, c]) => `${TO_FR[c[1] as Kind]}${sq}`).join(" ");
+}
+
+export function placementFromFen(fen: string): Placement {
+  const map: Placement = new Map();
+  const rows = (fen.split(" ")[0] ?? "").split("/");
+  rows.forEach((row, i) => {
+    let f = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) { f += Number(ch); continue; }
+      const color = ch === ch.toUpperCase() ? "w" : "b";
+      map.set(`${"abcdefgh"[f]}${8 - i}`, `${color}${ch.toLowerCase() as Kind}`);
+      f++;
+    }
+  });
+  return map;
+}
+
+export function fenFromPlacement(board: Placement, turn: "w" | "b"): string {
+  const rows: string[] = [];
+  for (let r = 8; r >= 1; r--) {
+    let row = "", empty = 0;
+    for (const f of "abcdefgh") {
+      const c = board.get(`${f}${r}`);
+      if (!c) { empty++; continue; }
+      if (empty) { row += empty; empty = 0; }
+      row += c[0] === "w" ? c[1]!.toUpperCase() : c[1];
+    }
+    rows.push(row + (empty ? empty : ""));
+  }
+  return `${rows.join("/")} ${turn} - - 0 1`;
+}
+
+/** Ce qui cloche dans une position saisie, en français ; null si elle est jouable. */
+export function positionProblem(fen: string): string | null {
+  const board = placementFromFen(fen);
+  const count = (code: string) => [...board.values()].filter((c) => c === code).length;
+  if (count("wk") !== 1) return count("wk") ? "Un seul roi blanc, s'il te plaît." : "Il manque le roi blanc.";
+  if (count("bk") !== 1) return count("bk") ? "Un seul roi noir, s'il te plaît." : "Il manque le roi noir.";
+  for (const [sq, c] of board) if (c[1] === "p" && (sq[1] === "1" || sq[1] === "8")) return `Un pion ne peut pas être en ${sq}.`;
+  if (count("wp") > 8 || count("bp") > 8) return "Plus de 8 pions d'une couleur.";
+  try {
+    const c = new Chess(fen);
+    const parts = fen.split(" ");
+    parts[1] = parts[1] === "w" ? "b" : "w";
+    if (new Chess(parts.join(" "), { skipValidation: true }).inCheck()) return "Le camp qui n'a pas le trait est en échec : change le trait.";
+    if (c.isGameOver()) return c.isCheckmate() ? "La position est déjà mat." : "La position est déjà nulle (pat ou matériel insuffisant).";
+  } catch { return "Position illisible."; }
+  return null;
+}
+
+// ——— la forge ———
+
+/** Tout ce que la forge sait tirer d'une position : verdict, coup unique, paire minimale. */
+export async function forgeDiagram(fen: string, oracle: Oracle, now = new Date()): Promise<Forged | "unsure"> {
+  const base = await oracle(fen);
+  if (!confident(base)) return "unsure";
+  const u = uniqueMove(base);
+  const p = await findPair(fen, oracle);
+  return {
+    at: now.toISOString(), source: base.source, category: base.category, outcome: outcome(fen, base.category),
+    ...(u ? { unique: { uci: u.uci, san: u.san } } : {}),
+    pair: p ? { fen: p.b.fen, tweak: p.tweak, category: p.b.category, outcome: p.b.outcome } : null,
+  };
+}
+
+export type Game = "verdict" | "key" | "pair" | "prove";
+
+/** Les jeux qu'un diagramme forgé permet. */
+export function gamesOf(d: Diagram): Game[] {
+  if (!d.forged || d.forged === "unsure") return [];
+  const g: Game[] = ["verdict"];
+  if (d.forged.unique) g.push("key");
+  if (d.forged.pair) g.push("pair");
+  if (d.forged.category !== "loss") g.push("prove");
+  return g;
+}
+
+/** À chaque révision, un autre jeu : on tourne parmi ceux que la position permet. */
+export function gameFor(d: Diagram, p: CardProgress | undefined): Game | null {
+  const g = gamesOf(d);
+  if (!g.length) return null;
+  const n = p ? p.ok + p.fail : 0;
+  return g[n % g.length]!;
+}
+
+/** Le diagramme sous la forme d'une fiche, pour réutiliser les jeux des finales. */
+export function diagramCard(d: Diagram, bookTitle: string): FinaleCard {
+  const f = d.forged && d.forged !== "unsure" ? d.forged : null;
+  const where = [d.chapter, d.page ? `p. ${d.page}` : "", d.label].filter(Boolean).join(" · ");
+  return {
+    id: d.id, chapter: "pions", level: 1, fen: d.fen,
+    name: where ? `${bookTitle} · ${where}` : bookTitle,
+    verdict: f?.category ?? "draw",
+    rule: d.note ?? "",
+    ...(f?.unique ? { ideal: f.unique.san, accepted: [f.unique.san] } : {}),
+    ...(d.note ? { idea: d.note } : {}),
+  };
+}
+
+export const diagramsOf = (all: Record<string, Diagram> | undefined, book: string) =>
+  Object.values(all ?? {}).filter((d) => d.book === book).sort((a, b) => a.created.localeCompare(b.created));
+
+/** File de révision d'un livre : d'abord les diagrammes dont la révision est due (essentiels en tête), puis les nouveaux. */
+export function reviewQueue(diagrams: readonly Diagram[], prog: Record<string, CardProgress> | undefined, now = Date.now(), n = 12): Diagram[] {
+  const playable = diagrams.filter((d) => gamesOf(d).length);
+  const due = playable.filter((d) => prog?.[d.id] && Date.parse(prog[d.id]!.due) <= now)
+    .sort((a, b) => Number(!!b.key) - Number(!!a.key) || Date.parse(prog![a.id]!.due) - Date.parse(prog![b.id]!.due));
+  const fresh = playable.filter((d) => !prog?.[d.id]).sort((a, b) => Number(!!b.key) - Number(!!a.key));
+  return [...due, ...fresh].slice(0, n);
+}
+
+export function bookStats(diagrams: readonly Diagram[], prog: Record<string, CardProgress> | undefined, now = Date.now()) {
+  return {
+    total: diagrams.length,
+    due: diagrams.filter((d) => gamesOf(d).length && prog?.[d.id] && Date.parse(prog[d.id]!.due) <= now).length,
+    fresh: diagrams.filter((d) => gamesOf(d).length && !prog?.[d.id]).length,
+  };
+}

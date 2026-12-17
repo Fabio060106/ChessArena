@@ -141,6 +141,7 @@ export default function FinalesPage() {
             </div>
             <p className="mt-1.5 text-xs text-muted"><b className="tabular text-gold">{collected}</b> / {FINALES.length} fiches obtenues{counts.due ? <> · <b className="text-neon">{counts.due}</b> à revoir aujourd&apos;hui</> : null}</p>
           </div>
+          <p className="mt-3 text-xs text-muted">Tu étudies un livre de finales ? <a href="/bibliotheque" className="font-semibold text-gold hover:underline">📖 Ma bibliothèque</a> : recopie ses diagrammes, la forge en fait des exercices.</p>
           {notice && <p role="status" className="mt-3 rounded-lg bg-win/10 px-3 py-2 text-sm text-win">{notice}</p>}
           {err === "fail" ? <p className="mt-2 text-sm text-danger">Impossible de charger ta progression pour l&apos;instant.</p> : err ? <p className="mt-2 text-sm text-muted">{err}</p> : null}
         </section>

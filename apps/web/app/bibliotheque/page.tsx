@@ -1,0 +1,368 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PageHeader } from "../../components/PageHeader";
+import { StaticBoard } from "../../components/StaticBoard";
+import { KeyMove, ProveIt, VerdictBlitz } from "../../components/finales/FinaleTrainers";
+import { MinimalPair } from "../../components/finales/MinimalPair";
+import { PositionEditor } from "../../components/library/PositionEditor";
+import { useMe } from "../../hooks/useMe";
+import { Engine } from "../../lib/engine";
+import { getJson } from "../../lib/fetchRetry";
+import { dueLabel, reviewCard } from "../../lib/finales";
+import { OUTCOME_LABEL, tweakLabel } from "../../lib/forge";
+import { bookStats, diagramCard, diagramsOf, forgeDiagram, gameFor, gamesOf, newId, positionProblem, reviewQueue, type Book, type Diagram, type Game } from "../../lib/library";
+import { makeOracle } from "../../lib/oracle";
+import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
+import { afterSave, saveRepertoire } from "../../lib/repertoireSync";
+
+const EMPTY = "8/8/8/8/8/8/8/8 w - - 0 1";
+const SUGGESTED = "Manuel des finales (Dvoretsky)";
+const GAME_LABEL: Record<Game, string> = { verdict: "⚡ Verdict", key: "🔑 Coup unique", pair: "⚖ Paire minimale", prove: "♟ Démontre-le" };
+const SHORT: Record<string, string> = { w: "1-0", draw: "½-½", b: "0-1" };
+
+type Draft = { id?: string; fen: string; chapter: string; page: string; label: string; note: string; key: boolean };
+type Play = { game: Game; diagram: Diagram; session?: string[] } | null;
+
+/**
+ * Ma bibliothèque : tu recopies les diagrammes de tes livres (la position, pas le texte), la forge en tire les
+ * exercices toute seule (verdict, coup unique, paire minimale, démontre-le) et la révision espacée fait le reste.
+ */
+export default function BibliothequePage() {
+  const me = useMe();
+  const [doc, setDoc] = useState<RepertoireDoc | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [bookId, setBookId] = useState<string | null>(null);
+  const [newTitle, setNewTitle] = useState("");
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [play, setPlay] = useState<Play>(null);
+  const [forging, setForging] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const dirty = useRef(false);
+  const base = useRef<RepertoireDoc | null>(null);
+  const engine = useRef<Engine | null>(null);
+  const oracle = useMemo(() => makeOracle(() => {
+    if (!engine.current) { try { engine.current = new Engine(undefined, 32); } catch { engine.current = null; } }
+    return engine.current;
+  }), []);
+  useEffect(() => () => engine.current?.terminate(), []);
+
+  useEffect(() => {
+    if (!me) return;
+    void getJson<{ data: unknown }>("/api/repertoire", () => setErr("Le serveur se réveille…")).then((r) => {
+      if (!r.ok) { setErr("fail"); return; }
+      setErr(null);
+      const d = asDoc(r.data.data); base.current = d; setDoc((cur) => cur ?? d);
+    });
+  }, [me]);
+  const update = useCallback((f: (d: RepertoireDoc) => RepertoireDoc) => { dirty.current = true; setDoc((d) => (d ? f(d) : d)); }, []);
+  useEffect(() => {
+    if (!dirty.current || !doc) return;
+    const t = setTimeout(() => {
+      dirty.current = false;
+      const snap = doc;
+      void saveRepertoire(snap, base.current).then((r) => { if (!r.ok) { dirty.current = true; return; } base.current = r.saved; setDoc((cur) => afterSave(cur, snap, r.saved)); });
+    }, 800);
+    return () => clearTimeout(t);
+  }, [doc]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setOpen(null); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(null), 5000); return () => clearTimeout(t); }, [notice]);
+
+  const books = useMemo(() => Object.values(doc?.books ?? {}).sort((a, b) => b.updated.localeCompare(a.updated)), [doc]);
+  const book: Book | null = (bookId && doc?.books?.[bookId]) || books[0] || null;
+  const diagrams = useMemo(() => (book ? diagramsOf(doc?.diagrams, book.id) : []), [doc, book]);
+  const prog = doc?.dprog;
+  const now = Date.now();
+  const stats = bookStats(diagrams, prog, now);
+  const queue = reviewQueue(diagrams, prog, now);
+  const chapters = useMemo(() => {
+    const out: Array<{ name: string; items: Diagram[] }> = [];
+    for (const d of diagrams) {
+      const name = d.chapter?.trim() || "Sans chapitre";
+      let g = out.find((x) => x.name === name);
+      if (!g) { g = { name, items: [] }; out.push(g); }
+      g.items.push(d);
+    }
+    return out;
+  }, [diagrams]);
+
+  // la forge travaille en fond, un diagramme à la fois
+  const forgeOne = useCallback(async (d: Diagram) => {
+    setForging(d.id);
+    let forged: Awaited<ReturnType<typeof forgeDiagram>>;
+    try { forged = await forgeDiagram(d.fen, oracle); } catch { forged = "unsure"; }
+    setForging(null);
+    update((x) => {
+      const cur = x.diagrams?.[d.id];
+      if (!cur || cur.fen !== d.fen) return x;
+      return { ...x, diagrams: { ...x.diagrams, [d.id]: { ...cur, forged, updated: new Date().toISOString() } } };
+    });
+  }, [oracle, update]);
+  useEffect(() => {
+    if (forging || !doc) return;
+    const next = Object.values(doc.diagrams ?? {}).find((d) => !d.forged);
+    if (next) void forgeOne(next);
+  }, [doc, forging, forgeOne]);
+
+  const addBook = (title: string) => {
+    const t = title.trim();
+    if (!t) return;
+    const id = newId("bk"), at = new Date().toISOString();
+    update((d) => ({ ...d, books: { ...(d.books ?? {}), [id]: { id, title: t, created: at, updated: at } } }));
+    setBookId(id); setNewTitle("");
+  };
+  const saveDraft = (andNext: boolean) => {
+    if (!draft || !book || positionProblem(draft.fen)) return;
+    const at = new Date().toISOString();
+    const id = draft.id ?? newId("dg");
+    const prev = doc?.diagrams?.[id];
+    const d: Diagram = {
+      id, book: book.id, fen: draft.fen, created: prev?.created ?? at, updated: at,
+      ...(draft.chapter.trim() ? { chapter: draft.chapter.trim() } : {}), ...(draft.page.trim() ? { page: draft.page.trim() } : {}),
+      ...(draft.label.trim() ? { label: draft.label.trim() } : {}), ...(draft.note.trim() ? { note: draft.note.trim() } : {}),
+      ...(draft.key ? { key: true } : {}),
+      // la position a changé : la forge recommence ; sinon on garde son travail
+      ...(prev && prev.fen === draft.fen && prev.forged ? { forged: prev.forged } : {}),
+    };
+    update((x) => ({ ...x, diagrams: { ...(x.diagrams ?? {}), [id]: d }, books: { ...(x.books ?? {}), [book.id]: { ...book, updated: at } } }));
+    if (andNext) {
+      const n = Number(draft.label);
+      setDraft({ fen: draft.fen, chapter: draft.chapter, page: draft.page, label: Number.isFinite(n) && draft.label.trim() ? String(n + 1) : "", note: "", key: false });
+      setNotice("Diagramme enregistré : la forge s'en occupe. Modifie la position pour le suivant.");
+    } else { setDraft(null); setNotice("Diagramme enregistré : la forge s'en occupe."); }
+  };
+  const remove = (id: string) => {
+    update((x) => {
+      const diagramsLeft = { ...(x.diagrams ?? {}) }; delete diagramsLeft[id];
+      const progLeft = { ...(x.dprog ?? {}) }; delete progLeft[id];
+      return { ...x, diagrams: diagramsLeft, dprog: progLeft };
+    });
+    setOpen(null); setConfirmDel(false);
+  };
+  const record = (id: string, ok: boolean) => update((x) => ({ ...x, dprog: { ...(x.dprog ?? {}), [id]: reviewCard(x.dprog?.[id], ok, new Date()) } }));
+  const startSession = () => {
+    const first = queue[0];
+    const g = first && gameFor(first, prog?.[first.id]);
+    if (first && g) setPlay({ game: g, diagram: first, session: [first.id] });
+  };
+  const goNext = (session: string[]) => {
+    const n = reviewQueue(diagrams, doc?.dprog, Date.now()).find((d) => !session.includes(d.id));
+    const g = n && gameFor(n, doc?.dprog?.[n.id]);
+    if (n && g) { setPlay({ game: g, diagram: n, session: [...session, n.id] }); return; }
+    setPlay(null);
+    setNotice(`Révision terminée : ${session.length} diagramme${session.length > 1 ? "s" : ""}.`);
+  };
+
+  if (play && book) {
+    const { game, diagram, session } = play;
+    const card = diagramCard(diagram, book.title);
+    const done = () => setPlay(null);
+    const onNext = session ? () => goNext(session) : undefined;
+    const res = (ok: boolean) => record(diagram.id, ok);
+    return (
+      <main className="arena-app">
+        {game === "verdict" && <VerdictBlitz key={`v-${diagram.id}`} cards={[card]} onAnswer={(_, ok) => res(ok)} onDone={done} onNext={onNext} />}
+        {game === "key" && <KeyMove key={`k-${diagram.id}`} card={card} onResult={res} onDone={done} onNext={onNext} />}
+        {game === "pair" && <MinimalPair key={`m-${diagram.id}`} fen={diagram.fen} name={card.name} rule={diagram.note} onResult={res} onDone={done} onNext={onNext} />}
+        {game === "prove" && <ProveIt key={`p-${diagram.id}`} card={card} onResult={res} onDone={done} onNext={onNext} />}
+      </main>
+    );
+  }
+  if (!me) return null;
+
+  const openD = open ? doc?.diagrams?.[open] ?? null : null;
+  const chapterNames = [...new Set(diagrams.map((d) => d.chapter).filter(Boolean))] as string[];
+
+  return (
+    <main className="arena-app pb-16">
+      <PageHeader title="Ma bibliothèque" active="/bibliotheque" />
+      <div className="mx-auto flex max-w-[1100px] flex-col gap-4 px-3 sm:px-5">
+        <section className="panel relative overflow-hidden p-4 sm:p-5" aria-label="Ma bibliothèque">
+          <div className="pointer-events-none absolute -right-12 -top-12 size-48 rounded-full bg-gold/10 blur-3xl" />
+          <h1 className="font-display text-2xl font-bold sm:text-3xl">Ma bibliothèque</h1>
+          <p className="mt-1 max-w-[64ch] text-sm text-muted">Tu lis ton livre, tu recopies un diagramme en dix secondes : la forge en tire les exercices toute seule, vérifiés par les tables de finales. Le texte reste dans ton livre ; ici, tout est privé.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            {books.map((b) => (
+              <button key={b.id} type="button" onClick={() => { setBookId(b.id); setDraft(null); }} aria-pressed={book?.id === b.id}
+                className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${book?.id === b.id ? "bg-gold/15 text-gold ring-1 ring-gold/50" : "border border-line hover:border-gold/50"}`}>📖 {b.title}</button>
+            ))}
+            <form onSubmit={(e) => { e.preventDefault(); addBook(newTitle); }} className="flex items-center gap-1.5">
+              <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Titre d'un livre" aria-label="Titre d'un nouveau livre" disabled={!doc}
+                className="w-44 rounded-lg border border-line bg-surface-2/60 px-3 py-1.5 text-sm outline-none focus:border-gold/60" />
+              <button type="submit" disabled={!newTitle.trim()} className="rounded-lg border border-line px-3 py-1.5 text-sm hover:border-gold/50 disabled:opacity-40">＋ Livre</button>
+            </form>
+            {doc && !books.some((b) => b.title === SUGGESTED) && (
+              <button type="button" onClick={() => addBook(SUGGESTED)} className="rounded-lg border border-dashed border-gold/50 px-3 py-1.5 text-sm text-gold hover:bg-gold/10">＋ {SUGGESTED}</button>
+            )}
+          </div>
+          {notice && <p role="status" className="mt-3 rounded-lg bg-win/10 px-3 py-2 text-sm text-win">{notice}</p>}
+          {err === "fail" ? <p className="mt-2 text-sm text-danger">Impossible de charger ta bibliothèque pour l&apos;instant.</p> : err ? <p className="mt-2 text-sm text-muted">{err}</p> : null}
+        </section>
+
+        {doc && !book && (
+          <section className="panel grid gap-3 p-5 sm:grid-cols-3" aria-label="Comment ça marche">
+            {[
+              ["📖", "Ajoute ton livre", "Le Dvoretsky, un recueil d'études, tes cours : un livre par rayon."],
+              ["⌨", "Recopie un diagramme", "Pièces à cliquer ou à taper (« Rb8 Td1 b7 »), la page, ton idée en une phrase."],
+              ["⚒", "La forge s'occupe du reste", "Verdict, coup unique, paire minimale, démontre-le : vérifiés par les tables, révisés au bon moment."],
+            ].map(([i, t, x]) => (
+              <div key={t} className="flex flex-col gap-1 rounded-xl bg-surface-2/50 p-4">
+                <span className="text-2xl" aria-hidden>{i}</span>
+                <b className="font-display">{t}</b>
+                <span className="text-sm text-muted">{x}</span>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {book && (
+          <section className="panel flex flex-col gap-4 p-3 sm:p-4" aria-label={book.title}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="font-display text-xl font-semibold">📖 {book.title}</h2>
+                <p className="text-xs text-muted">{stats.total} diagramme{stats.total > 1 ? "s" : ""}{stats.due ? <> · <b className="text-neon">{stats.due}</b> à revoir</> : null}{stats.fresh ? ` · ${stats.fresh} nouveau${stats.fresh > 1 ? "x" : ""}` : ""}{forging ? " · ⚒ la forge travaille…" : ""}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={startSession} disabled={!queue.length} className="neon-btn rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-40">▶ Réviser{queue.length ? ` (${queue.length})` : ""}</button>
+                <button type="button" onClick={() => setDraft({ fen: EMPTY, chapter: chapterNames.at(-1) ?? "", page: "", label: "", note: "", key: false })}
+                  className="rounded-xl border border-gold/50 px-4 py-2 text-sm font-semibold text-gold hover:bg-gold/10">＋ Diagramme</button>
+              </div>
+            </div>
+
+            {draft && (
+              <div className="grid gap-4 rounded-xl border border-gold/40 bg-surface-2/40 p-3 md:grid-cols-[minmax(0,400px)_1fr]" aria-label="Recopier un diagramme">
+                <PositionEditor fen={draft.fen} onChange={(fen) => setDraft((x) => (x ? { ...x, fen } : x))} />
+                <form className="flex min-w-0 flex-col gap-3 text-sm" onSubmit={(e) => { e.preventDefault(); saveDraft(false); }}
+                  onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveDraft(true); } }}>
+                  <p className="font-display text-base font-semibold">{draft.id ? "Modifier le diagramme" : "Recopier un diagramme"}</p>
+                  <div className="grid grid-cols-[1fr_5rem_6rem] gap-2">
+                    <label className="flex min-w-0 flex-col gap-1 text-xs text-muted">Chapitre
+                      <input list="lib-chapters" value={draft.chapter} onChange={(e) => setDraft({ ...draft, chapter: e.target.value })} placeholder="Finales de pions"
+                        className="rounded-lg border border-line bg-surface-2/60 px-2.5 py-2 text-sm text-text outline-none focus:border-gold/60" />
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs text-muted">Page
+                      <input inputMode="numeric" value={draft.page} onChange={(e) => setDraft({ ...draft, page: e.target.value })} placeholder="12"
+                        className="rounded-lg border border-line bg-surface-2/60 px-2.5 py-2 text-sm text-text outline-none focus:border-gold/60" />
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs text-muted">Diagramme
+                      <input value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} placeholder="1-12"
+                        className="rounded-lg border border-line bg-surface-2/60 px-2.5 py-2 text-sm text-text outline-none focus:border-gold/60" />
+                    </label>
+                    <datalist id="lib-chapters">{chapterNames.map((c) => <option key={c} value={c} />)}</datalist>
+                  </div>
+                  <label className="flex flex-col gap-1 text-xs text-muted">Ton idée à retenir (facultatif)
+                    <textarea value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} rows={3} placeholder="Dans tes mots : le roi va devant le pion, la tour coupe…"
+                      className="resize-y rounded-lg border border-line bg-surface-2/60 px-2.5 py-2 text-sm text-text outline-none focus:border-gold/60" />
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={draft.key} onChange={(e) => setDraft({ ...draft, key: e.target.checked })} className="size-4 accent-[var(--color-gold)]" />
+                    ★ Position essentielle <span className="text-xs text-muted">(révisée en priorité)</span>
+                  </label>
+                  <p className="text-xs text-muted">Recopie la position, pas le texte du livre : la note, c&apos;est ta propre formulation.</p>
+                  <div className="mt-auto flex flex-wrap gap-2">
+                    <button type="submit" disabled={!!positionProblem(draft.fen)} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-40">Enregistrer ⚒</button>
+                    {!draft.id && <button type="button" onClick={() => saveDraft(true)} disabled={!!positionProblem(draft.fen)} title="Enregistrer et recopier le suivant (Ctrl+Entrée)"
+                      className="rounded-lg border border-gold/50 px-4 py-2 text-sm font-semibold text-gold hover:bg-gold/10 disabled:opacity-40">Enregistrer + suivant</button>}
+                    <button type="button" onClick={() => setDraft(null)} className="rounded-lg px-3 py-2 text-sm text-muted hover:text-text">Annuler</button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {!diagrams.length && !draft && (
+              <p className="rounded-xl bg-surface-2/40 p-4 text-sm text-muted">Aucun diagramme pour l&apos;instant. Ouvre ton livre au premier diagramme qui compte, et clique sur « ＋ Diagramme ».</p>
+            )}
+            {chapters.map((ch) => (
+              <div key={ch.name} className="flex flex-col gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-[.12em] text-muted">{ch.name} <span className="tabular opacity-70">· {ch.items.length}</span></h3>
+                <ul className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 lg:grid-cols-6">
+                  {ch.items.map((d) => {
+                    const f = d.forged && d.forged !== "unsure" ? d.forged : null;
+                    const p = prog?.[d.id];
+                    const state = !gamesOf(d).length ? null : !p ? "nouveau" : Date.parse(p.due) <= now ? "à revoir" : dueLabel(p, now);
+                    return (
+                      <li key={d.id}>
+                        <button type="button" onClick={() => { setOpen(d.id); setConfirmDel(false); }} className={`flex w-full min-w-0 flex-col gap-1.5 rounded-xl p-1.5 text-left transition ${d.key ? "bg-gold/10 ring-1 ring-gold/40 hover:bg-gold/15" : "bg-surface-2/60 hover:bg-surface-2"}`}>
+                          <StaticBoard fen={d.fen} label={[d.page && `page ${d.page}`, d.label].filter(Boolean).join(", ") || "Diagramme"} />
+                          <span className="flex items-center justify-between gap-1 px-0.5 text-[12px]">
+                            <b className="min-w-0 truncate">{d.key ? "★ " : ""}{[d.page && `p. ${d.page}`, d.label].filter(Boolean).join(" · ") || "Diagramme"}</b>
+                            <span className="shrink-0 text-muted" title="Ce que la forge a trouvé">
+                              {forging === d.id ? "⚒…" : d.forged === "unsure" ? "?" : !d.forged ? "⏳" : <>{f!.unique ? "🔑" : ""}{f!.pair ? "⚖" : ""}</>}
+                            </span>
+                          </span>
+                          {state && <span className={`px-0.5 text-[11px] ${state === "à revoir" ? "font-semibold text-neon" : "text-muted"}`}>{state}</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </section>
+        )}
+        <p className="text-xs text-muted">Bientôt : ouvrir ton livre en PDF ici même, page à côté de l&apos;échiquier. Le fichier restera sur ton appareil.</p>
+      </div>
+
+      {openD && book && (() => {
+        const f = openD.forged && openD.forged !== "unsure" ? openD.forged : null;
+        const games = gamesOf(openD);
+        return (
+          <div role="dialog" aria-modal="true" aria-label="Diagramme" className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:items-center" onClick={() => setOpen(null)}
+>
+            <div className="panel flex max-h-[92dvh] w-full max-w-md flex-col gap-3 overflow-y-auto p-4" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">{book.title}{openD.chapter ? ` · ${openD.chapter}` : ""}</p>
+                  <h2 className="font-display text-xl font-bold">{openD.key ? "★ " : ""}{[openD.page && `Page ${openD.page}`, openD.label && `diagramme ${openD.label}`].filter(Boolean).join(", ") || "Diagramme"}</h2>
+                </div>
+                <button type="button" onClick={() => setOpen(null)} aria-label="Fermer" className="rounded-lg px-2 py-1 text-muted hover:text-text">✕</button>
+              </div>
+              <StaticBoard fen={openD.fen} label="Diagramme" />
+              <p className="text-xs text-muted">{openD.fen.split(" ")[1] === "b" ? "Les Noirs jouent" : "Les Blancs jouent"}</p>
+              {openD.note && <p className="text-sm"><b>Ton idée : </b>{openD.note}</p>}
+              {openD.forged === "unsure" && <p className="text-xs text-muted">Trop de pièces pour les tables de finales, et le moteur n&apos;est pas assez sûr de lui : pas d&apos;exercice automatique pour cette position.</p>}
+              {!openD.forged && <p className="text-xs text-muted">⚒ La forge travaille sur cette position…</p>}
+              {f && (
+                <details className="rounded-lg bg-surface-2/50 px-3 py-2 text-xs">
+                  <summary className="cursor-pointer text-muted">Ce que la forge a trouvé (attention, ça dévoile la solution)</summary>
+                  <ul className="mt-2 flex flex-col gap-1">
+                    <li>Verdict : <b>{OUTCOME_LABEL[f.outcome]}</b> ({SHORT[f.outcome]}) · {f.source === "tables" ? "tables de finales" : "Stockfish"}</li>
+                    <li>{f.unique ? <>Coup unique : <b>{f.unique.san}</b></> : "Plusieurs coups gardent le résultat (ou pas de tables) : pas de question « coup unique »."}</li>
+                    <li>{f.pair ? <>Paire minimale : <b>{tweakLabel(f.pair.tweak)}</b> → {OUTCOME_LABEL[f.pair.outcome].toLowerCase()}</> : "Pas de paire minimale nette autour de cette position."}</li>
+                  </ul>
+                </details>
+              )}
+              {games.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {games.map((g, i) => (
+                    <button key={g} type="button" onClick={() => { setOpen(null); setPlay({ game: g, diagram: openD }); }}
+                      className={i === 0 ? "neon-btn rounded-lg px-3.5 py-2 text-sm font-semibold" : "rounded-lg border border-line px-3.5 py-2 text-sm hover:border-neon/50"}>{GAME_LABEL[g]}</button>
+                  ))}
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-2 border-t border-line/60 pt-3 text-sm">
+                <button type="button" onClick={() => { setDraft({ id: openD.id, fen: openD.fen, chapter: openD.chapter ?? "", page: openD.page ?? "", label: openD.label ?? "", note: openD.note ?? "", key: !!openD.key }); setOpen(null); }}
+                  className="rounded-lg border border-line px-3 py-1.5 hover:border-gold/50">✎ Modifier</button>
+                {!confirmDel ? (
+                  <button type="button" onClick={() => setConfirmDel(true)} className="rounded-lg px-3 py-1.5 text-muted hover:text-danger">Supprimer</button>
+                ) : (
+                  <span className="flex items-center gap-2"><span className="text-danger">Supprimer ce diagramme ?</span>
+                    <button type="button" onClick={() => remove(openD.id)} className="rounded-lg bg-danger/15 px-3 py-1.5 font-semibold text-danger">Oui</button>
+                    <button type="button" onClick={() => setConfirmDel(false)} className="rounded-lg px-2 py-1.5 text-muted">Non</button>
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+    </main>
+  );
+}
+

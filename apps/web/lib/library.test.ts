@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import type { Oracle } from "./forge";
+import { bookStats, diagramCard, fenFromPlacement, forgeDiagram, formatPieces, gameFor, gamesOf, parsePieces, placementFromFen, positionProblem, reviewQueue, type Diagram, type Placement } from "./library";
+
+const LUCENA = "1K6/1P2k3/8/8/8/8/r7/3R4 w - - 0 1";
+
+describe("saisie rapide en notation française", () => {
+  it("« Rb8 Td1 b7 » : roi, tour, pion sans lettre", () => {
+    const { pieces, bad } = parsePieces("Rb8, Td1 b7", "w");
+    expect(bad).toEqual([]);
+    expect(pieces).toEqual([{ square: "b8", code: "wk" }, { square: "d1", code: "wr" }, { square: "b7", code: "wp" }]);
+  });
+  it("D, F, C et P ; les morceaux incompris sont signalés", () => {
+    const { pieces, bad } = parsePieces("Dd4 Ff5 Cg3 Ph2 Xz9 e9", "b");
+    expect(pieces.map((p) => p.code)).toEqual(["bq", "bb", "bn", "bp"]);
+    expect(bad).toEqual(["Xz9", "e9"]);
+  });
+  it("aller-retour position ↔ listes ↔ FEN", () => {
+    const board = placementFromFen(LUCENA);
+    expect(formatPieces(board, "w")).toBe("Rb8 Td1 b7");
+    expect(formatPieces(board, "b")).toBe("Re7 Ta2");
+    const rebuilt: Placement = new Map();
+    for (const c of ["w", "b"] as const) for (const p of parsePieces(formatPieces(board, c), c).pieces) rebuilt.set(p.square, p.code);
+    expect(fenFromPlacement(rebuilt, "w")).toBe(LUCENA);
+  });
+});
+
+describe("contrôle de la position saisie", () => {
+  it("position jouable", () => expect(positionProblem(LUCENA)).toBeNull());
+  it("rois manquants ou en trop, pion mal placé, échec au mauvais camp", () => {
+    expect(positionProblem("8/8/8/8/8/8/8/K7 w - - 0 1")).toMatch(/roi noir/);
+    expect(positionProblem("k7/8/8/8/8/8/8/8 w - - 0 1")).toMatch(/roi blanc/);
+    expect(positionProblem("k7/8/8/8/8/8/8/KK6 w - - 0 1")).toMatch(/Un seul roi blanc/);
+    expect(positionProblem("k6P/8/8/8/8/8/8/K7 w - - 0 1")).toMatch(/h8/);
+    expect(positionProblem("k7/8/8/8/8/8/8/K6r w - - 0 1")).toBeNull();
+    expect(positionProblem("k7/8/8/8/8/8/8/K6r b - - 0 1")).toMatch(/change le trait/);
+  });
+});
+
+const tables = (category: "win" | "draw" | "loss", moves: Array<{ uci: string; san: string; category: "win" | "draw" | "loss" }> = []): Oracle =>
+  async (fen) => ({ category: fen === LUCENA ? category : "draw", moves: fen === LUCENA ? moves : [], best: null, source: "tables" });
+
+describe("forge d'un diagramme", () => {
+  it("verdict, coup unique et paire quand les tables les donnent", async () => {
+    const f = await forgeDiagram(LUCENA, tables("win", [{ uci: "d1d4", san: "Rd4", category: "win" }, { uci: "d1d2", san: "Rd2", category: "draw" }]), new Date("2026-12-17T00:00:00Z"));
+    expect(f).not.toBe("unsure");
+    if (f === "unsure") return;
+    expect(f).toMatchObject({ category: "win", outcome: "w", source: "tables", unique: { san: "Rd4" } });
+    // toutes les voisines sont nulles dans cet oracle : la première fait la paire
+    expect(f.pair?.outcome).toBe("draw");
+  });
+  it("moteur pas sûr de lui : « unsure »", async () => {
+    const vague: Oracle = async () => ({ category: "win", moves: null, best: null, source: "moteur", cp: 180 });
+    expect(await forgeDiagram(LUCENA, vague)).toBe("unsure");
+  });
+});
+
+const diag = (id: string, extra: Partial<Diagram> = {}): Diagram => ({
+  id, book: "b1", fen: LUCENA, created: `2026-12-1${id.length}T00:00:00Z`, updated: "2026-12-17T00:00:00Z",
+  forged: { at: "2026-12-17T00:00:00Z", source: "tables", category: "win", outcome: "w", unique: { uci: "d1d4", san: "Rd4" }, pair: { fen: "x", tweak: { kind: "turn", to: "b" }, category: "draw", outcome: "draw" } },
+  ...extra,
+});
+
+describe("révision d'un livre", () => {
+  it("les jeux tournent d'une révision à l'autre", () => {
+    const d = diag("a");
+    expect(gamesOf(d)).toEqual(["verdict", "key", "pair", "prove"]);
+    expect(gameFor(d, undefined)).toBe("verdict");
+    expect(gameFor(d, { streak: 1, due: "", ok: 1, fail: 0, seen: null })).toBe("key");
+    expect(gameFor(d, { streak: 0, due: "", ok: 1, fail: 2, seen: null })).toBe("prove");
+    expect(gameFor(diag("b", { forged: "unsure" }), undefined)).toBeNull();
+  });
+  it("file : dues d'abord (essentielles en tête), puis nouvelles ; les non forgées sont écartées", () => {
+    const now = Date.parse("2026-12-17T12:00:00Z");
+    const ds = [diag("a"), diag("bb", { key: true }), diag("ccc"), diag("dddd", { forged: "unsure" })];
+    const prog = { a: { streak: 1, due: "2026-12-16T00:00:00Z", ok: 1, fail: 0, seen: null }, bb: { streak: 1, due: "2026-12-17T00:00:00Z", ok: 1, fail: 0, seen: null } };
+    expect(reviewQueue(ds, prog, now).map((d) => d.id)).toEqual(["bb", "a", "ccc"]);
+    expect(bookStats(ds, prog, now)).toEqual({ total: 4, due: 2, fresh: 1 });
+  });
+  it("le diagramme devient une fiche jouable", () => {
+    const c = diagramCard(diag("a", { chapter: "1.1", page: "12", label: "1-3", note: "Le pont !" }), "Dvoretsky");
+    expect(c).toMatchObject({ name: "Dvoretsky · 1.1 · p. 12 · 1-3", verdict: "win", ideal: "Rd4", accepted: ["Rd4"], rule: "Le pont !" });
+  });
+});
