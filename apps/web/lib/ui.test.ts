@@ -244,10 +244,13 @@ describe("profils et préférences", () => {
     expect(parseSettings("{pas du json")).toEqual(DEFAULT_SETTINGS);
     // ancien réglage (un seul thème) : les pièces gardent les couleurs du bois
     expect(parseSettings(JSON.stringify({ boardTheme: "wood", soundOn: false, volume: 3 }))).toEqual({ ...DEFAULT_SETTINGS, boardTheme: "wood", palette: "wood", soundOn: false });
-    expect(parseSettings(JSON.stringify({ boardTheme: "neon-pink" })).boardTheme).toBe("cyberpunk");
+    expect(parseSettings(JSON.stringify({ boardTheme: "neon-pink" })).boardTheme).toBe(DEFAULT_SETTINGS.boardTheme);
+    // apparence d'origine gardée telle quelle → passe au classique ; néon choisi explicitement → reste néon
+    expect(parseSettings(JSON.stringify({ boardTheme: "cyberpunk", pieceSet: "arena", palette: "neon" }))).toMatchObject({ boardTheme: "brown", pieceSet: "merida", neon: false });
+    expect(parseSettings(JSON.stringify({ boardTheme: "cyberpunk", pieceSet: "arena", palette: "neon", neon: true }))).toMatchObject({ boardTheme: "cyberpunk", pieceSet: "arena", neon: true });
     // échiquier, forme et couleurs des pièces : trois choix indépendants
     expect(parseSettings(JSON.stringify({ boardTheme: "green", pieceSet: "pixel", palette: "maple" }))).toMatchObject({ boardTheme: "green", pieceSet: "pixel", palette: "maple" });
-    expect(parseSettings(JSON.stringify({ pieceSet: "inconnu", palette: 3 }))).toMatchObject({ pieceSet: "arena", palette: "neon" });
+    expect(parseSettings(JSON.stringify({ pieceSet: "inconnu", palette: 3 }))).toMatchObject({ pieceSet: DEFAULT_SETTINGS.pieceSet });
   });
 });
 

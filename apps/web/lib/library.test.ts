@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Oracle } from "./forge";
-import { bookStats, diagramCard, fenFromPlacement, forgeDiagram, formatPieces, gameFor, gamesOf, importPlan, parseDiagramPgn, parsePieces, placementFromFen, positionProblem, reviewQueue, type Diagram, type Placement } from "./library";
+import { bookStats, diagramCard, fenFromPlacement, forgeDiagram, formatPieces, gameFor, gamesOf, importPlan, parseDiagramPgn, parsePieces, placementFromFen, positionProblem, reviewQueue, ruleChoices, rulesOf, type Diagram, type Placement } from "./library";
 
 const LUCENA = "1K6/1P2k3/8/8/8/8/r7/3R4 w - - 0 1";
 
@@ -120,5 +120,41 @@ describe("import d'un PGN de diagrammes", () => {
     expect(plan.add).toHaveLength(1);
     expect(plan.dup).toHaveLength(2);
     expect(plan.bad).toHaveLength(1);
+  });
+});
+
+describe("les règles du livre", () => {
+  const A = "Le roi défenseur se place devant le pion.";
+  const B = "La tour coupe le roi adverse sur une colonne.";
+  const C = "On construit un pont avec la tour.";
+  const D = "Le roi actif vaut une pièce.";
+  const E = "Les pions passés doivent avancer.";
+  const all = [
+    diag("a1", { chapter: "Pions", rule: A }), diag("a2", { chapter: "Pions", rule: A }),
+    diag("b", { chapter: "Tours", rule: B }), diag("c", { chapter: "Tours", rule: C }),
+    diag("d", { chapter: "Pions", rule: D }), diag("e", { chapter: "Pions", rule: E }), diag("z", {}),
+  ];
+  it("une règle par entrée, dans l'ordre du livre, avec ses diagrammes", () => {
+    const r = rulesOf(all);
+    expect(r.map((x) => x.rule)).toEqual([A, B, C, D, E]);
+    expect(r[0]!.diagrams.map((d) => d.id)).toEqual(["a1", "a2"]);
+    expect(r[1]!.chapter).toBe("Tours");
+  });
+  it("« quelle règle ? » : la bonne et trois autres, du même chapitre d'abord, ordre stable", () => {
+    const ch = ruleChoices(all[0]!, all);
+    expect(ch).toHaveLength(4);
+    expect(new Set(ch).size).toBe(4);
+    expect(ch).toContain(A);
+    expect(ch).toEqual(expect.arrayContaining([D, E]));
+    expect(ruleChoices(all[0]!, all)).toEqual(ch);
+    expect(ruleChoices(all[6]!, all)).toEqual([]);
+  });
+  it("le jeu « quelle règle ? » vient en premier quand le diagramme porte une règle", () => {
+    expect(gamesOf(all[0]!)[0]).toBe("rule");
+    expect(gamesOf(all[6]!)).not.toContain("rule");
+  });
+  it("import : la balise [Regle] porte la règle en français", () => {
+    const items = parseDiagramPgn(`[Chapitre "Pions"]\n[Regle "Le roi se place devant son pion."]\n[FEN "7k/8/8/8/p3K3/8/8/8 w - - 0 1"]\n\n*\n`);
+    expect(items[0]!.rule).toBe("Le roi se place devant son pion.");
   });
 });

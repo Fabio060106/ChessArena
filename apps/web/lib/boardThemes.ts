@@ -140,9 +140,15 @@ export function isPalette(v: unknown): v is PaletteId {
 }
 
 // ─── Formes des pièces ───────────────────────────────────────────────────────
-export type PieceSetId = "arena" | "classic" | "flat" | "outline" | "pixel" | "letters" | "relief" | "sketch" | "crystal" | "turned" | "woodgrain" | "marble";
+export type PieceSetId = "merida" | "cburnett" | "chessnut" | "arena" | "classic" | "flat" | "outline" | "pixel" | "letters" | "relief" | "sketch" | "crystal" | "turned" | "woodgrain" | "marble";
+
+/** Jeux de pièces dessinés par d'autres (fichiers SVG dans public/pieces, licences à côté) : leurs couleurs sont fixes. */
+export const IMAGE_SETS: ReadonlySet<PieceSetId> = new Set(["merida", "cburnett", "chessnut"]);
 
 export const PIECE_SETS: Array<{ id: PieceSetId; label: string }> = [
+  { id: "merida", label: "Merida (style livre)" },
+  { id: "cburnett", label: "Staunton" },
+  { id: "chessnut", label: "Chessnut" },
   { id: "arena", label: "Arena" },
   { id: "classic", label: "Classique" },
   { id: "flat", label: "Épuré" },

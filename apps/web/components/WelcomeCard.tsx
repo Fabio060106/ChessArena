@@ -24,14 +24,13 @@ export function WelcomeCard({ className = "" }: { className?: string }) {
   const close = () => { markWelcomed(); setShow(false); };
   return (
     <div className={className}>
-      <section className="panel relative overflow-hidden border-neon/40 p-3" aria-label="Bienvenue">
-        <div className="pointer-events-none absolute -right-10 -top-10 size-32 rounded-full bg-neon/15 blur-2xl" />
+      <section className="panel relative p-3" aria-label="Bienvenue">
         <button type="button" onClick={close} aria-label="Fermer" className="absolute right-2 top-2 rounded-md px-2 py-0.5 text-muted hover:text-text">×</button>
-        <p className="pr-6 text-sm font-semibold">Bienvenue sur ChessAurum ! Trois façons de commencer :</p>
+        <p className="pr-6 text-sm font-semibold">Bienvenue sur ChessAurum. Ici, on joue gratuitement :</p>
         <ol className="mt-2 flex flex-col gap-1.5 text-sm">
-          <li><span className="font-semibold text-neon">1.</span> Choisis une cadence ci-dessous : un adversaire de ton niveau en quelques secondes.</li>
-          <li><span className="font-semibold text-neon">2.</span> <a href="/tournois" className="underline hover:text-neon">Inscris-toi au tournoi officiel du soir</a> : petite entrée, dotation garantie à gagner.</li>
-          <li><span className="font-semibold text-neon">3.</span> Défie un ami avec un lien : il joue même sans compte.</li>
+          <li><span className="font-semibold text-neon">1.</span> Choisis une cadence : un adversaire de ton niveau en quelques secondes.</li>
+          <li><span className="font-semibold text-neon">2.</span> Ou défie un ami avec un lien : il joue même sans compte.</li>
+          <li><span className="font-semibold text-gold">3.</span> Pour jouer des jetons entre amis, c&apos;est l&apos;onglet <a href="/mises" className="font-semibold text-gold hover:underline">Mises</a>.</li>
         </ol>
       </section>
     </div>

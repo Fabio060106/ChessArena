@@ -1,5 +1,6 @@
 "use client";
 import { memo, useEffect, useRef } from "react";
+import { NAG_CLASS, San } from "./San";
 
 interface Props {
   moves: ReadonlyArray<string | null>;
@@ -8,10 +9,8 @@ interface Props {
   /** relecture : clic sur un coup → aller à la position après ce coup */
   onSelect?: (ply: number) => void;
   /** annotations par demi-coup (analyse) : « ?! », « ? », « ?? » */
-  marks?: ReadonlyArray<"??" | "?" | "?!" | null | undefined>;
+  marks?: ReadonlyArray<"!!" | "!" | "!?" | "??" | "?" | "?!" | null | undefined>;
 }
-
-const MARK_CLS = { "??": "text-danger", "?": "text-[#fb923c]", "?!": "text-gold" } as const;
 
 /** Liste des coups (SAN) en paires ; suit le coup actif sans faire défiler la page. */
 export const MoveList = memo(function MoveList({ moves, active = moves.length - 1, onSelect, marks }: Props) {
@@ -29,7 +28,7 @@ export const MoveList = memo(function MoveList({ moves, active = moves.length - 
   const cell = (m: string | null | undefined, ply: number) => {
     if (m === undefined) return <span />;
     const mk = marks?.[ply];
-    const label = <>{m ?? "…"}{mk && <span className={`ml-0.5 font-bold ${MARK_CLS[mk]}`}>{mk}</span>}</>;
+    const label = <>{m ? <San san={m} /> : "…"}{mk && <span className={`ml-0.5 font-bold ${NAG_CLASS[mk]}`}>{mk}</span>}</>;
     const cls = `rounded px-1.5 py-1 text-left font-medium ${ply === active ? "bg-neon/15 text-neon" : ""} ${onSelect ? "hover:bg-surface-2" : ""}`;
     return onSelect
       ? <button type="button" data-ply={ply} className={cls} onClick={() => onSelect(ply)}>{label}</button>

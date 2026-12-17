@@ -1,4 +1,5 @@
 "use client";
+import { NavIcon } from "./PoleIcon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import type { Color } from "@chessarena/shared";
@@ -197,18 +198,18 @@ export function LineDrill({ lines, context, color: defaultColor, doc, update, on
   );
   const controls = phase === "read" ? (
     <>
-      <FocusBtn label="Coup précédent (←)" disabled={ply === 0} onClick={() => { setPaused(true); setPly((p) => p - 1); }}>◀</FocusBtn>
+      <FocusBtn label="Coup précédent (←)" disabled={ply === 0} onClick={() => { setPaused(true); setPly((p) => p - 1); }}><NavIcon to="prev" /></FocusBtn>
       {auto && (ply < sans.length
         ? <FocusBtn label={paused ? "Reprendre la lecture (Espace)" : "Pause (Espace)"} onClick={() => setPaused((x) => !x)}>{paused ? "▶︎" : "⏸"}</FocusBtn>
         : <FocusBtn label="Revoir la ligne (Espace)" onClick={() => { setPly(skip); setPaused(false); }}>↺</FocusBtn>)}
-      <FocusBtn label="Coup suivant (→)" disabled={ply >= sans.length} onClick={() => { setPaused(true); setPly((p) => p + 1); }}>{auto ? "⏭︎" : "▶"}</FocusBtn>
+      <FocusBtn label="Coup suivant (→)" disabled={ply >= sans.length} onClick={() => { setPaused(true); setPly((p) => p + 1); }}>{auto ? <NavIcon to="last" /> : <NavIcon to="next" />}</FocusBtn>
       <FocusBtn primary label="À moi de jouer la ligne (Entrée)" onClick={play}>À moi</FocusBtn>
     </>
   ) : phase === "play" ? (
     <>
       {!wrong && expected && turnOf(fen) === color && <FocusBtn label="Je ne sais plus : montre-moi le coup" onClick={() => miss("")}>?</FocusBtn>}
       {/* la suite de la ligne ne t'intéresse pas (partie modèle, fin de théorie) : on passe à la ligne suivante */}
-      {ply > skip && ply < sans.length && <FocusBtn label="Passer à la ligne suivante (ce que tu as joué compte)" onClick={skipRest}>⏭</FocusBtn>}
+      {ply > skip && ply < sans.length && <FocusBtn label="Passer à la ligne suivante (ce que tu as joué compte)" onClick={skipRest}><NavIcon to="last" /></FocusBtn>}
     </>
   ) : phase === "end" && !(chain && !last) ? (
     last ? null : <FocusBtn primary label="Ligne suivante" onClick={() => setIdx(idx + 1)}>▶▶</FocusBtn>

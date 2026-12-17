@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { OfficialBanner } from "../../components/OfficialBanner";
 import type { TournamentCard, TournamentsPageResponse } from "@chessarena/shared";
 import { PageHeader } from "../../components/PageHeader";
 import { useMe } from "../../hooks/useMe";
@@ -39,10 +40,9 @@ export default function MisesPage() {
       <PageHeader title="Mises" active="/mises" />
       <div className="mx-auto flex max-w-[1100px] flex-col gap-4 px-3 sm:px-5">
         <section className="panel relative overflow-hidden border-gold/40 p-4 sm:p-5" aria-label="Mises">
-          <div className="pointer-events-none absolute -right-12 -top-12 size-48 rounded-full bg-gold/15 blur-3xl" />
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0">
-              <h1 className="font-display text-2xl font-bold text-gold sm:text-3xl">🪙 Mises</h1>
+              <h1 className="font-display text-2xl font-bold text-gold sm:text-3xl">Mises</h1>
               <p className="mt-1 max-w-[60ch] text-sm text-muted">Les tournois avec une entrée et une dotation. Pendant la bêta, on joue en jetons, sans valeur réelle.</p>
             </div>
             <a href="/portefeuille" className="rounded-xl border border-gold/50 bg-gold/10 px-4 py-2 text-right hover:bg-gold/15">
@@ -55,6 +55,7 @@ export default function MisesPage() {
             <a href="/play?onglet=tournoi" className="rounded-xl border border-gold/50 px-5 py-3 text-base font-semibold text-gold hover:bg-gold/10">Créer un tournoi entre amis</a>
           </div>
         </section>
+        <OfficialBanner />
 
         {intro && (
           <section className="panel flex flex-col gap-3 border-gold/30 p-4" aria-label="Comment ça marche">

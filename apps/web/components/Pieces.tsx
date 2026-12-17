@@ -1,7 +1,7 @@
 import { memo } from "react";
 import type { Color } from "@chessarena/shared";
 import type { PieceCode, PieceType } from "../lib/moves";
-import type { PieceSetId } from "../lib/boardThemes";
+import { IMAGE_SETS, type PieceSetId } from "../lib/boardThemes";
 
 /**
  * Jeu de pièces ORIGINAL ChessArena (géométrique, lisible en petit, dessiné pour ce projet :
@@ -216,6 +216,14 @@ export const PieceSvg = memo(function PieceSvg({ code, set = "arena" }: { code: 
   const c0 = w ? "var(--pw-0)" : "var(--pb-0)";
   const c1 = w ? "var(--pw-1)" : "var(--pb-1)";
 
+  // jeux classiques en fichiers (Merida, Staunton, Chessnut) : dessinés à l'origine pour les livres et les sites d'échecs
+  if (IMAGE_SETS.has(set)) {
+    return (
+      <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden focusable="false" style={{ display: "block" }}>
+        <image href={`/pieces/${set}/${color}${type.toUpperCase()}.svg`} x={2} y={2} width={96} height={96} />
+      </svg>
+    );
+  }
   if (set === "pixel") return <PixelSvg rows={PIXEL[type]} body={c0} shade={c1} edge={stroke} eye={detail} />;
 
   if (set === "letters") {

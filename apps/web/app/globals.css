@@ -2,10 +2,45 @@
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
-/* ─── Charte « E-sport High-Stakes » ─────────────────────────────────────────
-   Fond profond #0B0E14, surfaces légèrement relevées, néons réservés aux actions
-   d'engagement (jouer, s'inscrire, horloge active) : jamais décoratifs. */
+/* ─── Charte « Classique » (par défaut) ─────────────────────────────────────────
+   Fond anthracite, surfaces mates, un seul bleu saphir pour les actions, l'or réservé aux mises.
+   Aucun néon, aucune lueur : l'échiquier et les pièces font le style.
+   L'ancienne charte néon (« Arena ») reste disponible : :root[data-style="neon"], plus bas. */
 @theme {
+  --color-ink: #121316;
+  --color-surface: #1A1C20;
+  --color-surface-2: #23262B;
+  --color-line: #2F333A;
+  --color-text: #ECEAE5;
+  --color-muted: #9C9A92;
+  --color-neon: #7BA4F0;
+  --color-neon-2: #C9849F;
+  --color-win: #6CC290;
+  --color-danger: #E46A6A;
+  --color-gold: #D9B44C;
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.arena-app { background: #121316; color: #ECEAE5; min-height: 100dvh; -webkit-tap-highlight-color: transparent; color-scheme: dark; }
+
+/* bouton d'action : un aplat saphir, sans lueur */
+.neon-btn {
+  background: #3F6FD3;
+  border: 1px solid #4E7CDC;
+  color: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(0,0,0,.35);
+  transition: background .15s ease, transform .1s ease;
+}
+.neon-btn:hover { background: #4A7BE0; }
+.neon-btn:active { transform: translateY(1px); }
+.neon-btn:disabled { opacity: .4; }
+.panel { background: #1A1C20; border: 1px solid #2A2D33; border-radius: 12px; }
+/* épuré : pas de halos décoratifs derrière les titres */
+:root:not([data-style="neon"]) .blur-3xl { display: none; }
+
+/* ─── Charte néon « Arena » (au choix, dans Apparence) ─────────────────────── */
+:root[data-style="neon"] {
   --color-ink: #0B0E14;
   --color-surface: #11161F;
   --color-surface-2: #161D29;
@@ -17,23 +52,17 @@
   --color-win: #3DDC97;
   --color-danger: #FF3B5C;
   --color-gold: #F5C542;
-  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-
-.arena-app { background: #0B0E14; color: #E7ECF3; min-height: 100dvh; -webkit-tap-highlight-color: transparent; color-scheme: dark; }
-
-.neon-btn {
+:root[data-style="neon"] .arena-app { background: #0B0E14; color: #E7ECF3; }
+:root[data-style="neon"] .neon-btn {
   background: linear-gradient(180deg, rgba(0,229,255,.18), rgba(0,229,255,.06));
   border: 1px solid rgba(0,229,255,.55);
   color: #DFFBFF;
   box-shadow: 0 0 0 1px rgba(0,229,255,.08), 0 0 18px -6px rgba(0,229,255,.7), inset 0 1px 0 rgba(255,255,255,.08);
-  transition: box-shadow .15s ease, transform .1s ease, background .15s ease;
 }
-.neon-btn:hover { box-shadow: 0 0 0 1px rgba(0,229,255,.2), 0 0 26px -4px rgba(0,229,255,.9), inset 0 1px 0 rgba(255,255,255,.1); }
-.neon-btn:active { transform: translateY(1px); }
-.neon-btn:disabled { opacity: .4; box-shadow: none; }
-.panel { background: #11161F; border: 1px solid #1E2634; border-radius: 14px; }
+:root[data-style="neon"] .neon-btn:hover { background: linear-gradient(180deg, rgba(0,229,255,.18), rgba(0,229,255,.06)); box-shadow: 0 0 0 1px rgba(0,229,255,.2), 0 0 26px -4px rgba(0,229,255,.9), inset 0 1px 0 rgba(255,255,255,.1); }
+:root[data-style="neon"] .panel { background: #11161F; border-color: #1E2634; border-radius: 14px; }
+:root[data-style="neon"] .clock.active { box-shadow: 0 0 0 1px rgba(0,229,255,.6), 0 0 22px -6px rgba(0,229,255,.8); }
 .tabular { font-variant-numeric: tabular-nums; }
 
 /* ─── Plateau ───────────────────────────────────────────────────────────────── */
@@ -95,11 +124,11 @@
 .arena-promo-scrim { position: absolute; inset: 0; z-index: 40; background: rgba(5,8,14,.55); backdrop-filter: blur(2px); }
 .arena-promo {
   position: absolute; width: 12.5%; height: 50%; display: flex;
-  background: #11161F; border: 1px solid rgba(0,229,255,.5); border-radius: 8px;
-  box-shadow: 0 0 24px -4px rgba(0,229,255,.6);
+  background: var(--color-surface); border: 1px solid var(--color-line); border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.45);
 }
 .arena-promo-btn { flex: 1; padding: 6%; border-radius: 6px; cursor: pointer; }
-.arena-promo-btn:hover { background: rgba(0,229,255,.12); }
+.arena-promo-btn:hover { background: color-mix(in srgb, var(--color-neon) 14%, transparent); }
 
 /* ─── Horloge ───────────────────────────────────────────────────────────────── */
 .clock {
@@ -108,7 +137,7 @@
   letter-spacing: -.02em;
   transition: background-color .2s ease, color .2s ease, box-shadow .2s ease;
 }
-.clock.active { background: #E7ECF3; color: #0B0E14; box-shadow: 0 0 0 1px rgba(0,229,255,.6), 0 0 22px -6px rgba(0,229,255,.8); }
+.clock.active { background: #ECEAE5; color: #121316; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
 .clock.idle { background: #161D29; color: #6E7A8D; }
 .clock.low.active { background: #FF3B5C; color: #fff; animation: clock-pulse 1s ease-in-out infinite; }
 .clock.low.idle { color: #FF8099; }

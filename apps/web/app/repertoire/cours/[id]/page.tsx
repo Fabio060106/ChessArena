@@ -1,4 +1,5 @@
 "use client";
+import { NavIcon } from "../../../../components/PoleIcon";
 import { Fragment, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import type { Color, RepertoireGame } from "@chessarena/shared";
@@ -23,6 +24,7 @@ import { isStale, saveBases, saveBasesMerged, syncBase } from "../../../../lib/l
 import { getJson } from "../../../../lib/fetchRetry";
 import { afterSave, saveRepertoire } from "../../../../lib/repertoireSync";
 import { applyEdits, branchDepth, promoteAt, removeAt, arrowsAt, chapters, courseLines, searchMoves, linesThrough, courseMistakes, uncovered, type Uncovered, type CourseLine, fenAfter, frSan, LEVELS, moveNumber, nodeAt, pathVisible, sansAt, SYMBOL_TEXT, visibleKids, type Course, type CourseNode } from "../../../../lib/course";
+import { San } from "../../../../components/San";
 
 /**
  * Cours de répertoire « comme un livre » : l'arbre complet des variantes avec les signes et les commentaires du coach,
@@ -515,10 +517,10 @@ function CourseView() {
                   </div>
                 )}
                 <div className="grid grid-cols-[repeat(4,minmax(0,1fr))_auto] gap-1.5">
-                  <NavBtn label="Début" onClick={() => setPath(rootPath)}>⏮</NavBtn>
-                  <NavBtn label="Coup précédent" onClick={() => { setChoose(null); setPath((p) => p.slice(0, -1)); }}>◀</NavBtn>
-                  <NavBtn label="Coup suivant" onClick={stepForward}>▶</NavBtn>
-                  <NavBtn label="Fin de la variante" onClick={() => setPath((p) => { let q = [...p]; for (let k = visibleKids(nodeAt(course.tree, q), lv)[0]; k; k = visibleKids(nodeAt(course.tree, q), lv)[0]) q = [...q, k.i]; return q; })}>⏭</NavBtn>
+                  <NavBtn label="Début" onClick={() => setPath(rootPath)}><NavIcon to="first" /></NavBtn>
+                  <NavBtn label="Coup précédent" onClick={() => { setChoose(null); setPath((p) => p.slice(0, -1)); }}><NavIcon to="prev" /></NavBtn>
+                  <NavBtn label="Coup suivant" onClick={stepForward}><NavIcon to="next" /></NavBtn>
+                  <NavBtn label="Fin de la variante" onClick={() => setPath((p) => { let q = [...p]; for (let k = visibleKids(nodeAt(course.tree, q), lv)[0]; k; k = visibleKids(nodeAt(course.tree, q), lv)[0]) q = [...q, k.i]; return q; })}><NavIcon to="last" /></NavBtn>
                   <button type="button" aria-pressed={engineOn} onClick={() => setEngineOn(!engineOn)} title={engineOn ? "Éteindre l'ordinateur" : "Allumer l'ordinateur (Stockfish)"}
                     className={`rounded-lg px-3 py-2 text-sm font-semibold ${engineOn ? "bg-neon/20 text-neon ring-1 ring-neon/50" : "bg-surface-2 text-muted hover:text-text"}`}>{engineOn ? "Ordi ✓" : "Allumer l'ordi"}</button>
                 </div>
@@ -844,7 +846,7 @@ function GameText({ parent, path, start, current, onPick, root, side, depth }: {
         {node.t && depth === 0 && <span className="mt-2 block font-sans text-xs font-bold uppercase tracking-wide text-neon">{node.t}</span>}
         <button type="button" data-current={isCur(np)} onClick={() => onPick(np)}
           className={`rounded px-0.5 font-sans text-[14px] ${depth ? "font-medium" : "font-semibold"} ${isCur(np) ? "bg-neon/20 text-neon" : "hover:bg-surface-2"}`}>
-          {moveNumber(np.length - 1, fresh || !!node.t)}{frSan(node.m)}{node.n ?? ""}
+          {moveNumber(np.length - 1, fresh || !!node.t)}<San san={node.m} />{node.n ?? ""}
         </button>
         {node.s && <span className="ml-0.5 font-sans text-[13px] text-gold" title={SYMBOL_TEXT[node.s]}>{node.s}</span>}
         {node.c && <span className="text-muted"> {node.c}</span>}{" "}
@@ -896,7 +898,7 @@ function Notation({ parent, path, first, current, onPick, depth, level, root, si
         {node.t && <><span className="font-sans text-[12px] font-semibold text-neon">{node.t} :</span>{" "}</>}
         <button type="button" data-current={isCur(np)} onClick={() => onPick(np)}
           className={`rounded-sm px-[1px] font-sans text-[14px] leading-7 ${node.e ? "font-normal italic text-muted" : depth === 0 ? "font-bold" : "font-normal"} ${node.dr && !isCur(np) ? "text-gold underline decoration-dotted underline-offset-4" : ""} ${isCur(np) ? "bg-neon/25 text-neon" : "hover:bg-surface-2"}`}>
-          {moveNumber(np.length - 1, fresh || !!node.t)}{frSan(node.m)}{node.n ?? ""}
+          {moveNumber(np.length - 1, fresh || !!node.t)}<San san={node.m} />{node.n ?? ""}
         </button>
         {node.s && <span className="ml-0.5 font-sans text-[13px] font-semibold text-gold" title={SYMBOL_TEXT[node.s]}>{node.s}</span>}
         {note && <span className="font-serif text-[14.5px] text-[#7fb2e5]" title={note !== node.c ? node.c : undefined}> {note}</span>}

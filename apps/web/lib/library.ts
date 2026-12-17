@@ -34,6 +34,8 @@ export interface Diagram {
   label?: string;
   /** sa propre note : l'idée à retenir, dans ses mots */
   note?: string;
+  /** la règle que le livre met en avant (en gras), reformulée en français : à savoir par cœur */
+  rule?: string;
   /** position essentielle (à connaître par cœur) */
   key?: boolean;
   /** les coups de l'exposé (suite principale et variantes, SAN anglais, variantes entre parenthèses) */
@@ -146,7 +148,7 @@ export async function forgeDiagram(fen: string, oracle: Oracle, now = new Date()
   };
 }
 
-export type Game = "line" | "verdict" | "key" | "pair" | "prove";
+export type Game = "rule" | "line" | "verdict" | "key" | "pair" | "prove";
 
 /** L'exposé d'un diagramme, s'il a des coups. */
 export function lineOf(d: Pick<Diagram, "fen" | "line">) {
@@ -161,7 +163,9 @@ export function lineOf(d: Pick<Diagram, "fen" | "line">) {
  */
 export function gamesOf(d: Diagram): Game[] {
   const tree = lineOf(d);
-  const g: Game[] = tree && mainLine(tree).length ? ["line"] : [];
+  const g: Game[] = [];
+  if (d.rule?.trim()) g.push("rule");
+  if (tree && mainLine(tree).length) g.push("line");
   if (!d.forged || d.forged === "unsure") return g;
   g.push("verdict");
   if (d.forged.unique) g.push("key");
@@ -186,9 +190,9 @@ export function diagramCard(d: Diagram, bookTitle: string): FinaleCard {
     id: d.id, fen: d.fen,
     name: where ? `${bookTitle} · ${where}` : bookTitle,
     verdict: f?.category ?? "draw",
-    rule: d.note ?? "",
+    rule: d.rule ?? d.note ?? "",
     ...(f?.unique ? { ideal: f.unique.san, accepted: [f.unique.san] } : {}),
-    ...(d.note ? { idea: d.note } : {}),
+    ...(d.note || d.rule ? { idea: d.note ?? d.rule } : {}),
   };
 }
 
@@ -217,11 +221,12 @@ export function bookStats(diagrams: readonly Diagram[], prog: Record<string, Car
 /** Longueur maximale d'un exposé gardé (la bibliothèque vit dans ton document d'étude, de taille limitée). */
 export const LINE_MAX = 2400;
 
-export interface ImportedDiagram { fen: string; chapter?: string; page?: string; label?: string; key?: boolean; line?: string; problem?: string; lineProblem?: string }
+export interface ImportedDiagram { fen: string; chapter?: string; page?: string; label?: string; key?: boolean; rule?: string; line?: string; problem?: string; lineProblem?: string }
 
 /**
  * Lit un PGN de diagrammes : chaque partie porte la position dans [FEN "…"], et, au choix, [Chapitre "…"]
- * (ou [Event]), [Page "…"], [Diagramme "…"] (ou [Round]) et [Essentiel "1"]. Les coups qui suivent (suite principale
+ * (ou [Event]), [Page "…"], [Diagramme "…"] (ou [Round]), [Regle "…"] (la règle du livre, en français) et
+ * [Essentiel "1"]. Les coups qui suivent (suite principale
  * et variantes) deviennent l'exposé à rejouer ; les commentaires sont ignorés.
  */
 export function parseDiagramPgn(text: string): ImportedDiagram[] {
@@ -246,7 +251,7 @@ export function parseDiagramPgn(text: string): ImportedDiagram[] {
     }
     out.push({
       fen, ...(chapter ? { chapter } : {}), ...(tags.page ? { page: tags.page } : {}), ...(label ? { label } : {}),
-      ...(tags.essentiel === "1" ? { key: true } : {}), ...(line ? { line } : {}), ...(lineProblem ? { lineProblem } : {}), ...(problem ? { problem } : {}),
+      ...(tags.essentiel === "1" ? { key: true } : {}), ...(tags.regle || tags["règle"] ? { rule: (tags.regle || tags["règle"])!.slice(0, 600) } : {}), ...(line ? { line } : {}), ...(lineProblem ? { lineProblem } : {}), ...(problem ? { problem } : {}),
     });
   }
   return out;
@@ -273,4 +278,31 @@ export function fitLine(tree: import("./bookLine").LineNode): string {
   if (main.length <= LINE_MAX) return main;
   const cut = main.slice(0, LINE_MAX);
   return cut.slice(0, cut.lastIndexOf(" "));
+}
+
+/** Les règles d'un livre (sans doublon), dans l'ordre du livre, avec leurs diagrammes. */
+export function rulesOf(diagrams: readonly Diagram[]): Array<{ rule: string; chapter?: string; diagrams: Diagram[] }> {
+  const out: Array<{ rule: string; chapter?: string; diagrams: Diagram[] }> = [];
+  for (const d of diagrams) {
+    const r = d.rule?.trim();
+    if (!r) continue;
+    const g = out.find((x) => x.rule === r);
+    if (g) g.diagrams.push(d); else out.push({ rule: r, ...(d.chapter ? { chapter: d.chapter } : {}), diagrams: [d] });
+  }
+  return out;
+}
+
+/**
+ * Les choix d'une question « quelle règle ? » : la bonne et jusqu'à trois autres du même livre (du même chapitre
+ * d'abord), mélangées de façon stable pour un diagramme donné.
+ */
+export function ruleChoices(d: Diagram, all: readonly Diagram[]): string[] {
+  const right = d.rule?.trim();
+  if (!right) return [];
+  const others = rulesOf(all).filter((x) => x.rule !== right)
+    .sort((a, b) => Number(b.chapter === d.chapter) - Number(a.chapter === d.chapter));
+  const pick = [right, ...others.slice(0, 3).map((x) => x.rule)];
+  let h = 0;
+  for (const ch of d.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return pick.map((r, i) => ({ r, k: (h + i * 2654435761) >>> 0 })).sort((a, b) => a.k - b.k).map((x) => x.r);
 }

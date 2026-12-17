@@ -25,7 +25,6 @@ import { markWelcomed, WelcomeCard } from "../../components/WelcomeCard";
 import { BalancePill } from "../../components/BalancePill";
 import { refreshWallet } from "../../lib/wallet";
 import { LinkChallenge } from "../../components/LinkChallenge";
-import { OfficialBanner } from "../../components/OfficialBanner";
 import { Lobby } from "../../components/Lobby";
 import { Logo } from "../../components/Logo";
 import { ChatPanel } from "../../components/ChatPanel";
@@ -222,7 +221,7 @@ function Arena({ userId, flag, dev, inviteId, wantTournament = false }: { userId
 
   const plyLabel = (p: number) => (p === 0 ? "position de départ" : `${Math.ceil(p / 2)}${p % 2 === 1 ? "." : "…"} ${steps[p]?.san ?? ""}`);
   const status = !playing ? null
-    : browsing ? `Vous regardez ${plyLabel(browse!)} — la partie continue. ⏭, → ou un clic sur l'échiquier pour revenir.`
+    : browsing ? `Vous regardez ${plyLabel(browse!)} — la partie continue. →, Fin ou un clic sur l'échiquier pour revenir.`
     : view.server && view.server.ply < 2 ? `${tournamentIntro(view.start?.tournament?.kind, view.start?.tournament?.round, !!view.start?.tournament?.swiss, !!view.start?.tournament?.arena)}Jouez votre premier coup dans les ${Math.round((view.start?.firstMoveMs ?? 20_000) / 1000)} s, sinon ${tournamentGame ? (view.start?.tournament?.arena ? "0 point et votre série s'arrête" : view.start?.tournament?.swiss ? "vous perdez cette partie du tournoi" : "vous perdez ce match du tournoi") : "la partie est annulée"}.`
     : isMyTurn(view) ? "À vous de jouer."
     : view.premoves.length ? `${view.premoves.length} pré-move${view.premoves.length > 1 ? "s" : ""} en file · clic droit ou Échap pour annuler`
@@ -256,7 +255,6 @@ function Arena({ userId, flag, dev, inviteId, wantTournament = false }: { userId
         </div>
       </header>
       <SiteNav active={tab === "tournament" || inTournament ? "/tournois" : "/play"} />
-      {!playing && !inTournament && <OfficialBanner className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
       {view.phase === "idle" && !inTournament && <StartCard className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
       {view.phase === "idle" && !inTournament && <WelcomeCard className="mx-auto mb-3 max-w-[1400px] px-2 sm:px-3 lg:px-6" />}
 
@@ -290,7 +288,7 @@ function Arena({ userId, flag, dev, inviteId, wantTournament = false }: { userId
             {browsing && (
               <button type="button" onClick={() => setBrowse(null)}
                 className="absolute left-1/2 top-2 z-[45] -translate-x-1/2 rounded-full border border-gold/60 bg-ink/85 px-3 py-1 text-xs font-semibold text-gold shadow-lg backdrop-blur">
-                {plyLabel(browse!)} · {playing ? "revenir au direct ⏭" : "dernière position ⏭"}
+                {plyLabel(browse!)} · {playing ? "revenir au direct »" : "dernière position »"}
               </button>
             )}
             {view.phase === "over" && view.over && showResult && (
@@ -448,10 +446,6 @@ function Arena({ userId, flag, dev, inviteId, wantTournament = false }: { userId
             )}
           </div>
 
-          <p className="px-1 text-[11px] leading-relaxed text-muted/70">
-            Pendule synchronisée sur le serveur{sync.errorBoundMs !== null ? ` (précision ± ${Math.max(1, Math.round(sync.errorBoundMs))} ms)` : ""}.
-            Le serveur arbitre le temps ; l'affichage n'est qu'une projection.
-          </p>
         </aside>
       </div>
     </main>

@@ -23,7 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr" suppressHydrationWarning>
       <head>
         {/* applique l'interface choisie AVANT l'affichage (pas de flash sombre pour l'interface sobre) ; garde l'invite d'installation pour notre bandeau */}
-        <script dangerouslySetInnerHTML={{ __html: `try{var s=JSON.parse(localStorage.getItem("arena.settings.v1")||"{}");if(s.ui==="sobre"||(s.ui==="auto"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.dataset.ui="sobre";if(s.largeText)document.documentElement.dataset.text="large"}catch(e){}addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__bip=e});` }} />
+        <script dangerouslySetInnerHTML={{ __html: `try{var s=JSON.parse(localStorage.getItem("arena.settings.v1")||"{}");var L=s.ui==="sobre"||(s.ui==="auto"&&matchMedia("(prefers-color-scheme: light)").matches);if(L)document.documentElement.dataset.ui="sobre";else if(s.neon===true)document.documentElement.dataset.style="neon";if(s.largeText)document.documentElement.dataset.text="large"}catch(e){}addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__bip=e});` }} />
       </head>
       <body className="bg-white text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100">{children}</body>
     </html>

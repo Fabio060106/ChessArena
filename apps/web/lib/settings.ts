@@ -18,6 +18,8 @@ export interface Settings {
   coordinates: boolean;
   /** interface : « arena » (sombre), « sobre » (claire, calme) ou « auto » (suit le réglage de l'appareil) */
   ui: "arena" | "sobre" | "auto";
+  /** style néon « Arena » (l'ancienne charte) au lieu du style classique, pour l'interface sombre */
+  neon?: boolean;
   /** texte plus grand partout */
   largeText: boolean;
   /** promotion automatique en dame (sans fenêtre de choix) */
@@ -33,16 +35,23 @@ export type StartGoal = "jouer" | "tournois" | "ouvertures" | "tactique";
 const START_GOALS: readonly StartGoal[] = ["jouer", "tournois", "ouvertures", "tactique"];
 
 const KEY = "arena.settings.v1";
-export const DEFAULT_SETTINGS: Settings = { boardTheme: "cyberpunk", pieceSet: "arena", palette: "neon", soundOn: true, volume: 0.7, coordinates: true, ui: "arena", largeText: false, autoQueen: false, timeAlert: true, updatedAt: 0 };
+export const DEFAULT_SETTINGS: Settings = { boardTheme: "brown", pieceSet: "merida", palette: "ivory", soundOn: true, volume: 0.7, coordinates: true, ui: "arena", neon: false, largeText: false, autoQueen: false, timeAlert: true, updatedAt: 0 };
 
 /** Préréglage « Classique sobre » : échiquier marron, pièces classiques ivoire et ébène, interface claire. */
-export const SOBER_PRESET: Partial<Settings> = { ui: "sobre", boardTheme: "brown", pieceSet: "classic", palette: "ivory", coordinates: true };
+export const SOBER_PRESET: Partial<Settings> = { ui: "sobre", neon: false, boardTheme: "brown", pieceSet: "merida", palette: "ivory", coordinates: true };
+/** Classique (par défaut) : interface sombre et mate, échiquier marron, pièces Merida. */
+export const CLASSIC_PRESET: Partial<Settings> = { ui: "arena", neon: false, boardTheme: "brown", pieceSet: "merida", palette: "ivory", coordinates: true };
 /** Préréglage d'origine. */
-export const ARENA_PRESET: Partial<Settings> = { ui: "arena", boardTheme: "cyberpunk", pieceSet: "arena", palette: "neon" };
+export const ARENA_PRESET: Partial<Settings> = { ui: "arena", neon: true, boardTheme: "cyberpunk", pieceSet: "arena", palette: "neon" };
 
 export function parseSettings(raw: string | null): Settings {
   try {
     const v = raw ? (JSON.parse(raw) as Partial<Settings>) : {};
+    // réglages d'avant la charte classique : qui avait gardé l'apparence d'origine (néon) passe au classique ;
+    // qui avait choisi autre chose garde son échiquier et ses pièces
+    if (v.neon === undefined && (v.boardTheme === undefined || v.boardTheme === "cyberpunk") && (v.pieceSet === undefined || v.pieceSet === "arena")) {
+      v.boardTheme = DEFAULT_SETTINGS.boardTheme; v.pieceSet = DEFAULT_SETTINGS.pieceSet; v.palette = DEFAULT_SETTINGS.palette;
+    }
     const boardTheme = isBoardTheme(v.boardTheme) ? v.boardTheme : DEFAULT_SETTINGS.boardTheme;
     return {
       boardTheme,
@@ -53,6 +62,7 @@ export function parseSettings(raw: string | null): Settings {
       volume: typeof v.volume === "number" && v.volume >= 0 && v.volume <= 1 ? v.volume : DEFAULT_SETTINGS.volume,
       coordinates: typeof v.coordinates === "boolean" ? v.coordinates : DEFAULT_SETTINGS.coordinates,
       ui: v.ui === "sobre" || v.ui === "auto" ? v.ui : "arena",
+      neon: v.neon === true,
       largeText: v.largeText === true,
       autoQueen: v.autoQueen === true,
       timeAlert: v.timeAlert !== false,
@@ -134,14 +144,18 @@ export function useSettings() {
     if (!loaded) return; // pas d'effacement avant lecture des réglages (sinon flash)
     const el = document.documentElement;
     if (settings.largeText) el.dataset.text = "large"; else delete el.dataset.text;
-    const apply = () => { if (isLight(settings.ui)) el.dataset.ui = "sobre"; else delete el.dataset.ui; };
+    const apply = () => {
+      const light = isLight(settings.ui);
+      if (light) el.dataset.ui = "sobre"; else delete el.dataset.ui;
+      if (settings.neon && !light) el.dataset.style = "neon"; else delete el.dataset.style;
+    };
     apply();
     if (settings.ui !== "auto") return;
     // mode automatique : suit le passage jour / nuit de l'appareil en direct
     const mq = window.matchMedia("(prefers-color-scheme: light)");
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
-  }, [loaded, settings.ui, settings.largeText]);
+  }, [loaded, settings.ui, settings.neon, settings.largeText]);
   useEffect(() => {
     sound.setMuted(!settings.soundOn);
     sound.setVolume(settings.volume);

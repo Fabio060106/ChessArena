@@ -1,4 +1,6 @@
 "use client";
+import { NavIcon } from "./PoleIcon";
+import { San } from "./San";
 import { SaveToRepertoire } from "./SaveToRepertoire";
 import { portrait, positionalGains } from "../lib/positional";
 import { Chess } from "chess.js";
@@ -204,10 +206,10 @@ export function AnalysisBoard(p: Props) {
       />
       {p.cardBottom?.(ctx)}
       <div className="flex gap-1.5">
-        <NavBtn label="Début" onClick={goStart} disabled={!n.parent}>⏮</NavBtn>
-        <NavBtn label="Coup précédent" onClick={goPrev} disabled={!n.parent}>◀</NavBtn>
-        <NavBtn label="Coup suivant" onClick={goNext} disabled={!n.children.length}>▶</NavBtn>
-        <NavBtn label="Fin de la ligne" onClick={goEnd} disabled={!n.children.length}>⏭</NavBtn>
+        <NavBtn label="Début" onClick={goStart} disabled={!n.parent}><NavIcon to="first" /></NavBtn>
+        <NavBtn label="Coup précédent" onClick={goPrev} disabled={!n.parent}><NavIcon to="prev" /></NavBtn>
+        <NavBtn label="Coup suivant" onClick={goNext} disabled={!n.children.length}><NavIcon to="next" /></NavBtn>
+        <NavBtn label="Fin de la ligne" onClick={goEnd} disabled={!n.children.length}><NavIcon to="last" /></NavBtn>
         <FlipButton onFlip={() => setFlipped((f) => !f)} className="!px-3 text-lg" />
       </div>
     </div>
@@ -230,7 +232,7 @@ export function AnalysisBoard(p: Props) {
         </div>
         {thisMark !== undefined && n.san && (
           <p className={`mb-2 text-sm ${thisMark === "??" ? "text-danger" : thisMark === "?" ? "text-[#fb923c]" : thisMark === "?!" ? "text-gold" : "text-win"}`}>
-            <span className="font-semibold">{moveNumber(tree.nodes[n.parent!]!.fen, true)}{n.san}{thisMark ?? ""}</span> — {VERDICT[thisMark ?? "ok"]}
+            <span className="font-semibold">{moveNumber(tree.nodes[n.parent!]!.fen, true)}<San san={n.san} />{thisMark ?? ""}</span> — {VERDICT[thisMark ?? "ok"]}
             {bestSan && <span className="text-muted"> Le meilleur était {bestSan}.</span>}
           </p>
         )}
@@ -543,7 +545,7 @@ function PvLine({ fen, line, onPlay }: { fen: string; line: EngineLine; onPlay: 
           black = !black;
           return (
             <button key={i} type="button" onClick={() => onPlay(line.pv.slice(0, i + 1))}
-              className={`rounded px-0.5 hover:bg-surface-2 ${i === 0 ? "font-semibold" : "text-muted"}`}>{pre}{san}</button>
+              className={`rounded px-0.5 hover:bg-surface-2 ${i === 0 ? "font-semibold" : "text-muted"}`}>{pre}<San san={san} /></button>
           );
         })}
       </span>
@@ -577,7 +579,7 @@ function MoveTree({ tree, current, onPick, marks, gameIds }: {
     return (
       <button key={id} type="button" data-node={id} onClick={() => onPick(id)}
         className={`rounded px-1 py-0.5 ${id === current ? "bg-neon/20 text-neon" : "hover:bg-surface-2"} ${main ? "font-semibold" : ""} ${gameIds.size && !gameIds.has(id) && main ? "italic" : ""}`}>
-        <span className="text-muted">{moveNumber(tree.nodes[nd.parent!]!.fen, force)}</span>{nd.san}
+        <span className="text-muted">{moveNumber(tree.nodes[nd.parent!]!.fen, force)}</span>{nd.san && <San san={nd.san} />}
         {mk && <span className={`ml-0.5 font-bold ${MARK_CLS[mk]}`}>{mk}</span>}
       </button>
     );

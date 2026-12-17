@@ -1,5 +1,6 @@
 "use client";
 import { AppearanceButton } from "./AppearancePanel";
+import { PoleIcon } from "./PoleIcon";
 import { InstallBanner, InstallMenuItem } from "./InstallApp";
 import { QuickSearch, SearchButton, openQuickSearch } from "./QuickSearch";
 import { ThemeToggle } from "./ThemeToggle";
@@ -8,7 +9,7 @@ import { useSettings } from "../lib/settings";
 import { useEffect, useState } from "react";
 
 export type PoleId = "jouer" | "mises" | "progresser" | "amis" | "moi";
-type Pole = { id: PoleId; href: string; label: string; short: string; icon: string; gold?: boolean; links: ReadonlyArray<readonly [string, string]> };
+type Pole = { id: PoleId; href: string; label: string; short: string; gold?: boolean; links: ReadonlyArray<readonly [string, string]> };
 
 /**
  * Le site en cinq pôles, les mêmes sur téléphone et sur ordinateur. Deux pôles de jeu bien séparés : « Jouer »
@@ -16,11 +17,11 @@ type Pole = { id: PoleId; href: string; label: string; short: string; icon: stri
  * affichées sous les onglets : on sait toujours où l'on est.
  */
 export const POLES: readonly Pole[] = [
-  { id: "jouer", href: "/play", label: "Jouer", short: "Jouer", icon: "♟", links: [["/play", "Partie rapide"], ["/amis", "Défier un ami"], ["/classement", "Classement"]] },
-  { id: "mises", href: "/mises", label: "Mises", short: "Mises", icon: "🪙", gold: true, links: [["/mises", "Accueil"], ["/tournois", "Tournois"], ["/portefeuille", "Mes jetons"], ["/pass", "Pass"], ["/fair-play", "Fair-play"]] },
-  { id: "progresser", href: "/progresser", label: "Progresser", short: "Progresser", icon: "📈", links: [["/progresser", "Séance du jour"], ["/repertoire", "Mes ouvertures"], ["/tactique", "Mes erreurs"], ["/bibliotheque", "Mes livres"], ["/analyse", "Analyse"]] },
-  { id: "amis", href: "/amis", label: "Amis et clubs", short: "Amis", icon: "👥", links: [["/amis", "Mes amis"], ["/clubs", "Clubs"]] },
-  { id: "moi", href: "/moi", label: "Moi", short: "Moi", icon: "👤", links: [["/moi", "Mon compte"], ["/history", "Mes parties"], ["/profil", "Mon profil"]] },
+  { id: "jouer", href: "/play", label: "Jouer", short: "Jouer", links: [["/play", "Partie rapide"], ["/amis", "Défier un ami"], ["/classement", "Classement"]] },
+  { id: "mises", href: "/mises", label: "Mises", short: "Mises", gold: true, links: [["/mises", "Accueil"], ["/tournois", "Tournois"], ["/portefeuille", "Mes jetons"], ["/pass", "Pass"], ["/fair-play", "Fair-play"]] },
+  { id: "progresser", href: "/progresser", label: "Progresser", short: "Progresser", links: [["/progresser", "Séance du jour"], ["/repertoire", "Mes ouvertures"], ["/tactique", "Mes erreurs"], ["/bibliotheque", "Mes livres"], ["/analyse", "Analyse"]] },
+  { id: "amis", href: "/amis", label: "Amis et clubs", short: "Amis", links: [["/amis", "Mes amis"], ["/clubs", "Clubs"]] },
+  { id: "moi", href: "/moi", label: "Moi", short: "Moi", links: [["/moi", "Mon compte"], ["/history", "Mes parties"], ["/profil", "Mon profil"]] },
 ];
 
 /** Le pôle d'une page (son adresse ou le début de son adresse). */
@@ -64,7 +65,7 @@ export function SiteNav({ active }: { active?: string }) {
           <li key={p.id} className="flex-1">
             <a href={p.href} aria-current={pole?.id === p.id ? "page" : undefined}
               className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${tone(p, pole?.id === p.id)}`}>
-              <span className="text-lg leading-none" aria-hidden>{p.icon}</span>{p.short}
+              <PoleIcon name={p.id} className="size-[22px]" />{p.short}
             </a>
           </li>
         ))}
@@ -78,7 +79,7 @@ export function SiteNav({ active }: { active?: string }) {
               <li key={p.id}>
                 <a href={p.href} aria-current={on ? "page" : undefined}
                   className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold ${on ? `bg-surface-2 ring-1 ${p.gold ? "text-gold ring-gold/50" : "text-text ring-neon/40"}` : `hover:bg-surface-2 ${p.gold ? "text-gold/80 hover:text-gold" : "text-muted hover:text-text"}`}`}>
-                  <span aria-hidden>{p.icon}</span>{p.label}
+                  <PoleIcon name={p.id} className="size-[18px]" />{p.label}
                 </a>
               </li>
             );
@@ -89,7 +90,7 @@ export function SiteNav({ active }: { active?: string }) {
       {/* les pages du pôle ouvert (défilent sur téléphone) */}
       {pole && pole.links.length > 1 && (
         <ul className="mt-2 flex gap-1 overflow-x-auto [scrollbar-width:none]" aria-label={`Pages : ${pole.label}`}>
-          <li className="sm:hidden"><button type="button" onClick={() => openQuickSearch()} aria-label="Rechercher" className="rounded-full border border-line px-3 py-1 text-xs text-muted">🔍</button></li>
+          <li className="sm:hidden"><button type="button" onClick={() => openQuickSearch()} aria-label="Rechercher" className="grid h-[26px] place-items-center rounded-full border border-line px-2.5 text-muted"><PoleIcon name="search" className="size-3.5" /></button></li>
           {pole.links.map(([href, label]) => {
             const on = active === href || (href !== "/" && !!active && active.startsWith(`${href}/`));
             return (

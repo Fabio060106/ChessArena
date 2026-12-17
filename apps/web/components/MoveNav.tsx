@@ -1,15 +1,16 @@
 "use client";
+import { NavIcon } from "./PoleIcon";
 import { useEffect } from "react";
 
-/** Boutons ⏮ ◀ ▶ ⏭ pour parcourir les positions d'une partie (0 = position initiale, last = dernière). */
+/** Boutons début, précédent, suivant, fin pour parcourir les positions d'une partie (0 = position initiale, last = dernière). */
 export function MoveNav({ ply, last, go, compact = false }: { ply: number; last: number; go: (p: number) => void; compact?: boolean }) {
   const btn = `flex-1 rounded-lg bg-surface-2 px-3 ${compact ? "py-1.5 text-base" : "py-2 text-lg"} text-muted hover:text-text disabled:opacity-30`;
   return (
     <div className="flex gap-1.5">
-      <button type="button" className={btn} onClick={() => go(0)} disabled={ply === 0} aria-label="Début">⏮</button>
-      <button type="button" className={btn} onClick={() => go(ply - 1)} disabled={ply === 0} aria-label="Coup précédent">◀</button>
-      <button type="button" className={btn} onClick={() => go(ply + 1)} disabled={ply >= last} aria-label="Coup suivant">▶</button>
-      <button type="button" className={btn} onClick={() => go(last)} disabled={ply >= last} aria-label="Fin">⏭</button>
+      <button type="button" className={btn} onClick={() => go(0)} disabled={ply === 0} aria-label="Début"><NavIcon to="first" /></button>
+      <button type="button" className={btn} onClick={() => go(ply - 1)} disabled={ply === 0} aria-label="Coup précédent"><NavIcon to="prev" /></button>
+      <button type="button" className={btn} onClick={() => go(ply + 1)} disabled={ply >= last} aria-label="Coup suivant"><NavIcon to="next" /></button>
+      <button type="button" className={btn} onClick={() => go(last)} disabled={ply >= last} aria-label="Fin"><NavIcon to="last" /></button>
     </div>
   );
 }

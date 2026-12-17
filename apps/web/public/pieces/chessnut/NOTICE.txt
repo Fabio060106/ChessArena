@@ -1,0 +1,2 @@
+Chessnut chess pieces — Copyright Alexis Luengas (https://github.com/LexLuengas/chessnut-pieces)
+Licensed under the Apache License, Version 2.0 (see LICENSE.txt). SVG files as distributed by the Lichess project, unmodified.

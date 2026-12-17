@@ -1,0 +1,4 @@
+Chess pieces by Colin M.L. Burnett (https://en.wikipedia.org/wiki/User:Cburnett)
+License: GNU General Public License, version 2 or (at your option) any later version (GPLv2+)
+https://www.gnu.org/licenses/gpl-2.0.txt
+SVG files as distributed by the Lichess project (https://github.com/lichess-org/lila, public/piece/cburnett), unmodified.

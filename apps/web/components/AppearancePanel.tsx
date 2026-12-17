@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState, type CSSProperties } from "react";
 import {
-  BOARD_THEMES, PALETTE_ORDER, PIECE_PALETTES, PIECE_SETS, THEME_ORDER, boardVars,
+  BOARD_THEMES, IMAGE_SETS, PALETTE_ORDER, PIECE_PALETTES, PIECE_SETS, THEME_ORDER, boardVars,
 } from "../lib/boardThemes";
-import { ARENA_PRESET, DEFAULT_SETTINGS, SOBER_PRESET, useSettings } from "../lib/settings";
+import { ARENA_PRESET, CLASSIC_PRESET, DEFAULT_SETTINGS, SOBER_PRESET, useSettings } from "../lib/settings";
 import { GameBoard } from "./GameBoard";
 import { PieceSvg } from "./Pieces";
 
@@ -53,30 +53,35 @@ export function AppearancePanel({ onClose }: { onClose: () => void }) {
                 onMove={() => false} onCancelPremoves={() => {}} />
             </div>
             <p className="text-center text-xs text-muted">
-              {BOARD_THEMES[s.boardTheme].label} · {PIECE_SETS.find((x) => x.id === s.pieceSet)?.label} · {PIECE_PALETTES[s.palette].label}
+              {BOARD_THEMES[s.boardTheme].label} · {PIECE_SETS.find((x) => x.id === s.pieceSet)?.label}{IMAGE_SETS.has(s.pieceSet) ? "" : ` · ${PIECE_PALETTES[s.palette].label}`}
             </p>
             <label className="flex items-center justify-center gap-2 text-sm text-muted">
               <input type="checkbox" checked={s.coordinates} onChange={(e) => update({ coordinates: e.target.checked })} /> Coordonnées (a-h, 1-8)
             </label>
             <button type="button" className="text-xs text-muted underline hover:text-text"
-              onClick={() => update({ boardTheme: DEFAULT_SETTINGS.boardTheme, pieceSet: DEFAULT_SETTINGS.pieceSet, palette: DEFAULT_SETTINGS.palette, ui: DEFAULT_SETTINGS.ui, largeText: false })}>
-              Revenir à l'apparence d'origine
+              onClick={() => update({ boardTheme: DEFAULT_SETTINGS.boardTheme, pieceSet: DEFAULT_SETTINGS.pieceSet, palette: DEFAULT_SETTINGS.palette, ui: DEFAULT_SETTINGS.ui, neon: false, largeText: false })}>
+              Revenir à l'apparence par défaut
             </button>
           </div>
 
           <div className="flex min-w-0 flex-col gap-5">
             <section aria-label="Préréglages">
               <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[.14em] text-muted">En un clic</h3>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2 sm:grid-cols-3">
+                <button type="button" onClick={() => update(CLASSIC_PRESET)}
+                  className={`rounded-lg border p-3 text-left hover:bg-surface-2 ${s.ui === "arena" && !s.neon && s.boardTheme === "brown" && s.pieceSet === "merida" ? "border-neon ring-2 ring-neon" : "border-line"}`}>
+                  <span className="block font-semibold">Classique</span>
+                  <span className="block text-xs text-muted">Par défaut : interface sombre et mate, échiquier marron, pièces Merida.</span>
+                </button>
                 <button type="button" onClick={() => update(SOBER_PRESET)}
-                  className={`rounded-lg border p-3 text-left hover:bg-surface-2 ${s.ui === "sobre" && s.boardTheme === "brown" && s.pieceSet === "classic" ? "border-neon ring-2 ring-neon" : "border-line"}`}>
-                  <span className="block font-semibold">Classique sobre</span>
-                  <span className="block text-xs text-muted">Interface claire et calme, échiquier marron, pièces traditionnelles. Idéal si les couleurs vives gênent.</span>
+                  className={`rounded-lg border p-3 text-left hover:bg-surface-2 ${s.ui === "sobre" && s.boardTheme === "brown" && s.pieceSet === "merida" ? "border-neon ring-2 ring-neon" : "border-line"}`}>
+                  <span className="block font-semibold">Classique clair</span>
+                  <span className="block text-xs text-muted">Interface claire et calme, mêmes échiquier et pièces.</span>
                 </button>
                 <button type="button" onClick={() => update(ARENA_PRESET)}
-                  className={`rounded-lg border p-3 text-left hover:bg-surface-2 ${s.ui === "arena" && s.boardTheme === "cyberpunk" && s.pieceSet === "arena" ? "border-neon ring-2 ring-neon" : "border-line"}`}>
-                  <span className="block font-semibold">Arena (d'origine)</span>
-                  <span className="block text-xs text-muted">Interface sombre, néons, style e-sport.</span>
+                  className={`rounded-lg border p-3 text-left hover:bg-surface-2 ${s.neon && s.boardTheme === "cyberpunk" && s.pieceSet === "arena" ? "border-neon ring-2 ring-neon" : "border-line"}`}>
+                  <span className="block font-semibold">Arena néon</span>
+                  <span className="block text-xs text-muted">L&apos;ancienne charte : sombre, néons, style e-sport.</span>
                 </button>
               </div>
               <div className="mt-3 flex flex-col gap-2 text-sm">
@@ -143,7 +148,9 @@ export function AppearancePanel({ onClose }: { onClose: () => void }) {
               </div>
             </section>
 
-            <section aria-label="Couleurs des pièces">
+            {IMAGE_SETS.has(s.pieceSet) ? (
+              <p className="text-xs text-muted">Les pièces {PIECE_SETS.find((x) => x.id === s.pieceSet)?.label} gardent leurs couleurs d&apos;origine.</p>
+            ) : <section aria-label="Couleurs des pièces">
               <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[.14em] text-muted">Couleurs des pièces</h3>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {PALETTE_ORDER.map((id) => {
@@ -164,7 +171,7 @@ export function AppearancePanel({ onClose }: { onClose: () => void }) {
                   );
                 })}
               </div>
-            </section>
+            </section>}
             <p className="text-[11px] text-muted/80">Tes choix sont gardés sur cet appareil et s'appliquent partout : parties, analyse, répertoire, parties en direct.</p>
           </div>
         </div>

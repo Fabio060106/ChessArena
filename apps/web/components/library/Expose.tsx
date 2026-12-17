@@ -1,11 +1,12 @@
 "use client";
+import { NavIcon } from "../PoleIcon";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Chess } from "chess.js";
 import { Board } from "../finales/FinaleTrainers";
 import { FocusBtn, FocusShell, typing } from "../FocusShell";
-import { frSan } from "../../lib/course";
 import { mainLine, nodeAt, positionAt, type LineNode } from "../../lib/bookLine";
 import { sanSound, sound } from "../../lib/sound";
+import { San } from "../San";
 
 const startTurn = (fen: string): "w" | "b" => (fen.split(" ")[1] === "b" ? "b" : "w");
 /** numéro du coup d'indice `i` (0 = premier coup après le diagramme) ; « 12. » pour les Blancs, « 12… » pour les Noirs */
@@ -50,14 +51,14 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain }: { fen: strin
     while (node.k[0]) {
       const main = node.k[0];
       const mp = [...p, 0];
-      out.push(<Move key={mp.join(".")} text={`${label(fen, i, force)}${frSan(main.m)}`} on={mp.join(".") === path.join(".")} onClick={() => setPath(mp)} />);
+      out.push(<Move key={mp.join(".")} num={label(fen, i, force)} san={main.m} on={mp.join(".") === path.join(".")} onClick={() => setPath(mp)} />);
       force = false;
       if (node.k.length > 1) {
         for (let v = 1; v < node.k.length; v++) {
           const vp = [...p, v];
           out.push(
             <span key={`v${vp.join(".")}`} className={`text-muted ${depth ? "" : "block pl-3"}`}>
-              ({<Move text={`${label(fen, i, true)}${frSan(node.k[v]!.m)}`} on={vp.join(".") === path.join(".")} onClick={() => setPath(vp)} />}
+              ({<Move num={label(fen, i, true)} san={node.k[v]!.m} on={vp.join(".") === path.join(".")} onClick={() => setPath(vp)} />}
               {renderLine(node.k[v]!, vp, depth + 1, i + 1, false)})
             </span>,
           );
@@ -80,9 +81,9 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain }: { fen: strin
         <div className="mx-auto w-full max-w-[min(100%,calc(100dvh_-_140px))] shrink-0 lg:mx-0 lg:w-[min(60vw,calc(100dvh_-_120px))]">
           <Board fen={pos.fen} color={color} interactive={false} last={pos.last} />
           <div className="mt-2 flex items-center justify-center gap-2">
-            <FocusBtn label="Début (Origine)" onClick={() => setPath([])}>⏮</FocusBtn>
-            <FocusBtn label="Coup précédent (←)" onClick={() => setPath(path.slice(0, -1))} disabled={!path.length}>◀</FocusBtn>
-            <FocusBtn label="Coup suivant (→)" onClick={() => { const h = nodeAt(tree, path); if (h?.k[0]) setPath([...path, 0]); }} disabled={!nodeAt(tree, path)?.k[0]}>▶</FocusBtn>
+            <FocusBtn label="Début (Origine)" onClick={() => setPath([])}><NavIcon to="first" /></FocusBtn>
+            <FocusBtn label="Coup précédent (←)" onClick={() => setPath(path.slice(0, -1))} disabled={!path.length}><NavIcon to="prev" /></FocusBtn>
+            <FocusBtn label="Coup suivant (→)" onClick={() => { const h = nodeAt(tree, path); if (h?.k[0]) setPath([...path, 0]); }} disabled={!nodeAt(tree, path)?.k[0]}><NavIcon to="next" /></FocusBtn>
           </div>
         </div>
         <section className="panel w-full max-w-xl p-3 font-serif text-[15px] leading-relaxed lg:max-h-[calc(100dvh_-_80px)] lg:overflow-y-auto" aria-label="Coups de l'exposé">
@@ -94,8 +95,8 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain }: { fen: strin
   );
 }
 
-function Move({ text, on, onClick }: { text: string; on: boolean; onClick: () => void }) {
-  return <button type="button" onClick={onClick} aria-current={on ? "step" : undefined} className={`rounded px-1 ${on ? "bg-neon/20 font-semibold text-neon" : "hover:bg-surface-2"}`}>{text}</button>;
+function Move({ num, san, on, onClick }: { num: string; san: string; on: boolean; onClick: () => void }) {
+  return <button type="button" onClick={onClick} aria-current={on ? "step" : undefined} className={`rounded px-1 ${on ? "bg-neon/20 font-semibold text-neon" : "hover:bg-surface-2"}`}>{num && <span className="tabular text-muted">{num}</span>}<San san={san} /></button>;
 }
 
 /**
@@ -152,10 +153,10 @@ export function LineTrainer({ fen, tree, title, onResult, onDone, onNext }: { fe
           {onNext ? <FocusBtn primary label="Suite (Entrée)" onClick={onNext}>Suivante ▶</FocusBtn> : <FocusBtn primary label="Retour (Entrée)" onClick={onDone}>Retour</FocusBtn>}
         </>
       ) : wrong ? (
-        <span className="min-w-0 truncate text-sm"><b className="text-danger">{frSan(wrong.tried)}</b> → le livre joue <b className="text-win">{frSan(line[ply]!)}</b> <span className="text-muted">(joue-le)</span></span>
+        <span className="min-w-0 truncate text-sm"><b className="text-danger"><San san={wrong.tried} /></b> → le livre joue <b className="text-win"><San san={line[ply]!} /></b> <span className="text-muted">(joue-le)</span></span>
       ) : (
         <span className="min-w-0 truncate text-xs text-muted"><b className="text-text">{title}</b> · {myTurn ? `ton coup (${Math.floor(ply / 2) + 1} sur ${mine})` : "l'adversaire répond…"}</span>
       )}
-      panel={<div className="panel p-4 text-sm"><p className="font-display text-lg font-semibold">{title}</p><p className="mt-1 text-muted">Joue les coups du livre pour {me === "w" ? "les Blancs" : "les Noirs"}. La suite principale seulement ; les variantes se revoient dans l&apos;exposé.</p><p className="mt-2 font-serif text-xs text-muted">{line.slice(0, ply).map((s, i) => <Fragment key={i}>{label(fen, i, i === 0)}{frSan(s)} </Fragment>)}</p></div>} />
+      panel={<div className="panel p-4 text-sm"><p className="font-display text-lg font-semibold">{title}</p><p className="mt-1 text-muted">Joue les coups du livre pour {me === "w" ? "les Blancs" : "les Noirs"}. La suite principale seulement ; les variantes se revoient dans l&apos;exposé.</p><p className="mt-2 text-xs text-muted">{line.slice(0, ply).map((s, i) => <Fragment key={i}>{label(fen, i, i === 0)}<San san={s} /> </Fragment>)}</p></div>} />
   );
 }

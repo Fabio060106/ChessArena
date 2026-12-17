@@ -104,7 +104,7 @@ export default function SeancePage() {
     const next = () => (bookIdx + 1 < books.length ? setBookIdx(bookIdx + 1) : setPhase("done"));
     return (
       <main className="arena-app">
-        <DiagramPlayer key={d.id} diagram={d} bookTitle={doc.books?.[d.book]?.title ?? "Mon livre"} game={game}
+        <DiagramPlayer key={d.id} diagram={d} bookTitle={doc.books?.[d.book]?.title ?? "Mon livre"} game={game} others={Object.values(doc.diagrams ?? {}).filter((x) => x.book === d.book)}
           onResult={(ok) => update((x) => ({ ...x, dprog: { ...(x.dprog ?? {}), [d.id]: reviewCard(x.dprog?.[d.id], ok, new Date()) } }))}
           onDone={() => setPhase("done")} onNext={next} />
       </main>
