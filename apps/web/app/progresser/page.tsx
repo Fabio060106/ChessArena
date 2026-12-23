@@ -7,7 +7,7 @@ import { Logo } from "../../components/Logo";
 import { asBases } from "../../lib/bases";
 import { getJson } from "../../lib/fetchRetry";
 import { filesOf } from "../../lib/files";
-import { reviewQueue } from "../../lib/library";
+import { dailyBookSteps } from "../../lib/bookCourse";
 import { asDoc, streakOf, type RepertoireDoc } from "../../lib/repertoire";
 import { dailyPlan } from "../../lib/session";
 
@@ -37,7 +37,7 @@ export default function ProgresserPage() {
   const today = useMemo(() => {
     if (!doc) return null;
     const p = dailyPlan(doc, files.map((f) => ({ id: f.course.id, name: f.base.name, side: f.base.side as Color, lines: f.lines })));
-    const books = reviewQueue(Object.values(doc.diagrams ?? {}), doc.dprog, Date.now(), 10);
+    const books = dailyBookSteps(doc.books, doc.diagrams, doc.dprog, Date.now(), 10);
     return { lines: p.lines.length + p.errors.length, tactics: p.tactics.length, books: books.length };
   }, [doc, files]);
   if (me === undefined) return null;
@@ -49,7 +49,7 @@ export default function ProgresserPage() {
   const tools = [
     { href: "/repertoire", icon: "📖", title: "Mes ouvertures", text: "Tes fichiers ChessBase, Lichess ou PGN, sus par cœur ligne après ligne.", due: today?.lines ?? 0, unit: "ligne", empty: files.length ? null : "Importe ton premier fichier" },
     { href: "/tactique", icon: "🎯", title: "Mes erreurs", text: "Les positions où tu as fauté dans tes parties, à retrouver jusqu'au bon réflexe.", due: today?.tactics ?? 0, unit: "position", empty: null },
-    { href: "/bibliotheque", icon: "📚", title: "Mes livres", text: "Les diagrammes de tes livres deviennent des exercices : verdict, coup unique, paire minimale.", due: today?.books ?? 0, unit: "diagramme", empty: diagrams ? null : "Ajoute ton premier livre" },
+    { href: "/bibliotheque", icon: "📚", title: "Mes livres", text: "Ton livre devient un cours : ses propriétés en français, ses diagrammes à rejouer de mémoire.", due: today?.books ?? 0, unit: "étape", empty: diagrams ? null : "Ajoute ton premier livre" },
   ];
 
   return (

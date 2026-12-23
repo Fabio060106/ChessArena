@@ -6,8 +6,9 @@ import { PageHeader } from "../../../components/PageHeader";
 import { LineDrill, type DrillLine } from "../../../components/LineDrill";
 import { MistakeTrainer } from "../../../components/MistakeTrainer";
 import { TacticTrainer } from "../../../components/TacticTrainer";
-import { DiagramPlayer } from "../../../components/library/DiagramPlayer";
-import { gameFor, reviewQueue } from "../../../lib/library";
+import { BookStudy } from "../../../components/library/BookStudy";
+import { dailyBookSteps, type Step } from "../../../lib/bookCourse";
+import { diagramsOf } from "../../../lib/library";
 import { reviewCard } from "../../../lib/finales";
 import { dailyPlan } from "../../../lib/session";
 import { asBases, sideLabel } from "../../../lib/bases";
@@ -31,8 +32,7 @@ export default function SeancePage() {
   const [err, setErr] = useState<string | null>(null);
   const [phase, setPhase] = useState<"loading" | "errors" | "lines" | "tactics" | "books" | "done">("loading");
   // diagrammes de tes livres à revoir (figés au début de la séance), et celui en cours
-  const [books, setBooks] = useState<ReturnType<typeof reviewQueue> | null>(null);
-  const [bookIdx, setBookIdx] = useState(0);
+  const [books, setBooks] = useState<Step[] | null>(null);
   const dirty = useRef(false);
   // la dernière version de ta progression que l'on sait enregistrée (pour fusionner avec un autre appareil)
   const base = useRef<RepertoireDoc | null>(null);
@@ -58,7 +58,7 @@ export default function SeancePage() {
   useEffect(() => {
     if (!doc || !bases || plan) return;
     const p = dailyPlan(doc, files.map((f) => ({ id: f.course.id, name: f.base.name, side: f.base.side as Color, lines: f.lines })));
-    const b = reviewQueue(Object.values(doc.diagrams ?? {}), doc.dprog, Date.now(), 10);
+    const b = dailyBookSteps(doc.books, doc.diagrams, doc.dprog, Date.now(), 10);
     setPlan(p); setBooks(b);
     setPhase(p.errors.length ? "errors" : p.lines.length ? "lines" : p.tactics.length ? "tactics" : b.length ? "books" : "done");
   }, [doc, bases, files, plan]);
@@ -98,20 +98,17 @@ export default function SeancePage() {
   if (plan && phase === "tactics" && doc) {
     return <main className="arena-app"><TacticTrainer items={plan.tactics} update={update} onDone={afterTactics} /></main>;
   }
-  if (phase === "books" && doc && books?.[bookIdx]) {
-    const d = books[bookIdx]!;
-    const game = gameFor(d, doc.dprog?.[d.id]) ?? "verdict";
-    const next = () => (bookIdx + 1 < books.length ? setBookIdx(bookIdx + 1) : setPhase("done"));
+  if (phase === "books" && doc && books?.length) {
     return (
       <main className="arena-app">
-        <DiagramPlayer key={d.id} diagram={d} bookTitle={doc.books?.[d.book]?.title ?? "Mon livre"} game={game} others={Object.values(doc.diagrams ?? {}).filter((x) => x.book === d.book)}
-          onResult={(ok) => update((x) => ({ ...x, dprog: { ...(x.dprog ?? {}), [d.id]: reviewCard(x.dprog?.[d.id], ok, new Date()) } }))}
-          onDone={() => setPhase("done")} onNext={next} />
+        <BookStudy steps={books} bookTitle={(id) => doc.books?.[id]?.title ?? "Mon livre"} diagramsOf={(id) => diagramsOf(doc.diagrams, id)} prog={doc.dprog}
+          onRecord={(key, ok) => update((x) => ({ ...x, dprog: { ...(x.dprog ?? {}), [key]: reviewCard(x.dprog?.[key], ok, new Date()) } }))}
+          onExit={() => setPhase("done")} />
       </main>
     );
   }
   if (plan && phase === "lines" && doc) {
-    return <main className="arena-app"><LineDrill lines={plan.lines} context={context} color="w" doc={doc} update={update} onDone={afterLines} fmt={frSan} onReviewErrors={reviewNow} doneLabel={plan.tactics.length ? `Continuer : ${plan.tactics.length} position${plan.tactics.length > 1 ? "s" : ""} de tactique →` : books?.length ? `Continuer : ${books.length} diagramme${books.length > 1 ? "s" : ""} de tes livres →` : undefined} /></main>;
+    return <main className="arena-app"><LineDrill lines={plan.lines} context={context} color="w" doc={doc} update={update} onDone={afterLines} fmt={frSan} onReviewErrors={reviewNow} doneLabel={plan.tactics.length ? `Continuer : ${plan.tactics.length} position${plan.tactics.length > 1 ? "s" : ""} de tactique →` : books?.length ? `Continuer : ${books.length} étape${books.length > 1 ? "s" : ""} de tes livres →` : undefined} /></main>;
   }
   const filesDue = plan ? new Set([...plan.lines.map((l) => l.rep), ...plan.errors.map((e) => e.key.split("|")[0])]).size : 0;
   return (
@@ -126,7 +123,7 @@ export default function SeancePage() {
         ) : (
           <div className="panel flex flex-col items-center gap-3 p-6 text-center">
             <p className="font-display text-2xl font-semibold">{plan && (plan.errors.length || plan.lines.length || plan.tactics.length || books?.length) ? "Séance terminée" : "Rien à revoir aujourd'hui ✓"}</p>
-            <p className="text-sm text-muted">{plan && (plan.errors.length || plan.lines.length || plan.tactics.length || books?.length) ? `Au programme : ${[plan.errors.length ? `${plan.errors.length} erreur${plan.errors.length > 1 ? "s" : ""}` : "", plan.lines.length ? `${plan.lines.length} ligne${plan.lines.length > 1 ? "s" : ""} dans ${filesDue} fichier${filesDue > 1 ? "s" : ""}` : "", plan.tactics.length ? `${plan.tactics.length} position${plan.tactics.length > 1 ? "s" : ""} de tes parties` : "", books?.length ? `${books.length} diagramme${books.length > 1 ? "s" : ""} de tes livres` : ""].filter(Boolean).join(", ")}, en commençant par tes erreurs d'hier. Ce que tu as raté revient dès demain.` : "Tout ce que tu as appris est à jour. Continue un fichier ou un livre pour apprendre du nouveau."}</p>
+            <p className="text-sm text-muted">{plan && (plan.errors.length || plan.lines.length || plan.tactics.length || books?.length) ? `Au programme : ${[plan.errors.length ? `${plan.errors.length} erreur${plan.errors.length > 1 ? "s" : ""}` : "", plan.lines.length ? `${plan.lines.length} ligne${plan.lines.length > 1 ? "s" : ""} dans ${filesDue} fichier${filesDue > 1 ? "s" : ""}` : "", plan.tactics.length ? `${plan.tactics.length} position${plan.tactics.length > 1 ? "s" : ""} de tes parties` : "", books?.length ? `${books.length} étape${books.length > 1 ? "s" : ""} de tes livres` : ""].filter(Boolean).join(", ")}, en commençant par tes erreurs d'hier. Ce que tu as raté revient dès demain.` : "Tout ce que tu as appris est à jour. Continue un fichier ou un livre pour apprendre du nouveau."}</p>
             {doc && (() => { const n = nextToLearn(files, doc.drills ?? {}); return n ? (
               <a href={`/repertoire/cours/${n.file.course.id}#seance`} className="w-full rounded-xl border border-neon/50 bg-neon/10 px-4 py-3 text-sm transition hover:bg-neon/15">
                 <b className="text-neon">▶ Apprendre de nouvelles lignes</b> <span className="text-muted">· {n.file.base.name}, {n.fresh} jamais vue{n.fresh > 1 ? "s" : ""}</span>
