@@ -12,7 +12,7 @@ import { OUTCOME_LABEL, tweakLabel } from "../../lib/forge";
 import { formatLine, parseLine } from "../../lib/bookLine";
 import { ExposeViewer } from "../../components/library/Expose";
 import { BookStudy } from "../../components/library/BookStudy";
-import { bookCourse, mastered, ruleState, studyQueue, type RuleState, type Step } from "../../lib/bookCourse";
+import { bookCourse, keyQueue, mastered, ruleState, studyQueue, type RuleState, type Step } from "../../lib/bookCourse";
 import { diagramsOf, fitLine, lineOf, forgeDiagram, gamesOf, importPlan, newId, parseDiagramPgn, positionProblem, reviewQueue, type Book, type Diagram, type Game, type ImportedDiagram } from "../../lib/library";
 import { makeOracle } from "../../lib/oracle";
 import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
@@ -43,6 +43,7 @@ export default function BibliothequePage() {
   const [forging, setForging] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [study, setStudy] = useState<Step[] | null>(null);
+  const [sheet, setSheet] = useState(false);
   const [importing, setImporting] = useState<{ text: string; name?: string } | null>(null);
   /** diagrammes que la forge n'a pas pu traiter pendant cette visite (tables injoignables) : on réessaiera à la prochaine */
   const skipped = useRef(new Set<string>());
@@ -89,6 +90,7 @@ export default function BibliothequePage() {
   const now = Date.now();
   const course = useMemo(() => (book ? bookCourse(book.id, diagrams) : []), [book, diagrams]);
   const steps = useMemo(() => studyQueue(course, prog, Date.now()), [course, prog]);
+  const keySteps = useMemo(() => keyQueue(course, prog, Date.now()), [course, prog]);
   const allRules = course.flatMap((s) => s.rules);
   const seenRules = allRules.filter((r) => prog?.[r.key]).length;
   const acquired = allRules.filter((r) => ruleState(r, prog, now) === "acquise").length;
@@ -202,7 +204,7 @@ export default function BibliothequePage() {
     if (game === "view") {
       return tree ? (
         <main className="arena-app">
-          <ExposeViewer fen={diagram.fen} tree={tree} title={[book.title, diagram.page ? `p. ${diagram.page}` : "", diagram.label ?? ""].filter(Boolean).join(" · ")}
+          <ExposeViewer fen={diagram.fen} tree={tree} title={[book.title, diagram.page ? `p. ${diagram.page}` : "", diagram.label ?? ""].filter(Boolean).join(" · ")} diagram={diagram}
             onDone={() => setPlay(null)} onTrain={() => setPlay({ game: "line", diagram })} />
         </main>
       ) : null;
@@ -288,6 +290,8 @@ export default function BibliothequePage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => setStudy(steps)} disabled={!steps.length} className="neon-btn rounded-xl px-5 py-2 text-sm font-semibold disabled:opacity-40">{steps.length ? `▶ Étudier (${steps.length})` : "✓ À jour"}</button>
+                {essentials.length > 0 && <button type="button" onClick={() => setStudy(keySteps)} disabled={!keySteps.length} title="Rejouer de mémoire les diagrammes essentiels du livre : ce qui est à revoir d'abord, puis les nouveaux"
+                  className="rounded-xl border border-gold/60 px-4 py-2 text-sm font-semibold text-gold hover:bg-gold/10 disabled:opacity-40">★ Positions clés</button>}
                 <button type="button" onClick={() => { setImporting(null); setDraft({ fen: EMPTY, chapter: chapterNames.at(-1) ?? "", page: "", label: "", note: "", rule: "", key: false, line: "" }); }}
                   className="rounded-xl border border-line px-3 py-2 text-sm hover:border-gold/50">＋ Diagramme</button>
                 <button type="button" onClick={() => { setDraft(null); setImporting({ text: "" }); }} title="Ajouter d'un coup les diagrammes d'un fichier PGN"
@@ -388,7 +392,33 @@ export default function BibliothequePage() {
             {!diagrams.length && !draft && (
               <p className="rounded-xl bg-surface-2/40 p-4 text-sm text-muted">Aucun diagramme pour l&apos;instant. Ouvre ton livre au premier diagramme qui compte, et clique sur « ＋ Diagramme ».</p>
             )}
-            {course.map((sec) => {
+            {allRules.length > 0 && (
+              <div className="flex items-center gap-1 self-start rounded-xl bg-surface-2/60 p-1 text-sm" role="tablist" aria-label="Affichage du livre">
+                <button type="button" role="tab" aria-selected={!sheet} onClick={() => setSheet(false)} className={`rounded-lg px-3 py-1 ${!sheet ? "bg-surface font-semibold" : "text-muted hover:text-text"}`}>Cours</button>
+                <button type="button" role="tab" aria-selected={sheet} onClick={() => setSheet(true)} className={`rounded-lg px-3 py-1 ${sheet ? "bg-surface font-semibold" : "text-muted hover:text-text"}`}>📜 Fiche des propriétés</button>
+              </div>
+            )}
+            {sheet && (
+              <ol className="flex flex-col gap-4" aria-label="Fiche des propriétés">
+                {course.filter((sec) => sec.rules.length).map((sec) => (
+                  <li key={sec.name}>
+                    <p className="mb-1.5 text-xs font-semibold uppercase tracking-[.12em] text-muted">{sec.name}</p>
+                    <ol className="flex flex-col gap-2">
+                      {sec.rules.map((r) => (
+                        <li key={r.key}>
+                          <button type="button" onClick={() => { setOpen(r.main.id); setConfirmDel(false); }} className="flex w-full items-start gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-surface-2/60">
+                            <span className="tabular w-6 shrink-0 pt-0.5 text-right font-semibold text-gold">{r.n}</span>
+                            <span className="min-w-0 flex-1 text-sm leading-relaxed"><b>{r.title ?? `Propriété ${r.n}`}</b> · {r.body}</span>
+                            <StateChip state={ruleState(r, prog, now)} />
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {!sheet && course.map((sec) => {
               const ok = sec.rules.filter((r) => ruleState(r, prog, now) === "acquise").length;
               return (
                 <section key={sec.name} className="flex flex-col gap-2.5" aria-label={sec.name}>

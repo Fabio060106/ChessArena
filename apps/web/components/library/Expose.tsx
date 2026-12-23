@@ -1,4 +1,6 @@
 "use client";
+import { RuleCard } from "./RuleCard";
+import type { Diagram } from "../../lib/library";
 import { NavIcon } from "../PoleIcon";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Chess } from "chess.js";
@@ -22,7 +24,7 @@ function label(fen: string, i: number, force: boolean): string {
  * L'exposé du livre, rejoué : l'échiquier, la suite principale et ses variantes (cliquables), ← → pour avancer et
  * reculer, ↑ ↓ pour passer d'une variante à l'autre. Le texte reste dans le livre : ici, seulement les coups.
  */
-export function ExposeViewer({ fen, tree, title, onDone, onTrain }: { fen: string; tree: LineNode; title: string; onDone: () => void; onTrain?: () => void }) {
+export function ExposeViewer({ fen, tree, title, onDone, onTrain, diagram }: { fen: string; tree: LineNode; title: string; onDone: () => void; onTrain?: () => void; diagram?: Diagram }) {
   const [path, setPath] = useState<number[]>([]);
   const pos = useMemo(() => positionAt(fen, tree, path), [fen, tree, path]);
   const color = startTurn(fen);
@@ -87,6 +89,7 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain }: { fen: strin
           </div>
         </div>
         <section className="panel w-full max-w-xl p-3 font-serif text-[15px] leading-relaxed lg:max-h-[calc(100dvh_-_80px)] lg:overflow-y-auto" aria-label="Coups de l'exposé">
+          <div className="mb-2"><RuleCard diagram={diagram} /></div>
           <p className="mb-2 font-sans text-xs text-muted">{color === "w" ? "Les Blancs jouent" : "Les Noirs jouent"} · ← → pour avancer, ↑ ↓ entre les variantes</p>
           <p className="flex flex-wrap gap-x-1 gap-y-0.5">{renderLine(tree, [], 0, 0, true)}</p>
         </section>
@@ -103,7 +106,7 @@ function Move({ num, san, on, onClick }: { num: string; san: string; on: boolean
  * Rejouer l'exposé de mémoire : tu joues les coups du livre pour le camp au trait, l'autre camp répond tout seul.
  * Un coup différent du livre : on montre le bon, tu le joues, et la ligne continue. Réussi = sans faute.
  */
-export function LineTrainer({ fen, tree, title, onResult, onDone, onNext }: { fen: string; tree: LineNode; title: string; onResult: (ok: boolean) => void; onDone: () => void; onNext?: () => void }) {
+export function LineTrainer({ fen, tree, title, onResult, onDone, onNext, diagram }: { fen: string; tree: LineNode; title: string; onResult: (ok: boolean) => void; onDone: () => void; onNext?: () => void; diagram?: Diagram }) {
   const line = useMemo(() => mainLine(tree), [tree]);
   const me = startTurn(fen);
   const [ply, setPly] = useState(0);
@@ -157,6 +160,6 @@ export function LineTrainer({ fen, tree, title, onResult, onDone, onNext }: { fe
       ) : (
         <span className="min-w-0 truncate text-xs text-muted"><b className="text-text">{title}</b> · {myTurn ? `ton coup (${Math.floor(ply / 2) + 1} sur ${mine})` : "l'adversaire répond…"}</span>
       )}
-      panel={<div className="panel p-4 text-sm"><p className="font-display text-lg font-semibold">{title}</p><p className="mt-1 text-muted">Joue les coups du livre pour {me === "w" ? "les Blancs" : "les Noirs"}. La suite principale seulement ; les variantes se revoient dans l&apos;exposé.</p><p className="mt-2 text-xs text-muted">{line.slice(0, ply).map((s, i) => <Fragment key={i}>{label(fen, i, i === 0)}<San san={s} /> </Fragment>)}</p></div>} />
+      panel={<div className="panel p-4 text-sm"><p className="font-display text-lg font-semibold">{title}</p><p className="mt-1 text-muted">Joue les coups du livre pour {me === "w" ? "les Blancs" : "les Noirs"}. La suite principale seulement ; les variantes se revoient dans l&apos;exposé.</p><p className="mt-2 text-xs text-muted">{line.slice(0, ply).map((s, i) => <Fragment key={i}>{label(fen, i, i === 0)}<San san={s} /> </Fragment>)}</p><div className="mt-3 flex flex-col"><RuleCard key={done ? "fin" : "cours"} diagram={diagram} hidden={!done} /></div></div>} />
   );
 }

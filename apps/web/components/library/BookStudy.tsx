@@ -42,7 +42,7 @@ export function BookStudy({ steps, bookTitle, diagramsOf, prog, onRecord, onExit
   const others = diagramsOf(d.book).filter((x) => x.id === d.id || (x.rule && prog?.[ruleKey(x.book, x.rule.trim())]));
   if (step.kind === "learn" && !training) {
     const tree = lineOf(d);
-    if (tree) return <ExposeViewer key={`v-${i}`} fen={d.fen} tree={tree} title={`${progress} · ${title}`} onDone={quit} onTrain={() => setTraining(true)} />;
+    if (tree) return <ExposeViewer key={`v-${i}`} fen={d.fen} tree={tree} title={`${progress} · ${title}`} diagram={d} onDone={quit} onTrain={() => setTraining(true)} />;
   }
   const game = step.kind === "learn" ? "line" : step.game;
   return <DiagramPlayer key={`p-${i}`} diagram={d} bookTitle={bookTitle(d.book)} game={game} others={others.length >= 4 ? others : diagramsOf(d.book)}

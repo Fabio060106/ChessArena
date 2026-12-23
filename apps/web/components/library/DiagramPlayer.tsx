@@ -18,7 +18,7 @@ export function DiagramPlayer({ diagram, bookTitle, game, onResult, onDone, onNe
   const card = diagramCard(diagram, bookTitle);
   if (game === "rule" && diagram.rule) return <RuleQuiz key={`r-${diagram.id}`} fen={diagram.fen} title={card.name} rule={diagram.rule.trim()} choices={ruleChoices(diagram, others)} onResult={onResult} onDone={onDone} onNext={onNext} />;
   const tree = game === "line" ? lineOf(diagram) : null;
-  if (tree) return <LineTrainer key={`l-${diagram.id}`} fen={diagram.fen} tree={tree} title={card.name} onResult={onResult} onDone={onDone} onNext={onNext} />;
+  if (tree) return <LineTrainer key={`l-${diagram.id}`} fen={diagram.fen} tree={tree} title={card.name} diagram={diagram} onResult={onResult} onDone={onDone} onNext={onNext} />;
   if (game === "verdict") return <VerdictBlitz key={`v-${diagram.id}`} cards={[card]} onAnswer={(_, ok) => onResult(ok)} onDone={onDone} onNext={onNext} />;
   if (game === "key") return <KeyMove key={`k-${diagram.id}`} card={card} onResult={onResult} onDone={onDone} onNext={onNext} />;
   if (game === "pair") return <MinimalPair key={`m-${diagram.id}`} fen={diagram.fen} name={card.name} rule={diagram.note} onResult={onResult} onDone={onDone} onNext={onNext} />;

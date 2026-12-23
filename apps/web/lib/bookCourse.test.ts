@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookCourse, dailyBookSteps, pickGame, ruleKey, ruleState, ruleTitle, studyQueue } from "./bookCourse";
+import { bookCourse, dailyBookSteps, keyQueue, pickGame, ruleKey, ruleState, ruleTitle, studyQueue } from "./bookCourse";
 import { reviewCard, type CardProgress } from "./finales";
 import type { Diagram } from "./library";
 
@@ -57,5 +57,17 @@ describe("un livre devient un cours", () => {
     const steps = dailyBookSteps({ b: { id: "b", title: "Dvoretsky", created: "", updated: "2026-12-23" } }, Object.fromEntries(book.map((x) => [x.id, x])), {}, now, 10);
     expect(steps[0]!.kind).toBe("intro");
     expect(steps.filter((x) => x.kind === "intro")).toHaveLength(1);
+  });
+});
+
+describe("positions clés", () => {
+  it("seulement les essentiels : nouveaux en exposé, puis rejoués ; le plus en retard d'abord", () => {
+    const c = bookCourse("b", book);
+    expect(keyQueue(c, {}, now).map((x) => `${x.kind}:${x.kind === "intro" ? "" : x.diagram.id}`)).toEqual(["learn:1", "learn:4"]);
+    const prog: Record<string, CardProgress> = {
+      "1": reviewCard(undefined, true, new Date(now - 3 * 86_400_000)),
+      "4": reviewCard(undefined, true, new Date(now - 9 * 86_400_000)),
+    };
+    expect(keyQueue(c, prog, now).map((x) => (x.kind === "play" ? `${x.game}:${x.diagram.id}` : x.kind))).toEqual(["line:4", "line:1"]);
   });
 });

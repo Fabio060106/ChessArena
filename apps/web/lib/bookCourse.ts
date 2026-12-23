@@ -173,3 +173,29 @@ export function dailyBookSteps(books: Record<string, Book> | undefined, diagrams
   }
   return out;
 }
+
+/**
+ * « Positions clés » : les diagrammes essentiels du livre, à savoir rejouer par cœur. Ce qui est à revoir d'abord
+ * (le plus en retard en tête), puis les nouveaux dans l'ordre du livre (exposé puis rejouer), puis les autres pour
+ * réviser d'avance. Un diagramme essentiel sans coups se travaille avec ses exercices.
+ */
+export function keyQueue(sections: readonly CourseSection[], prog: Record<string, CardProgress> | undefined, now = Date.now(), limit = 12): Step[] {
+  const all = sections.flatMap((s) => [...s.rules.flatMap((r) => r.diagrams), ...s.others]).filter((d) => d.key);
+  const p = (d: Diagram) => prog?.[d.id];
+  const due = all.filter((d) => p(d) && Date.parse(p(d)!.due) <= now).sort((a, b) => Date.parse(p(a)!.due) - Date.parse(p(b)!.due));
+  const fresh = all.filter((d) => !p(d));
+  const rest = all.filter((d) => p(d) && Date.parse(p(d)!.due) > now).sort((a, b) => Date.parse(p(a)!.due) - Date.parse(p(b)!.due));
+  const out: Step[] = [];
+  for (const d of [...due, ...fresh, ...rest]) {
+    if (out.length >= limit) break;
+    if (lineOf(d)) out.push(p(d) ? { kind: "play", diagram: d, game: "line" } : { kind: "learn", diagram: d });
+    else { const g = pickGame(d, p(d)); if (g) out.push({ kind: "play", diagram: d, game: g }); }
+  }
+  return out;
+}
+
+/** la propriété d'un diagramme, découpée pour l'affichage (nom + énoncé) */
+export function ruleOfDiagram(d: Diagram): { title: string | null; body: string } | null {
+  const r = d.rule?.trim();
+  return r ? ruleTitle(r) : null;
+}
