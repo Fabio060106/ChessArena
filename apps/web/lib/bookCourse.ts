@@ -100,12 +100,12 @@ export function ruleState(r: CourseRule, prog: Record<string, CardProgress> | un
   if (!prog?.[r.key]) return "nouvelle";
   const ps = r.diagrams.filter((d) => gamesOf(d).length).map((d) => prog[d.id]);
   if (ps.some((p) => p && Date.parse(p.due) <= now)) return "à revoir";
-  if (ps.length && ps.every((p) => p && p.streak >= 2)) return "acquise";
+  if (ps.length && ps.every((p) => p && p.streak >= 3)) return "acquise";
   return "en cours";
 }
 
-/** un diagramme essentiel est maîtrisé quand il a été réussi deux fois de suite */
-export const mastered = (d: Diagram, prog: Record<string, CardProgress> | undefined) => (prog?.[d.id]?.streak ?? 0) >= 2;
+/** un diagramme essentiel est maîtrisé quand il a été réussi trois fois de suite, à des jours différents */
+export const mastered = (d: Diagram, prog: Record<string, CardProgress> | undefined) => (prog?.[d.id]?.streak ?? 0) >= 3;
 
 /**
  * La séance « Étudier » d'un livre, dans l'ordre du livre :

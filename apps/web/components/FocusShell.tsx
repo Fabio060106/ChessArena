@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { sound } from "../lib/sound";
 
 /**
@@ -7,6 +7,20 @@ import { sound } from "../lib/sound";
  * quitter, et deux boutons discrets (les infos de la ligne, le plein écran). Les infos restent cachées tant qu'on ne
  * les demande pas : le joueur s'entraîne dans les meilleures conditions.
  */
+/** La phrase du coach, affichée au-dessus de l'échiquier dans tous les exercices d'une séance avec le coach. */
+export const CoachNote = createContext<ReactNode>(null);
+
+/** Le bandeau du coach (aussi utilisé hors de l'écran d'entraînement, pour la présentation d'une idée). */
+export function CoachBar({ children }: { children: ReactNode }) {
+  return (
+    <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-2">
+      <p role="status" aria-live="polite" className="flex items-start gap-2 rounded-xl border border-gold/35 bg-gold/10 px-3 py-1.5 text-sm leading-snug">
+        <span aria-hidden className="text-gold">♔</span><span className="min-w-0 flex-1">{children}</span>
+      </p>
+    </div>
+  );
+}
+
 /** Une touche tapée dans un champ (pense-bête…) n'est pas un raccourci. */
 export const typing = (e: KeyboardEvent) => { const el = e.target as HTMLElement | null; return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable); };
 
@@ -35,6 +49,7 @@ export function FocusShell({ progress, onExit, board, controls, panel, overlay, 
   /** change à chaque erreur : l'échiquier tremble */
   flashKey?: number;
 }) {
+  const coach = useContext(CoachNote);
   const [info, setInfoState] = useState(false);
   const [full, setFull] = useState(false);
   useEffect(() => { try { setInfoState(localStorage.getItem("arena.focusInfo") === "1"); } catch { /* rien */ } }, []);
@@ -89,8 +104,9 @@ export function FocusShell({ progress, onExit, board, controls, panel, overlay, 
         </span>
         <button type="button" onClick={toggleFull} aria-pressed={full} aria-label={full ? "Quitter le plein écran" : "Plein écran"} title={full ? "Quitter le plein écran (F)" : "Plein écran (F)"} className="grid size-8 place-items-center rounded-lg text-base text-muted hover:bg-surface-2 hover:text-text">{full ? "⤡" : "⤢"}</button>
       </div>
+      {coach ? <CoachBar>{coach}</CoachBar> : null}
       <div className="flex min-h-0 flex-1 items-center justify-center gap-4 px-3">
-        <div className={`relative min-w-0 ${wide ? "w-[min(100%,calc(2*(100dvh_-_160px)))] portrait:w-[min(100%,calc((100dvh_-_200px)/2))]" : "w-[min(100%,calc(100dvh_-_120px))]"}`}>
+        <div className={`relative min-w-0 ${wide ? "w-[min(100%,calc(2*(100dvh_-_160px)))] portrait:w-[min(100%,calc((100dvh_-_200px)/2))]" : coach ? "w-[min(100%,calc(100dvh_-_176px))]" : "w-[min(100%,calc(100dvh_-_120px))]"}`}>
           <div key={flash === "bad" ? `bad-${flashKey ?? 0}` : "ok"} className={`rounded-md transition-shadow duration-300 ${ring} ${flash === "bad" ? "animate-[arena-shake_.45s_ease-in-out]" : ""}`}>{board}</div>
           {overlay && <div className="absolute inset-0 z-10 grid place-items-center bg-ink/60 p-4 backdrop-blur-[2px]">{overlay}</div>}
           {hint && !overlay && (

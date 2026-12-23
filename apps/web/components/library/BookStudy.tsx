@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { StaticBoard } from "../StaticBoard";
 import { DiagramPlayer } from "./DiagramPlayer";
 import { ExposeViewer } from "./Expose";
-import { typing } from "../FocusShell";
+import { CoachBar, typing } from "../FocusShell";
 import { ruleKey, type CourseRule, type Step } from "../../lib/bookCourse";
 import { lineOf, type Diagram } from "../../lib/library";
 import type { CardProgress } from "../../lib/finales";
@@ -50,7 +50,7 @@ export function BookStudy({ steps, bookTitle, diagramsOf, prog, onRecord, onExit
 }
 
 /** Une propriété nouvelle : on la lit avec le diagramme qui la montre, avant de rejouer son exposé. */
-function RuleIntro({ rule, book, progress, then, onOk, onQuit }: { rule: CourseRule; book: string; progress: string; then: string; onOk: () => void; onQuit: () => void }) {
+export function RuleIntro({ rule, book, progress, then, onOk, onQuit, coach }: { rule: CourseRule; book: string; progress: string; then: string; onOk: () => void; onQuit: () => void; coach?: string }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -67,8 +67,9 @@ function RuleIntro({ rule, book, progress, then, onOk, onQuit }: { rule: CourseR
     <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label={`Propriété ${rule.n}`}>
       <div className="flex h-11 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)]">
         <button type="button" onClick={onQuit} aria-label="Quitter" title="Quitter (Échap)" className="grid size-8 place-items-center rounded-lg text-lg text-muted hover:bg-surface-2 hover:text-text">✕</button>
-        <p className="min-w-0 truncate text-sm font-semibold">{progress} · {book} · {rule.chapter}</p>
+        <p className="min-w-0 truncate text-sm font-semibold">{[progress, book, rule.chapter].filter(Boolean).join(" · ")}</p>
       </div>
+      {coach ? <CoachBar>{coach}</CoachBar> : null}
       <div className="flex min-h-0 flex-1 flex-col items-center gap-5 overflow-y-auto px-3 pb-6 lg:flex-row lg:items-start lg:justify-center lg:pt-4">
         <section className="order-1 flex w-full max-w-lg flex-col gap-3 lg:order-2" aria-label="La propriété">
           <p className="text-xs font-semibold uppercase tracking-[.14em] text-gold">Nouvelle propriété</p>

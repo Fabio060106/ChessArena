@@ -43,7 +43,8 @@ export interface CardProgress {
   proven?: boolean;
 }
 
-const INTERVALS = [1, 3, 7, 16, 35];
+/** de plus en plus espacé : une position juste après plusieurs mois est vraiment retenue */
+const INTERVALS = [1, 3, 7, 16, 35, 80, 180];
 
 /** Réponse à une carte (verdict ou coup clé) : la série monte ou retombe, prochaine révision espacée. */
 export function reviewCard(p: CardProgress | undefined, ok: boolean, now = new Date(), extra: Partial<CardProgress> = {}): CardProgress {

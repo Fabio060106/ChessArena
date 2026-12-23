@@ -12,7 +12,9 @@ import { OUTCOME_LABEL, tweakLabel } from "../../lib/forge";
 import { formatLine, parseLine } from "../../lib/bookLine";
 import { ExposeViewer } from "../../components/library/Expose";
 import { BookStudy } from "../../components/library/BookStudy";
-import { bookCourse, keyQueue, mastered, ruleState, studyQueue, type RuleState, type Step } from "../../lib/bookCourse";
+import { bookCourse, keyQueue, mastered, ruleState, type RuleState, type Step } from "../../lib/bookCourse";
+import { coachBrief } from "../../lib/coach";
+import { CoachSession } from "../../components/library/CoachSession";
 import { diagramsOf, fitLine, lineOf, forgeDiagram, gamesOf, importPlan, newId, parseDiagramPgn, positionProblem, reviewQueue, type Book, type Diagram, type Game, type ImportedDiagram } from "../../lib/library";
 import { makeOracle } from "../../lib/oracle";
 import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
@@ -43,6 +45,7 @@ export default function BibliothequePage() {
   const [forging, setForging] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [study, setStudy] = useState<Step[] | null>(null);
+  const [coaching, setCoaching] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [importing, setImporting] = useState<{ text: string; name?: string } | null>(null);
   /** diagrammes que la forge n'a pas pu traiter pendant cette visite (tables injoignables) : on réessaiera à la prochaine */
@@ -89,7 +92,7 @@ export default function BibliothequePage() {
   const prog = doc?.dprog;
   const now = Date.now();
   const course = useMemo(() => (book ? bookCourse(book.id, diagrams) : []), [book, diagrams]);
-  const steps = useMemo(() => studyQueue(course, prog, Date.now()), [course, prog]);
+  const brief = useMemo(() => coachBrief(course, prog, Date.now()), [course, prog]);
   const keySteps = useMemo(() => keyQueue(course, prog, Date.now()), [course, prog]);
   const allRules = course.flatMap((s) => s.rules);
   const seenRules = allRules.filter((r) => prog?.[r.key]).length;
@@ -189,6 +192,13 @@ export default function BibliothequePage() {
   };
   const record = (id: string, ok: boolean) => update((x) => ({ ...x, dprog: { ...(x.dprog ?? {}), [id]: reviewCard(x.dprog?.[id], ok, new Date()) } }));
 
+  if (coaching && book) {
+    return (
+      <main className="arena-app">
+        <CoachSession sections={course} bookTitle={book.title} diagramsOf={() => diagrams} prog={doc?.dprog} onRecord={record} onExit={() => setCoaching(false)} />
+      </main>
+    );
+  }
   if (study && book) {
     return (
       <main className="arena-app">
@@ -289,7 +299,7 @@ export default function BibliothequePage() {
                 <p className="text-xs text-muted">{allRules.length ? `${allRules.length} propriété${allRules.length > 1 ? "s" : ""} · ` : ""}{diagrams.length} diagramme{diagrams.length > 1 ? "s" : ""}{forging ? ` · ⚒ la forge travaille (${diagrams.filter((d) => !d.forged).length} en attente)` : ""}</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => setStudy(steps)} disabled={!steps.length} className="neon-btn rounded-xl px-5 py-2 text-sm font-semibold disabled:opacity-40">{steps.length ? `▶ Étudier (${steps.length})` : "✓ À jour"}</button>
+                {diagrams.length > 0 && <button type="button" onClick={() => setCoaching(true)} className="neon-btn rounded-xl px-5 py-2 text-sm font-semibold">{brief.work ? "▶ Séance avec le coach" : "✓ À jour · renforcer"}</button>}
                 {essentials.length > 0 && <button type="button" onClick={() => setStudy(keySteps)} disabled={!keySteps.length} title="Rejouer de mémoire les diagrammes essentiels du livre : ce qui est à revoir d'abord, puis les nouveaux"
                   className="rounded-xl border border-gold/60 px-4 py-2 text-sm font-semibold text-gold hover:bg-gold/10 disabled:opacity-40">★ Positions clés</button>}
                 <button type="button" onClick={() => { setImporting(null); setDraft({ fen: EMPTY, chapter: chapterNames.at(-1) ?? "", page: "", label: "", note: "", rule: "", key: false, line: "" }); }}
@@ -298,6 +308,11 @@ export default function BibliothequePage() {
                   className="rounded-xl border border-line px-3 py-2 text-sm hover:border-gold/50">⇪ Importer</button>
               </div>
             </div>
+            {brief.text && (
+              <p className="flex items-start gap-2 rounded-xl border border-gold/35 bg-gold/10 px-3 py-2 text-sm leading-snug" aria-label="Le coach">
+                <span aria-hidden className="text-gold">♔</span><span className="min-w-0 flex-1"><b>Le coach :</b> {brief.text}</span>
+              </p>
+            )}
             {(allRules.length > 0 || essentials.length > 0) && (
               <div className="grid gap-3 sm:grid-cols-2" aria-label="Ta progression">
                 {allRules.length > 0 && <Meter label="Propriétés acquises" value={acquired} total={allRules.length} hint={seenRules < allRules.length ? `${seenRules} vue${seenRules > 1 ? "s" : ""} sur ${allRules.length}` : "toutes vues"} />}
@@ -305,7 +320,7 @@ export default function BibliothequePage() {
               </div>
             )}
             {allRules.length > 0 && seenRules === 0 && (
-              <p className="rounded-xl bg-surface-2/50 px-3 py-2.5 text-sm text-muted"><b className="text-text">Comment ça marche :</b> « ▶ Étudier » suit l&apos;ordre du livre. Tu lis une propriété, tu regardes l&apos;exposé de son diagramme, puis tu le rejoues de mémoire. Aux séances suivantes, tu rejoues les diagrammes et tu reconnais leur propriété ; ce que tu rates revient plus vite.</p>
+              <p className="rounded-xl bg-surface-2/50 px-3 py-2.5 text-sm text-muted"><b className="text-text">Comment ça marche :</b> appuie sur « ▶ Séance avec le coach » et laisse-toi guider. Le coach choisit chaque position : ce qui est à revoir d&apos;abord, une idée nouvelle quand c&apos;est le moment, et ce que tu rates revient plus vite. Arrête-toi quand tu veux, rien n&apos;est perdu.</p>
             )}
 
             {importing && (

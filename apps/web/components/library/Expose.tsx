@@ -2,10 +2,10 @@
 import { RuleCard } from "./RuleCard";
 import type { Diagram } from "../../lib/library";
 import { NavIcon } from "../PoleIcon";
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Chess } from "chess.js";
 import { Board } from "../finales/FinaleTrainers";
-import { FocusBtn, FocusShell, typing } from "../FocusShell";
+import { FocusBtn, FocusShell, typing, CoachBar, CoachNote } from "../FocusShell";
 import { mainLine, nodeAt, positionAt, type LineNode } from "../../lib/bookLine";
 import { sanSound, sound } from "../../lib/sound";
 import { San } from "../San";
@@ -72,6 +72,7 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain, diagram }: { f
     return out;
   };
 
+  const coach = useContext(CoachNote);
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label={`Exposé : ${title}`}>
       <div className="flex h-11 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)]">
@@ -79,6 +80,7 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain, diagram }: { f
         <p className="min-w-0 truncate text-sm font-semibold">{title}</p>
         {onTrain && <button type="button" onClick={onTrain} className="neon-btn ml-auto rounded-lg px-3 py-1.5 text-sm font-semibold">▶ Rejouer de mémoire</button>}
       </div>
+      {coach ? <CoachBar>{coach}</CoachBar> : null}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3 lg:flex-row lg:items-start lg:justify-center">
         <div className="mx-auto w-full max-w-[min(100%,calc(100dvh_-_140px))] shrink-0 lg:mx-0 lg:w-[min(60vw,calc(100dvh_-_120px))]">
           <Board fen={pos.fen} color={color} interactive={false} last={pos.last} />

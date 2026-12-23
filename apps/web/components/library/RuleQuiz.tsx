@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { typing } from "../FocusShell";
+import { useContext, useEffect, useRef, useState } from "react";
+import { CoachBar, CoachNote, typing } from "../FocusShell";
 import { StaticBoard } from "../StaticBoard";
 import { sound } from "../../lib/sound";
 
@@ -34,12 +34,14 @@ export function RuleQuiz({ fen, title, rule, choices, onResult, onDone, onNext }
   });
   const orient = fen.split(" ")[1] === "b" ? "b" : "w";
   const ok = mcq ? picked !== null && choices[picked] === rule : null;
+  const coach = useContext(CoachNote);
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label={`Règle : ${title}`}>
       <div className="flex h-11 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)]">
         <button type="button" onClick={onDone} aria-label="Quitter" title="Quitter (Échap)" className="grid size-8 place-items-center rounded-lg text-lg text-muted hover:bg-surface-2 hover:text-text">✕</button>
         <p className="min-w-0 truncate text-sm font-semibold">{title}</p>
       </div>
+      {coach ? <CoachBar>{coach}</CoachBar> : null}
       <div className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto px-3 pb-4 lg:flex-row lg:items-start lg:justify-center">
         <div className="w-full max-w-[min(100%,calc(100dvh_-_260px))] shrink-0 lg:w-[min(48vw,calc(100dvh_-_120px))] lg:max-w-none">
           <StaticBoard fen={fen} orientation={orient} label={title} />
