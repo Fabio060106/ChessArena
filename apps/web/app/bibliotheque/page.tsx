@@ -276,7 +276,7 @@ export default function BibliothequePage() {
             {importing && (
               <div className="flex flex-col gap-3 rounded-xl border border-gold/40 bg-surface-2/40 p-3 text-sm" aria-label="Importer des diagrammes">
                 <p className="font-display text-base font-semibold">Importer des diagrammes dans « {book.title} »</p>
-                <p className="text-xs text-muted">Un fichier PGN de positions : une partie par diagramme, la position dans [FEN], et si tu veux [Chapitre], [Page], [Diagramme], [Essentiel &quot;1&quot;]. Les coups et commentaires sont ignorés.</p>
+                <p className="text-xs text-muted">Un fichier PGN de positions : une partie par diagramme, la position dans [FEN], et si tu veux [Chapitre], [Page], [Diagramme], [Essentiel &quot;1&quot;] et [Regle &quot;…&quot;] (la règle en français). Les coups du livre, suite et variantes, sont gardés pour rejouer l&apos;exposé ; les commentaires sont ignorés.</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="cursor-pointer rounded-lg border border-line px-3 py-1.5 hover:border-gold/50">
                     📄 Choisir un fichier
@@ -364,7 +364,7 @@ export default function BibliothequePage() {
                   {rules.map((r, i) => (
                     <li key={i} className="flex gap-2">
                       <span className="tabular shrink-0 text-muted">{i + 1}.</span>
-                      <span className="min-w-0 flex-1">{r.rule} <span className="text-xs text-muted">({r.chapter ? `${r.chapter} · ` : ""}{r.diagrams.map((d, j) => <button key={d.id} type="button" onClick={() => { setOpen(d.id); setConfirmDel(false); }} className="text-gold hover:underline">{j ? ", " : ""}{d.page ? `p. ${d.page}` : d.label ?? "diagramme"}</button>)})</span></span>
+                      <span className="min-w-0 flex-1">{r.rule} <span className="text-xs text-muted">({r.chapter ? `${r.chapter} · ` : ""}{r.diagrams.map((d, j) => <button key={d.id} type="button" onClick={() => { setOpen(d.id); setConfirmDel(false); }} className="text-gold hover:underline">{j ? ", " : ""}{d.label ? d.label.split(" · ")[0] : d.page ? `p. ${d.page}` : "diagramme"}</button>)})</span></span>
                     </li>
                   ))}
                 </ol>
