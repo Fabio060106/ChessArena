@@ -71,3 +71,35 @@ describe("affichage de l'exposé", () => {
     expect(formatLine(fen, r.tree)).toBe("1...Ta6 2.e6 Ta1");
   });
 });
+
+describe("signes et commentaires du livre", () => {
+  it("les signes restent sur les coups, les commentaires aussi ; la forme stockée se relit", () => {
+    const r = parseLine(LUCENA, "{Le pont.} 1.Td4! Ta1 (1...Re6? 2.Rc7 {gagne}) 2.Rc7 $1 Tc1+ 3.Rb6!! 1-0");
+    if ("error" in r) throw new Error(r.error);
+    expect(mainLine(r.tree)).toEqual(["Rd4", "Ra1", "Kc7", "Rc1+", "Kb6"]);
+    expect(r.tree.c).toBe("Le pont.");
+    expect(r.tree.k[0]!.g).toBe("!");
+    expect(r.tree.k[0]!.k[1]!.g).toBe("?");
+    expect(r.tree.k[0]!.k[1]!.k[0]!.c).toBe("gagne");
+    expect(r.tree.k[0]!.k[0]!.k[0]!.g).toBe("!");
+    const s = serialize(r.tree);
+    expect(s).toBe("{Le pont.} Rd4! Ra1 (Ke6? Kc7 {gagne}) Kc7! Rc1+ Kb6!!");
+    const again = parseLine(LUCENA, s);
+    expect("error" in again ? again.error : serialize(again.tree)).toBe(s);
+    expect(serialize(r.tree, "main")).toBe("{Le pont.} Rd4! Ra1 (Ke6? Kc7) Kc7! Rc1+ Kb6!!");
+    expect(serialize(r.tree, "none")).toBe("Rd4! Ra1 (Ke6? Kc7) Kc7! Rc1+ Kb6!!");
+  });
+  it("en français, avec les numéros relancés après un commentaire", () => {
+    const r = parseLine(LUCENA, "1.Td4! {seul coup} Ta1 2.Rc7");
+    if ("error" in r) throw new Error(r.error);
+    const txt = formatLine(LUCENA, r.tree);
+    expect(txt).toBe("1.Td4! {seul coup} 1...Ta1 2.Rc7");
+    const again = parseLine(LUCENA, txt);
+    expect("error" in again ? again.error : serialize(again.tree)).toBe(serialize(r.tree));
+  });
+  it("échec puis signe, signe détaché, évaluations ignorées", () => {
+    const r = parseLine(LUCENA, "1.Td4 Ta1 2.Rc7 Tc1+! 3.Rb6 ! ±");
+    if ("error" in r) throw new Error(r.error);
+    expect(serialize(r.tree)).toBe("Rd4 Ra1 Kc7 Rc1+! Kb6!");
+  });
+});

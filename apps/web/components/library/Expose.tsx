@@ -6,7 +6,7 @@ import { Fragment, useContext, useEffect, useMemo, useState, type ReactNode } fr
 import { Chess } from "chess.js";
 import { Board } from "../finales/FinaleTrainers";
 import { FocusBtn, FocusShell, typing, CoachBar, CoachNote } from "../FocusShell";
-import { mainLine, nodeAt, positionAt, type LineNode } from "../../lib/bookLine";
+import { mainNodes, nodeAt, positionAt, type LineNode } from "../../lib/bookLine";
 import { sanSound, sound } from "../../lib/sound";
 import { San } from "../San";
 
@@ -22,7 +22,8 @@ function label(fen: string, i: number, force: boolean): string {
 
 /**
  * L'exposé du livre, rejoué : l'échiquier, la suite principale et ses variantes (cliquables), ← → pour avancer et
- * reculer, ↑ ↓ pour passer d'une variante à l'autre. Le texte reste dans le livre : ici, seulement les coups.
+ * reculer, ↑ ↓ pour passer d'une variante à l'autre. Les coups portent les signes du livre ; sur les positions clés,
+ * une phrase dit le pourquoi d'un coup (sous l'échiquier quand on y arrive, et dans le fil des coups).
  */
 export function ExposeViewer({ fen, tree, title, onDone, onTrain, diagram }: { fen: string; tree: LineNode; title: string; onDone: () => void; onTrain?: () => void; diagram?: Diagram }) {
   const [path, setPath] = useState<number[]>([]);
@@ -53,15 +54,15 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain, diagram }: { f
     while (node.k[0]) {
       const main = node.k[0];
       const mp = [...p, 0];
-      out.push(<Move key={mp.join(".")} num={label(fen, i, force)} san={main.m} on={mp.join(".") === path.join(".")} onClick={() => setPath(mp)} />);
-      force = false;
+      out.push(<Move key={mp.join(".")} num={label(fen, i, force)} node={main} on={mp.join(".") === path.join(".")} onClick={() => setPath(mp)} />);
+      force = !!main.c;
       if (node.k.length > 1) {
         for (let v = 1; v < node.k.length; v++) {
           const vp = [...p, v];
           out.push(
             <span key={`v${vp.join(".")}`} className={`text-muted ${depth ? "" : "block pl-3"}`}>
-              ({<Move num={label(fen, i, true)} san={node.k[v]!.m} on={vp.join(".") === path.join(".")} onClick={() => setPath(vp)} />}
-              {renderLine(node.k[v]!, vp, depth + 1, i + 1, false)})
+              ({<Move num={label(fen, i, true)} node={node.k[v]!} on={vp.join(".") === path.join(".")} onClick={() => setPath(vp)} />}
+              {renderLine(node.k[v]!, vp, depth + 1, i + 1, !!node.k[v]!.c)})
             </span>,
           );
         }
@@ -73,6 +74,7 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain, diagram }: { f
   };
 
   const coach = useContext(CoachNote);
+  const here = path.length ? nodeAt(tree, path) : null;
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label={`Exposé : ${title}`}>
       <div className="flex h-11 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)]">
@@ -89,9 +91,11 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain, diagram }: { f
             <FocusBtn label="Coup précédent (←)" onClick={() => setPath(path.slice(0, -1))} disabled={!path.length}><NavIcon to="prev" /></FocusBtn>
             <FocusBtn label="Coup suivant (→)" onClick={() => { const h = nodeAt(tree, path); if (h?.k[0]) setPath([...path, 0]); }} disabled={!nodeAt(tree, path)?.k[0]}><NavIcon to="next" /></FocusBtn>
           </div>
+          {here?.c ? <p className="mx-auto mt-2 max-w-xl rounded-lg border border-line bg-surface-2/60 px-3 py-2 text-sm" aria-live="polite"><b className="mr-1"><San san={here.m} />{here.g}</b>{here.c}</p> : null}
         </div>
         <section className="panel w-full max-w-xl p-3 font-serif text-[15px] leading-relaxed lg:max-h-[calc(100dvh_-_80px)] lg:overflow-y-auto" aria-label="Coups de l'exposé">
           <div className="mb-2"><RuleCard diagram={diagram} /></div>
+          {tree.c ? <p className="mb-2 rounded-lg bg-neon/10 px-3 py-2 font-sans text-sm"><b className="text-neon">L&apos;idée · </b>{tree.c}</p> : null}
           <p className="mb-2 font-sans text-xs text-muted">{color === "w" ? "Les Blancs jouent" : "Les Noirs jouent"} · ← → pour avancer, ↑ ↓ entre les variantes</p>
           <p className="flex flex-wrap gap-x-1 gap-y-0.5">{renderLine(tree, [], 0, 0, true)}</p>
         </section>
@@ -100,8 +104,20 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain, diagram }: { f
   );
 }
 
-function Move({ num, san, on, onClick }: { num: string; san: string; on: boolean; onClick: () => void }) {
-  return <button type="button" onClick={onClick} aria-current={on ? "step" : undefined} className={`rounded px-1 ${on ? "bg-neon/20 font-semibold text-neon" : "hover:bg-surface-2"}`}>{num && <span className="tabular text-muted">{num}</span>}<San san={san} /></button>;
+function Move({ num, node, on, onClick }: { num: string; node: LineNode; on: boolean; onClick: () => void }) {
+  return (
+    <>
+      <button type="button" onClick={onClick} aria-current={on ? "step" : undefined} className={`rounded px-1 ${on ? "bg-neon/20 font-semibold text-neon" : "hover:bg-surface-2"}`}>{num && <span className="tabular text-muted">{num}</span>}<San san={node.m} /><Glyph g={node.g} /></button>
+      {node.c ? <span className="font-sans text-[13px] italic text-muted">{node.c}</span> : null}
+    </>
+  );
+}
+
+/** Le signe du livre, collé au coup : ! et !! en vert, ? et ?? en rouge, !? et ?! neutres. */
+export function Glyph({ g }: { g?: string }) {
+  if (!g) return null;
+  const tone = g === "!" || g === "!!" ? "text-win" : g === "?" || g === "??" ? "text-danger" : "text-gold";
+  return <span className={`font-semibold ${tone}`}>{g}</span>;
 }
 
 /**
@@ -109,7 +125,8 @@ function Move({ num, san, on, onClick }: { num: string; san: string; on: boolean
  * Un coup différent du livre : on montre le bon, tu le joues, et la ligne continue. Réussi = sans faute.
  */
 export function LineTrainer({ fen, tree, title, onResult, onDone, onNext, diagram }: { fen: string; tree: LineNode; title: string; onResult: (ok: boolean) => void; onDone: () => void; onNext?: () => void; diagram?: Diagram }) {
-  const line = useMemo(() => mainLine(tree), [tree]);
+  const nodes = useMemo(() => mainNodes(tree), [tree]);
+  const line = useMemo(() => nodes.map((n) => n.m), [nodes]);
   const me = startTurn(fen);
   const [ply, setPly] = useState(0);
   const [wrong, setWrong] = useState<{ tried: string; uci: string } | null>(null);
@@ -148,6 +165,8 @@ export function LineTrainer({ fen, tree, title, onResult, onDone, onNext, diagra
   const expected = useMemo(() => { if (done || !wrong) return null; try { const m = new Chess(pos.fen).move(line[ply]!); return { from: m.from, to: m.to }; } catch { return null; } }, [wrong, pos.fen, line, ply, done]);
   const arrows = wrong && expected ? [{ from: wrong.uci.slice(0, 2), to: wrong.uci.slice(2, 4), color: "#ef4444" }, { ...expected, color: "#22c55e" }] : [];
   const mine = Math.ceil(line.length / 2);
+  /** le pourquoi du dernier coup commenté (le tien reste affiché pendant la réponse de l'adversaire) */
+  const note = [ply - 1, ply - 2].find((i) => i >= 0 && nodes[i]?.c) ?? null;
   return (
     <FocusShell progress={line.length ? ply / line.length : 1} onExit={onDone} errors={errors} flashKey={errors} flash={done ? (errors ? "bad" : "ok") : null}
       keys={[["Entrée", "suite"]]}
@@ -158,10 +177,12 @@ export function LineTrainer({ fen, tree, title, onResult, onDone, onNext, diagra
           {onNext ? <FocusBtn primary label="Suite (Entrée)" onClick={onNext}>Suivante ▶</FocusBtn> : <FocusBtn primary label="Retour (Entrée)" onClick={onDone}>Retour</FocusBtn>}
         </>
       ) : wrong ? (
-        <span className="min-w-0 truncate text-sm"><b className="text-danger"><San san={wrong.tried} /></b> → le livre joue <b className="text-win"><San san={line[ply]!} /></b> <span className="text-muted">(joue-le)</span></span>
+        <span className="min-w-0 truncate text-sm"><b className="text-danger"><San san={wrong.tried} /></b> → le livre joue <b className="text-win"><San san={line[ply]!} /><Glyph g={nodes[ply]?.g} /></b> <span className="text-muted">(joue-le)</span></span>
+      ) : note !== null ? (
+        <span className="line-clamp-2 min-w-0 max-w-xl text-xs" aria-live="polite"><b className="mr-1"><San san={line[note]!} /><Glyph g={nodes[note]!.g} /></b>{nodes[note]!.c}</span>
       ) : (
         <span className="min-w-0 truncate text-xs text-muted"><b className="text-text">{title}</b> · {myTurn ? `ton coup (${Math.floor(ply / 2) + 1} sur ${mine})` : "l'adversaire répond…"}</span>
       )}
-      panel={<div className="panel p-4 text-sm"><p className="font-display text-lg font-semibold">{title}</p><p className="mt-1 text-muted">Joue les coups du livre pour {me === "w" ? "les Blancs" : "les Noirs"}. La suite principale seulement ; les variantes se revoient dans l&apos;exposé.</p><p className="mt-2 text-xs text-muted">{line.slice(0, ply).map((s, i) => <Fragment key={i}>{label(fen, i, i === 0)}<San san={s} /> </Fragment>)}</p><div className="mt-3 flex flex-col"><RuleCard key={done ? "fin" : "cours"} diagram={diagram} hidden={!done} /></div></div>} />
+      panel={<div className="panel p-4 text-sm"><p className="font-display text-lg font-semibold">{title}</p><p className="mt-1 text-muted">Joue les coups du livre pour {me === "w" ? "les Blancs" : "les Noirs"}. La suite principale seulement ; les variantes se revoient dans l&apos;exposé.</p><p className="mt-2 text-xs text-muted">{nodes.slice(0, ply).map((n, i) => <Fragment key={i}>{label(fen, i, i === 0 || !!nodes[i - 1]?.c)}<San san={n.m} /><Glyph g={n.g} /> {n.c ? <i>{n.c} </i> : null}</Fragment>)}</p>{done && tree.c ? <p className="mt-2 rounded-lg bg-neon/10 px-3 py-2 text-sm"><b className="text-neon">L&apos;idée · </b>{tree.c}</p> : null}<div className="mt-3 flex flex-col"><RuleCard key={done ? "fin" : "cours"} diagram={diagram} hidden={!done} /></div></div>} />
   );
 }

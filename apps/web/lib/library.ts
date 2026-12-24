@@ -1,5 +1,5 @@
 import { Chess } from "chess.js";
-import { mainLine, parseLine, serialize } from "./bookLine";
+import { mainLine, mainNodes, parseLine, serialize } from "./bookLine";
 import { confident, findPair, outcome, uniqueMove, type Oracle, type Outcome, type Tweak } from "./forge";
 import type { CardProgress, FinaleCard } from "./finales";
 import type { TbCategory } from "./tablebase";
@@ -219,7 +219,7 @@ export function bookStats(diagrams: readonly Diagram[], prog: Record<string, Car
 // ——— import : un fichier PGN de positions (une « partie » par diagramme) ———
 
 /** Longueur maximale d'un exposé gardé (la bibliothèque vit dans ton document d'étude, de taille limitée). */
-export const LINE_MAX = 2400;
+export const LINE_MAX = 3000;
 
 export interface ImportedDiagram { fen: string; chapter?: string; page?: string; label?: string; key?: boolean; rule?: string; line?: string; problem?: string; lineProblem?: string }
 
@@ -227,7 +227,7 @@ export interface ImportedDiagram { fen: string; chapter?: string; page?: string;
  * Lit un PGN de diagrammes : chaque partie porte la position dans [FEN "…"], et, au choix, [Chapitre "…"]
  * (ou [Event]), [Page "…"], [Diagramme "…"] (ou [Round]), [Regle "…"] (la règle du livre, en français) et
  * [Essentiel "1"]. Les coups qui suivent (suite principale
- * et variantes) deviennent l'exposé à rejouer ; les commentaires sont ignorés.
+ * et variantes) deviennent l'exposé à rejouer, avec les signes du livre (! ? !! ?? !? ?!) et les commentaires.
  */
 export function parseDiagramPgn(text: string): ImportedDiagram[] {
   const games = text.replace(/\r/g, "").split(/\n\s*\n(?=\s*\[)/);
@@ -270,11 +270,16 @@ export function importPlan(items: readonly ImportedDiagram[], existing: readonly
   return { add, dup, bad };
 }
 
-/** L'exposé à garder : entier s'il tient, sinon la suite principale (coupée entre deux coups). */
+/**
+ * L'exposé à garder : entier s'il tient ; sinon sans les commentaires des variantes, puis sans commentaires ; en
+ * dernier recours la suite principale (avec ses signes), coupée entre deux coups.
+ */
 export function fitLine(tree: import("./bookLine").LineNode): string {
-  const all = serialize(tree);
-  if (all.length <= LINE_MAX) return all;
-  const main = mainLine(tree).join(" ");
+  for (const notes of ["all", "main", "none"] as const) {
+    const s = serialize(tree, notes);
+    if (s.length <= LINE_MAX) return s;
+  }
+  const main = mainNodes(tree).map((n) => n.m + (n.g ?? "")).join(" ");
   if (main.length <= LINE_MAX) return main;
   const cut = main.slice(0, LINE_MAX);
   return cut.slice(0, cut.lastIndexOf(" "));

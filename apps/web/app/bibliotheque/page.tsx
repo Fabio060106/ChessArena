@@ -326,7 +326,7 @@ export default function BibliothequePage() {
             {importing && (
               <div className="flex flex-col gap-3 rounded-xl border border-gold/40 bg-surface-2/40 p-3 text-sm" aria-label="Importer des diagrammes">
                 <p className="font-display text-base font-semibold">Importer des diagrammes dans « {book.title} »</p>
-                <p className="text-xs text-muted">Un fichier PGN de positions : une partie par diagramme, la position dans [FEN], et si tu veux [Chapitre], [Page], [Diagramme], [Essentiel &quot;1&quot;] et [Regle &quot;…&quot;] (la règle en français). Les coups du livre, suite et variantes, sont gardés pour rejouer l&apos;exposé ; les commentaires sont ignorés.</p>
+                <p className="text-xs text-muted">Un fichier PGN de positions : une partie par diagramme, la position dans [FEN], et si tu veux [Chapitre], [Page], [Diagramme], [Essentiel &quot;1&quot;] et [Regle &quot;…&quot;] (la règle en français). Les coups du livre, suite et variantes, sont gardés pour rejouer l&apos;exposé, avec leurs signes (! ? !! ?? !? ?!) et leurs commentaires entre accolades.</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="cursor-pointer rounded-lg border border-line px-3 py-1.5 hover:border-gold/50">
                     📄 Choisir un fichier

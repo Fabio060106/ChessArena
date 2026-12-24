@@ -11,28 +11,50 @@ export interface LineNode {
   m: string;
   /** suites : la première est la principale, les autres sont des variantes */
   k: LineNode[];
+  /** signe du livre sur ce coup : ! ? !! ?? !? ?! */
+  g?: string;
+  /** commentaire après ce coup (pour la racine : l'idée de la position, avant le premier coup) */
+  c?: string;
 }
 
 const FR_TO_EN: Record<string, string> = { R: "K", D: "Q", T: "R", F: "B", C: "N" };
 
-/** Découpe le texte en jetons : coups, parenthèses ; numéros, commentaires, signes d'évaluation et résultat ignorés. */
-export function tokenize(text: string): string[] {
-  const clean = text
-    .replace(/\{[^}]*\}/g, " ")          // commentaires PGN
-    .replace(/;[^\n]*/g, " ")            // commentaires de fin de ligne
-    .replace(/\$\d+/g, " ")              // NAG
-    .replace(/\(/g, " ( ").replace(/\)/g, " ) ");
-  const out: string[] = [];
-  for (let t of clean.split(/\s+/)) {
-    if (!t) continue;
-    if (t === "(" || t === ")") { out.push(t); continue; }
-    if (/^(1-0|0-1|1\/2-1\/2|½-½|\*)$/.test(t)) continue;
-    t = t.replace(/^\d+\.+/, "");        // « 12. », « 12... », collés ou non
-    t = t.replace(/[!?]+$/g, "").replace(/[±∓⩲⩱=∞]+$/u, "");
+/** Signes de coup reconnus, et leurs équivalents PGN ($1…$6). */
+export const GLYPHS = ["!", "?", "!!", "??", "!?", "?!"] as const;
+const NAG: Record<string, string> = { "1": "!", "2": "?", "3": "!!", "4": "??", "5": "!?", "6": "?!" };
+
+type Tok = { t: "m"; s: string; g?: string } | { t: "(" } | { t: ")" } | { t: "c"; s: string };
+
+/** Le texte en jetons : coups (avec leur signe), parenthèses, commentaires ; numéros, évaluations et résultat ignorés. */
+function lex(text: string): Tok[] {
+  const out: Tok[] = [];
+  const lastMove = () => { const l = out[out.length - 1]; return l?.t === "m" ? l : null; };
+  for (const m of text.matchAll(/\{([^}]*)\}|;[^\n]*|\$(\d+)|\(|\)|[^\s(){};$]+/g)) {
+    const w = m[0];
+    if (m[1] !== undefined) { const c = m[1].replace(/\s+/g, " ").trim(); if (c) out.push({ t: "c", s: c }); continue; }
+    if (w.startsWith(";")) continue;
+    if (m[2] !== undefined) { const g = NAG[m[2]], l = lastMove(); if (g && l && !l.g) l.g = g; continue; }
+    if (w === "(" || w === ")") { out.push({ t: w }); continue; }
+    if (/^(1-0|0-1|1\/2-1\/2|½-½|\*)$/.test(w)) continue;
+    let t = w.replace(/^\d+\.+/, "");          // « 12. », « 12... », collés ou non
+    // les évaluations (± = +−…) sont ignorées ; un « + » d'échec reste collé au coup
+    if (!/[a-h][1-8]|O-O|0-0/.test(t)) {
+      const g = /^[!?]{1,2}$/.test(t) ? t : null, l = lastMove();   // signe détaché : « Rc7 ! »
+      if (g && l && !l.g) l.g = g;
+      continue;
+    }
+    const gm = /([!?]{1,2})[±∓⩲⩱=∞]*$/u.exec(t);
+    if (gm) t = t.slice(0, gm.index);
+    t = t.replace(/[±∓⩲⩱=∞]+$/u, "");
     if (!t || /^\d+\.*$/.test(t)) continue;
-    out.push(t);
+    out.push({ t: "m", s: t, ...(gm && (GLYPHS as readonly string[]).includes(gm[1]!) ? { g: gm[1] } : {}) });
   }
   return out;
+}
+
+/** Les jetons utiles au jeu : coups et parenthèses (numéros, signes, commentaires et résultat ôtés). */
+export function tokenize(text: string): string[] {
+  return lex(text).flatMap((x) => (x.t === "m" ? [x.s] : x.t === "c" ? [] : [x.t]));
 }
 
 /** Un coup tapé (français ou anglais) → SAN anglais attendu par chess.js. */
@@ -62,16 +84,25 @@ export type ParseResult = { tree: LineNode; moves: number } | { error: string };
 
 /** Lit l'exposé à partir de `fen`. Erreur en français si un coup est illisible ou illégal (avec son rang). */
 export function parseLine(fen: string, text: string): ParseResult {
+  const toks = lex(text);
   const tokens = tokenize(text);
-  const root: LineNode = { m: "", k: [] };
-  if (!tokens.length) return { tree: root, moves: 0 };
+  if (!tokens.length) return { tree: { m: "", k: [] }, moves: 0 };
   const tryWith = (french: boolean): ParseResult => {
+    const root: LineNode = { m: "", k: [] };
     let count = 0;
+    /** juste après « ( » : un commentaire ici n'a pas de coup où se poser */
+    let opening = false;
     // pile : [nœud courant, position courante, nœud parent du dernier coup (pour ouvrir une variante), position avant ce coup]
     type Frame = { node: LineNode; fen: string; prev: LineNode | null; prevFen: string | null };
     const stack: Frame[] = [];
     let cur: Frame = { node: root, fen, prev: null, prevFen: null };
-    for (const tok of tokens) {
+    for (const x of toks) {
+      if (x.t === "c") {
+        if (!opening) cur.node.c = cur.node.c ? `${cur.node.c} ${x.s}` : x.s;
+        continue;
+      }
+      const tok = x.t === "m" ? x.s : x.t;
+      opening = tok === "(";
       if (tok === "(") {
         if (!cur.prev || cur.prevFen === null) return { error: "Une variante « ( » ne peut pas commencer avant le premier coup." };
         stack.push(cur);
@@ -88,8 +119,9 @@ export function parseLine(fen: string, text: string): ParseResult {
       const c = new Chess(cur.fen);
       let san: string;
       try { san = c.move(toEnglish(tok, french)).san; } catch { return { error: `Coup ${count + 1} : « ${tok} » n'est pas jouable dans cette position.` }; }
-      let child = cur.node.k.find((x) => x.m === san);
+      let child = cur.node.k.find((n) => n.m === san);
       if (!child) { child = { m: san, k: [] }; cur.node.k.push(child); }
+      if (x.t === "m" && x.g && !child.g) child.g = x.g;
       count++;
       cur = { node: child, fen: c.fen(), prev: cur.node, prevFen: cur.fen };
     }
@@ -105,22 +137,34 @@ export function parseLine(fen: string, text: string): ParseResult {
   return first;
 }
 
-/** L'arbre en texte compact (SAN anglais, variantes entre parenthèses), pour le stockage. */
-export function serialize(tree: LineNode): string {
-  const walk = (n: LineNode): string => {
+const note = (c: string) => `{${c.replace(/[{}]/g, "")}}`;
+
+/**
+ * L'arbre en texte compact (SAN anglais, signes, variantes entre parenthèses, commentaires entre accolades), pour le
+ * stockage. `notes` : quels commentaires garder (tous, ceux de la suite principale, aucun).
+ */
+export function serialize(tree: LineNode, notes: "all" | "main" | "none" = "all"): string {
+  const keep = (inVar: boolean) => notes === "all" || (notes === "main" && !inVar);
+  const mv = (x: LineNode, inVar: boolean) => [x.m + (x.g ?? ""), x.c && keep(inVar) ? note(x.c) : ""].filter(Boolean).join(" ");
+  const walk = (n: LineNode, inVar: boolean): string => {
     if (!n.k.length) return "";
     const [main, ...vars] = n.k;
-    const v = vars.map((x) => `(${[x.m, walk(x)].filter(Boolean).join(" ")})`);
-    return [main!.m, ...v, walk(main!)].filter(Boolean).join(" ");
+    const v = vars.map((x) => `(${[mv(x, true), walk(x, true)].filter(Boolean).join(" ")})`);
+    return [mv(main!, inVar), ...v, walk(main!, inVar)].filter(Boolean).join(" ");
   };
-  return walk(tree);
+  return [tree.c && notes !== "none" ? note(tree.c) : "", walk(tree, false)].filter(Boolean).join(" ");
 }
 
 /** La suite principale (SAN anglais). */
 export function mainLine(tree: LineNode): string[] {
-  const out: string[] = [];
+  return mainNodes(tree).map((n) => n.m);
+}
+
+/** Les nœuds de la suite principale (avec leurs signes et commentaires). */
+export function mainNodes(tree: LineNode): LineNode[] {
+  const out: LineNode[] = [];
   let n = tree;
-  while (n.k[0]) { n = n.k[0]; out.push(n.m); }
+  while (n.k[0]) { n = n.k[0]; out.push(n); }
   return out;
 }
 
@@ -148,7 +192,7 @@ export function positionAt(fen: string, tree: LineNode, path: readonly number[])
 const EN_TO_FR: Record<string, string> = { K: "R", Q: "D", R: "T", B: "F", N: "C" };
 const fr = (san: string) => san.replace(/[KQRBN]/g, (c) => EN_TO_FR[c]!);
 
-/** L'exposé en texte lisible, comme dans un livre français : « 1.Td4 Ta1 (1...Re6 2.Rc7) 2.Rc7 ». */
+/** L'exposé en texte lisible, comme dans un livre français : « 1.Td4! Ta1 (1...Re6 2.Rc7) 2.Rc7 {commentaire} ». */
 export function formatLine(fen: string, tree: LineNode): string {
   const parts = fen.split(" ");
   const fullmove = Number(parts[5]) || 1;
@@ -157,10 +201,11 @@ export function formatLine(fen: string, tree: LineNode): string {
   const walk = (node: LineNode, i: number, force: boolean): string => {
     if (!node.k.length) return "";
     const [main, ...vars] = node.k;
-    const bits = [`${num(i, force)}${fr(main!.m)}`];
-    for (const v of vars) bits.push(`(${[`${num(i, true)}${fr(v.m)}`, walk(v, i + 1, false)].filter(Boolean).join(" ")})`);
-    const rest = walk(main!, i + 1, vars.length > 0);
+    const one = (x: LineNode, f: boolean) => [`${num(i, f)}${fr(x.m)}${x.g ?? ""}`, x.c ? note(x.c) : ""].filter(Boolean).join(" ");
+    const bits = [one(main!, force)];
+    for (const v of vars) bits.push(`(${[one(v, true), walk(v, i + 1, !!v.c)].filter(Boolean).join(" ")})`);
+    const rest = walk(main!, i + 1, vars.length > 0 || !!main!.c);
     return [...bits, rest].filter(Boolean).join(" ");
   };
-  return walk(tree, 0, true);
+  return [tree.c ? note(tree.c) : "", walk(tree, 0, true)].filter(Boolean).join(" ");
 }
