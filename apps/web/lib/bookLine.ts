@@ -168,6 +168,48 @@ export function mainNodes(tree: LineNode): LineNode[] {
   return out;
 }
 
+/** Une ligne à rejouer de mémoire : la suite principale, ou une variante jusqu'au bout. */
+export interface TrainLine {
+  /** chemin complet (indices des suites) depuis le diagramme jusqu'au dernier coup de la ligne */
+  path: number[];
+  /** nombre de coups du tronc commun, déjà joués quand la ligne commence (le coup suivant est l'écart) */
+  start: number;
+  /** le camp que l'on joue sur cette ligne */
+  side: "w" | "b";
+}
+
+/**
+ * Toutes les lignes de l'exposé, dans l'ordre de lecture du livre : d'abord la suite principale (on joue le camp au
+ * trait du diagramme), puis chaque variante à l'endroit où elle part. Sur une variante, l'écart est joué pour toi et tu
+ * joues la réponse du livre : si l'adversaire dévie, tu gardes ton camp ; si c'est ton camp qui dévie (souvent une
+ * faute marquée ?), tu joues l'autre camp, celui qui la punit. Une variante sans réponse à jouer (un seul coup) est
+ * laissée de côté : elle se lit dans l'exposé.
+ */
+export function trainLines(fen: string, tree: LineNode): TrainLine[] {
+  const first: "w" | "b" = fen.split(" ")[1] === "b" ? "b" : "w";
+  const other = (s: "w" | "b") => (s === "w" ? "b" : "w");
+  const sideAt = (ply: number) => (ply % 2 === 0 ? first : other(first));
+  const toEnd = (n: LineNode, path: number[]) => { const p = [...path]; while (n.k[0]) { n = n.k[0]; p.push(0); } return p; };
+  const playable = (l: TrainLine) => l.path.some((_, i) => i >= l.start && sideAt(i) === l.side);
+  const out: TrainLine[] = [];
+  const main: TrainLine = { path: toEnd(tree, []), start: 0, side: first };
+  if (main.path.length) out.push(main);
+  const visit = (from: LineNode, path: number[], ply: number) => {
+    let n = from, p = path, k = ply;
+    while (n.k[0]) {
+      for (let i = 1; i < n.k.length; i++) {
+        const vp = [...p, i];
+        const line: TrainLine = { path: toEnd(n.k[i]!, vp), start: k, side: other(sideAt(k)) };
+        if (playable(line)) out.push(line);
+        visit(n.k[i]!, vp, k + 1);
+      }
+      n = n.k[0]; p = [...p, 0]; k++;
+    }
+  };
+  visit(tree, [], 0);
+  return out;
+}
+
 /** Nœud au bout d'un chemin (indices des suites choisies). */
 export function nodeAt(tree: LineNode, path: readonly number[]): LineNode | null {
   let n: LineNode | undefined = tree;

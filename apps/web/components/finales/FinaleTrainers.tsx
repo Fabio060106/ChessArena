@@ -17,10 +17,10 @@ const BLITZ_SECONDS = 10;
 
 type Promo = "q" | "r" | "b" | "n";
 
-export function Board({ fen, color, interactive, last = null, arrows = [], onMove }: { fen: string; color: "w" | "b"; interactive: boolean; last?: string | null; arrows?: Array<{ from: string; to: string; color: string }>; onMove?: (from: string, to: string, promotion?: Promo) => boolean }) {
+export function Board({ fen, color, orientation, interactive, last = null, arrows = [], onMove }: { fen: string; color: "w" | "b"; /** sens de l'échiquier, si différent du camp qui joue */ orientation?: "w" | "b"; interactive: boolean; last?: string | null; arrows?: Array<{ from: string; to: string; color: string }>; onMove?: (from: string, to: string, promotion?: Promo) => boolean }) {
   const [s] = useSettings();
   return (
-    <GameBoard fen={fen} serverFen={fen} orientation={color} myColor={color} interactive={interactive} myTurn lastMove={last} premoves={[]}
+    <GameBoard fen={fen} serverFen={fen} orientation={orientation ?? color} myColor={color} interactive={interactive} myTurn lastMove={last} premoves={[]}
       theme={s.boardTheme} pieceSet={s.pieceSet} palette={s.palette} coordinates={s.coordinates} autoQueen={false}
       onMove={onMove ?? (() => false)} onCancelPremoves={() => {}} arrows={arrows} />
   );

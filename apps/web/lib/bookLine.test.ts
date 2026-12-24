@@ -54,7 +54,26 @@ describe("arbre de l'exposé", () => {
   });
 });
 
-import { formatLine } from "./bookLine";
+import { formatLine, trainLines } from "./bookLine";
+describe("lignes à rejouer de mémoire", () => {
+  const fen = "1k6/8/1K6/1P6/8/8/8/8 w - - 0 1";
+  it("la suite principale d'abord, puis chaque variante avec le bon camp", () => {
+    const r = parseLine(fen, "1. Ka6! (1. Kc6?! Ka7! 2. Kc7 Ka8) 1... Ka8 (1... Kc7 2. Ka7 Kd6 3. b6) 2. b6 Kb8 3. b7 Kc7 4. Ka7");
+    if ("error" in r) throw new Error(r.error);
+    const lines = trainLines(fen, r.tree);
+    expect(lines.map((l) => [l.start, l.side])).toEqual([[0, "w"], [0, "b"], [1, "w"]]);
+    // la faute blanche 1.Kc6 ?! : on joue les Noirs qui la punissent
+    expect(lines[1]!.path).toEqual([1, 0, 0, 0]);
+    // l'écart noir 1...Rc7 : on reste avec les Blancs
+    expect(lines[2]!.path).toEqual([0, 1, 0, 0, 0]);
+  });
+  it("une variante d'un seul coup n'a rien à jouer", () => {
+    const r = parseLine(fen, "1. Ka6 (1. Kc6) 1... Ka8 2. b6");
+    if ("error" in r) throw new Error(r.error);
+    expect(trainLines(fen, r.tree)).toHaveLength(1);
+  });
+});
+
 describe("affichage de l'exposé", () => {
   it("numéros et notation française, variantes entre parenthèses ; le texte se relit", () => {
     const r = parseLine(LUCENA, "1.Td4 Ta1 (1...Re6 2.Rc7) 2.Rc7 Tc1+ 3.Rb6");
