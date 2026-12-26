@@ -7,6 +7,7 @@ import { useMe } from "../../hooks/useMe";
 import { TC_LABEL } from "../../lib/social";
 import { formatMoney } from "../../lib/tournament";
 import { useWallet } from "../../lib/wallet";
+import { useStakes } from "../../lib/stakesOpen";
 
 const INTRO_KEY = "arena.mises.intro";
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "dès que c'est complet");
@@ -32,7 +33,21 @@ export default function MisesPage() {
     const t = setInterval(load, 30_000);
     return () => { alive = false; clearInterval(t); };
   }, [me]);
+  const stakes = useStakes();
   if (!me) return null;
+  // fermé tant que l'administrateur n'organise pas de tournoi à mises (l'onglet reste visible, verrouillé)
+  if (stakes && !stakes.open) return (
+    <main className="arena-app pb-16">
+      <PageHeader title="Mises" active="/mises" />
+      <div className="mx-auto flex max-w-[1100px] flex-col gap-4 px-3 sm:px-5">
+        <section className="panel flex flex-col items-start gap-3 border-gold/40 p-5" aria-label="Mises fermées">
+          <h1 className="font-display text-2xl font-bold text-gold [text-shadow:0_0_12px_currentColor] sm:text-3xl">🔒 Mises fermées pour l&apos;instant</h1>
+          <p className="max-w-[60ch] text-sm text-muted">Les mises s&apos;ouvrent seulement quand ChessAurum organise un tournoi à mises. L&apos;onglet « Mises » s&apos;allume alors, avec un point doré : il suffit d&apos;y revenir.</p>
+          <a href="/play" className="rounded-xl border border-line px-4 py-2 text-sm font-semibold hover:bg-surface-2">Jouer gratuitement en attendant</a>
+        </section>
+      </div>
+    </main>
+  );
   const closeIntro = () => { setIntro(false); try { localStorage.setItem(INTRO_KEY, "1"); } catch { /* rien */ } };
 
   return (

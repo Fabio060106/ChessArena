@@ -254,7 +254,7 @@ export function LineDrill({ lines, context, color: defaultColor, doc, update, on
   const overlay = phase === "end" && last ? recap("Séance terminée") : stopped ? recap("Pause") : null;
   const flash = wrong ? "bad" as const : phase === "end" && errors === 0 ? "ok" as const : null;
   return (
-    <FocusShell keys={phase === "read" ? DRILL_READ_KEYS : phase === "play" ? DRILL_PLAY_KEYS : []} progress={(idx + (phase === "end" ? 1 : 0)) / Math.max(1, order.length)} onExit={() => (mistakes.length && !stopped ? setStopped(true) : onDone())} board={board} controls={controls} overlay={overlay} flash={flash}
+    <FocusShell rewind={phase !== "read"} keys={phase === "read" ? DRILL_READ_KEYS : phase === "play" ? DRILL_PLAY_KEYS : []} progress={(idx + (phase === "end" ? 1 : 0)) / Math.max(1, order.length)} onExit={() => (mistakes.length && !stopped ? setStopped(true) : onDone())} board={board} controls={controls} overlay={overlay} flash={flash}
       errors={mistakes.length} flashKey={errors}
       hint={wrong && cur && doc.memos?.[memoKey(cur.rep, sans.slice(0, ply))] ? <><b className="text-gold">📝 Ton pense-bête :</b> {doc.memos[memoKey(cur.rep, sans.slice(0, ply))]}</> : !hintOn ? null : phase === "read" && tips.read ? <>Nouvelle ligne : regarde-la se jouer, puis appuie sur <b className="text-neon">À moi</b> pour la rejouer de mémoire.</> : phase === "play" && tips.play && !wrong ? <>À toi : joue tes coups de mémoire, l&apos;adversaire répond tout seul. Trou de mémoire ? <b>?</b> te montre le coup.</> : null}
       onHint={() => seenTip(phase === "read" ? "r" : "p")}

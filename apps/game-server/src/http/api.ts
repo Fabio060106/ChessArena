@@ -643,7 +643,11 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
       const live = t.showcase?.() ?? { upcoming: [], running: [] };
       const liveIds = new Set([...live.upcoming, ...live.running].map((s) => s.id));
       const finished = (await t.store.recentFinished(12)).filter((s) => !liveIds.has(s.id));
-      send(200, { upcoming: live.upcoming.map(tournamentCard), running: live.running.map(tournamentCard), finished: finished.map(tournamentCard), officialSeason: await officialSeasonCached(t.store) });
+      const upcoming = live.upcoming.map(tournamentCard), running = live.running.map(tournamentCard);
+      // l'onglet « Mises » n'ouvre que lorsqu'un administrateur organise un tournoi à mises (officiel ou créé par un admin)
+      const byAdmin = (c: string | null) => c === OFFICIAL_CREATOR || (!!c && d.cfg.adminUsers.some((a) => a.toLowerCase() === c.toLowerCase()));
+      const stakes = [...running, ...upcoming].filter((c) => byAdmin(c.createdBy) && (c.buyInCents > 0 || c.addedCents > 0));
+      send(200, { upcoming, running, finished: finished.map(tournamentCard), officialSeason: await officialSeasonCached(t.store), stakesOpen: stakes.length > 0, stakesIds: stakes.map((c) => c.id) });
       return true;
     }
     // toutes les parties d'un tournoi en un PGN (ChessBase…) : Event = nom du tournoi, Round = ronde.échiquier

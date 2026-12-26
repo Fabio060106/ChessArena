@@ -1,5 +1,5 @@
 "use client";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Color } from "@chessarena/shared";
 import { boardVars, type BoardThemeId, type PaletteId, type PieceSetId } from "../lib/boardThemes";
 import {
@@ -8,6 +8,7 @@ import {
 } from "../lib/moves";
 import { sound } from "../lib/sound";
 import { PieceDefs, PieceSvg, PIECE_NAMES } from "./Pieces";
+import { RewindCtx } from "./Rewind";
 
 interface Props {
   /** position affichée (inclut un coup optimiste en attente d'ack) */
@@ -71,7 +72,7 @@ interface Drag {
  *  - souris, tactile et stylet (pointer events), clic-clic, clic droit = annuler les pré-moves ;
  *  - pré-moves illimités affichés sur la position virtuelle, promotion par dialogue.
  */
-export const GameBoard = memo(function GameBoard(p: Props) {
+const BoardView = memo(function GameBoard(p: Props) {
   const boardRef = useRef<HTMLDivElement>(null);
   const hoverRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -320,6 +321,25 @@ function Marks({ marks, orientation }: { marks: NonNullable<Props["marks"]>; ori
 }
 
 /** Flèches en SVG (unité = une case), au-dessus des pièces, ignorées par la souris. */
+const NO_PREMOVES: readonly Premove[] = [];
+
+/**
+ * L'échiquier. Dans un écran d'entraînement, il signale chaque position montrée (pour pouvoir revenir en arrière)
+ * et affiche, quand on remonte le temps, la position passée choisie, sans qu'on puisse y jouer.
+ */
+export function GameBoard(p: Props) {
+  const rw = useContext(RewindCtx);
+  const id = useId();
+  const [mine, setMine] = useState(false);
+  const claim = rw?.claim, release = rw?.release, report = rw?.report;
+  useEffect(() => { if (!claim || !release) return; setMine(claim(id)); return () => release(id); }, [claim, release, id]);
+  useEffect(() => { if (mine && report) report(p.fen, p.lastMove); }, [mine, report, p.fen, p.lastMove]);
+  const v = mine ? rw?.view ?? null : null;
+  return v
+    ? <BoardView {...p} fen={v.fen} serverFen={v.fen} lastMove={v.last} interactive={false} myTurn={false} premoves={NO_PREMOVES} arrows={undefined} marks={undefined} />
+    : <BoardView {...p} />;
+}
+
 function Arrows({ arrows, orientation }: { arrows: NonNullable<Props["arrows"]>; orientation: Color }) {
   const c = (sq: string) => {
     const f = FILES.indexOf(sq[0]!); const r = Number(sq[1]) - 1;

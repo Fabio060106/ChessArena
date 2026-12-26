@@ -30,7 +30,7 @@ export function WelcomeCard({ className = "" }: { className?: string }) {
         <ol className="mt-2 flex flex-col gap-1.5 text-sm">
           <li><span className="font-semibold text-neon">1.</span> Choisis une cadence : un adversaire de ton niveau en quelques secondes.</li>
           <li><span className="font-semibold text-neon">2.</span> Ou défie un ami avec un lien : il joue même sans compte.</li>
-          <li><span className="font-semibold text-gold">3.</span> Pour jouer des jetons entre amis, c&apos;est l&apos;onglet <a href="/mises" className="font-semibold text-gold hover:underline">Mises</a>.</li>
+          <li><span className="font-semibold text-gold">3.</span> L&apos;onglet <span className="font-semibold text-gold">Mises</span> s&apos;ouvre quand ChessAurum organise un tournoi à mises : il s&apos;allume alors.</li>
         </ol>
       </section>
     </div>

@@ -6,6 +6,7 @@ import { QuickSearch, SearchButton, openQuickSearch } from "./QuickSearch";
 import { ThemeToggle } from "./ThemeToggle";
 import { ChallengeCenter } from "./ChallengeCenter";
 import { useSettings } from "../lib/settings";
+import { useStakes } from "../lib/stakesOpen";
 import { useEffect, useState } from "react";
 
 export type PoleId = "jouer" | "mises" | "progresser" | "amis" | "moi";
@@ -57,16 +58,31 @@ export function SiteNav({ active }: { active?: string }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   const tone = (p: Pole, on: boolean) => (on ? (p.gold ? "text-gold" : "text-neon") : "text-muted");
+  // « Mises » reste visible, en or et en surbrillance, mais ne s'ouvre que quand l'administrateur organise un tournoi à mises
+  const stakes = useStakes();
+  const locked = (p: Pole) => p.id === "mises" && !stakes?.open;
+  const [tip, setTip] = useState(false);
+  useEffect(() => { if (!tip) return; const t = setTimeout(() => setTip(false), 4500); return () => clearTimeout(t); }, [tip]);
+  const glow = "[text-shadow:0_0_10px_currentColor]";
   return (
     <nav aria-label="Navigation" className="mx-auto max-w-[1400px] px-2 pb-2 sm:px-3 lg:px-6">
       {/* téléphone : les cinq pôles, fixés en bas */}
       <ul className={`fixed inset-x-0 bottom-0 z-[80] flex border-t border-line bg-ink/95 pb-[env(safe-area-inset-bottom)] backdrop-blur transition-transform duration-200 sm:hidden ${hidden ? "pointer-events-none translate-y-full" : ""}`} aria-label="Pôles">
         {POLES.map((p) => (
           <li key={p.id} className="flex-1">
-            <a href={p.href} aria-current={pole?.id === p.id ? "page" : undefined}
-              className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${tone(p, pole?.id === p.id)}`}>
-              <PoleIcon name={p.id} className="size-[22px]" />{p.short}
-            </a>
+            {locked(p) ? (
+              <button type="button" aria-disabled="true" onClick={() => setTip(true)} title="Ouvert seulement pendant un tournoi à mises organisé par ChessAurum"
+                className={`relative flex h-14 w-full cursor-not-allowed flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-gold ${glow}`}>
+                <PoleIcon name={p.id} className="size-[22px]" />{p.short}
+                <span aria-hidden className="absolute right-[calc(50%-20px)] top-1.5 text-[10px] [text-shadow:none]">🔒</span>
+              </button>
+            ) : (
+              <a href={p.href} aria-current={pole?.id === p.id ? "page" : undefined}
+                className={`relative flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${p.id === "mises" ? `text-gold ${glow}` : tone(p, pole?.id === p.id)}`}>
+                <PoleIcon name={p.id} className="size-[22px]" />{p.short}
+                {p.id === "mises" && <span aria-label="tournoi à mises ouvert" className="absolute right-[calc(50%-18px)] top-2 size-2 animate-pulse rounded-full bg-gold" />}
+              </a>
+            )}
           </li>
         ))}
       </ul>
@@ -75,11 +91,20 @@ export function SiteNav({ active }: { active?: string }) {
         <ul className="flex gap-1" aria-label="Pôles">
           {POLES.map((p) => {
             const on = pole?.id === p.id;
+            if (locked(p)) return (
+              <li key={p.id}>
+                <button type="button" aria-disabled="true" onClick={() => setTip(true)} title="Ouvert seulement pendant un tournoi à mises organisé par ChessAurum"
+                  className={`flex cursor-not-allowed items-center gap-1.5 whitespace-nowrap rounded-lg bg-gold/[.07] px-3 py-1.5 text-sm font-semibold text-gold ring-1 ring-gold/40 ${glow}`}>
+                  <PoleIcon name={p.id} className="size-[18px]" />{p.label}<span aria-hidden className="text-xs [text-shadow:none]">🔒</span>
+                </button>
+              </li>
+            );
             return (
               <li key={p.id}>
                 <a href={p.href} aria-current={on ? "page" : undefined}
                   className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold ${on ? `bg-surface-2 ring-1 ${p.gold ? "text-gold ring-gold/50" : "text-text ring-neon/40"}` : `hover:bg-surface-2 ${p.gold ? "text-gold/80 hover:text-gold" : "text-muted hover:text-text"}`}`}>
                   <PoleIcon name={p.id} className="size-[18px]" />{p.label}
+                  {p.id === "mises" && <span aria-label="tournoi à mises ouvert" className="size-2 animate-pulse rounded-full bg-gold" />}
                 </a>
               </li>
             );
@@ -101,6 +126,11 @@ export function SiteNav({ active }: { active?: string }) {
             );
           })}
         </ul>
+      )}
+      {tip && (
+        <p role="status" className="fixed inset-x-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-[90] mx-auto max-w-md rounded-xl border border-gold/50 bg-ink/95 px-4 py-3 text-sm shadow-2xl backdrop-blur sm:bottom-auto sm:top-16">
+          <b className="text-gold">🔒 Mises fermées pour l&apos;instant.</b> L&apos;onglet s&apos;ouvre quand ChessAurum organise un tournoi à mises : il s&apos;allume alors, avec un point doré.
+        </p>
       )}
       <ChallengeCenter />
       <InstallBanner />

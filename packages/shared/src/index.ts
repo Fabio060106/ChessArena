@@ -364,6 +364,10 @@ export interface TournamentsPageResponse {
   finished: TournamentCard[];
   /** classement du mois des tournois officiels (même barème que les clubs) */
   officialSeason?: ClubSeason;
+  /** un administrateur organise un tournoi à mises (inscriptions ouvertes ou en cours) : l'onglet « Mises » est ouvert */
+  stakesOpen?: boolean;
+  /** les tournois à mises de l'administrateur */
+  stakesIds?: string[];
 }
 
 /** Un tournoi dans l'historique d'un joueur (profil). */

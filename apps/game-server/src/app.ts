@@ -1412,8 +1412,9 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
           .then((r) => r && console.log(`[relay] Championnat du monde ajouté (${r.id})`))
           .catch((e) => console.error("[relay] ajout par défaut", e));
       }
-      // tournois officiels (Arena du soir, Grand Suisse du dimanche…), sauf OFFICIAL_TOURNAMENTS=0 et en test
-      if (process.env.NODE_ENV !== "test" && process.env.OFFICIAL_TOURNAMENTS !== "0") stopOfficial = tournaments.startOfficial();
+      // tournois officiels programmés (Suisse du soir, Grand Suisse du dimanche…) : seulement avec OFFICIAL_TOURNAMENTS=1.
+      // Par défaut, les tournois à mises sont ceux que l'administrateur organise lui-même (l'onglet « Mises » s'ouvre alors).
+      if (process.env.NODE_ENV !== "test" && process.env.OFFICIAL_TOURNAMENTS === "1") stopOfficial = tournaments.startOfficial();
       if (enforcer && redis) verdictWorker = enforcer.startWorker(redis, cfg.queuePrefix);
       if (analyser) { analyser.start(); console.log(`[analyse] anti-triche intégré actif (profondeur ${cfg.analysisDepth})`); }
       else if (analysisQueue) console.log("[analyse] parties mises en file ; analyseur intégré inactif (ANALYSIS_MODE=inprocess pour l'activer)");

@@ -1,6 +1,8 @@
 "use client";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { sound } from "../lib/sound";
+import { NavIcon } from "./PoleIcon";
+import { RewindCtx, useRewind, type Pos } from "./Rewind";
 
 /**
  * L'écran d'entraînement : un grand échiquier, rien d'autre. En haut, une fine barre de progression, la croix pour
@@ -24,7 +26,11 @@ export function CoachBar({ children }: { children: ReactNode }) {
 /** Une touche tapée dans un champ (pense-bête…) n'est pas un raccourci. */
 export const typing = (e: KeyboardEvent) => { const el = e.target as HTMLElement | null; return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable); };
 
-export function FocusShell({ progress, onExit, board, controls, panel, side, overlay, flash, errors = 0, flashKey, hint, onHint, keys = [], wide = false }: {
+export function FocusShell({ progress, onExit, board, controls, panel, side, overlay, flash, errors = 0, flashKey, hint, onHint, keys = [], wide = false, rewind = true, before }: {
+  /** revenir en arrière dans les coups montrés (← →) ; false quand l'exercice a déjà sa propre navigation */
+  rewind?: boolean;
+  /** les positions qui précèdent l'exercice (le début de la partie), pour les parcourir aussi */
+  before?: readonly Pos[];
   /** deux échiquiers côte à côte (empilés en portrait) */
   wide?: boolean;
   /** raccourcis propres à cet exercice, affichés avec les raccourcis communs (⌨) */
@@ -52,6 +58,24 @@ export function FocusShell({ progress, onExit, board, controls, panel, side, ove
   flashKey?: number;
 }) {
   const coach = useContext(CoachNote);
+  const rw = useRewind(rewind && !wide, before);
+  const canBack = rw.api !== null && rw.hist.length > 1;
+  // ← → parcourent les coups (avant les raccourcis de l'exercice) ; → et Fin ne servent qu'en remontant le temps
+  useEffect(() => {
+    if (!rw.api) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (typing(e) || e.ctrlKey || e.metaKey || e.altKey || rw.hist.length < 2) return;
+      let used = true;
+      if (e.key === "ArrowLeft") rw.go(rw.at - 1);
+      else if (e.key === "ArrowUp" || e.key === "Home") rw.go(0);
+      else if (rw.viewing && e.key === "ArrowRight") rw.go(rw.at + 1);
+      else if (rw.viewing && (e.key === "ArrowDown" || e.key === "End" || e.key === "Escape")) rw.live();
+      else used = false;
+      if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [rw]);
   const [info, setInfoState] = useState(false);
   const [full, setFull] = useState(false);
   useEffect(() => { try { setInfoState(localStorage.getItem("arena.focusInfo") === "1"); } catch { /* rien */ } }, []);
@@ -82,7 +106,7 @@ export function FocusShell({ progress, onExit, board, controls, panel, side, ove
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }); // eslint-disable-line react-hooks/exhaustive-deps
-  const allKeys: ReadonlyArray<readonly [string, string]> = [...keys, ...(panel ? [["I", "infos de la ligne"] as const] : []), ["F", "plein écran"], ["Échap", "quitter"]];
+  const allKeys: ReadonlyArray<readonly [string, string]> = [...keys, ...(rw.api ? [["← →", "revenir en arrière, avancer"] as const, ["Début / Fin", "premier coup, position actuelle"] as const] : []), ...(panel ? [["I", "infos de la ligne"] as const] : []), ["F", "plein écran"], ["Échap", "quitter"]];
   const ring = flash === "bad" ? "ring-4 ring-danger/70" : flash === "ok" ? "ring-4 ring-win/70" : "ring-0";
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label="Entraînement" onPointerDown={() => sound.unlock()} onKeyDown={() => sound.unlock()}>
@@ -109,9 +133,9 @@ export function FocusShell({ progress, onExit, board, controls, panel, side, ove
       {coach ? <CoachBar>{coach}</CoachBar> : null}
       <div className="flex min-h-0 flex-1 items-center justify-center gap-4 px-3">
         <div className={`relative min-w-0 ${wide ? "w-[min(100%,calc(2*(100dvh_-_160px)))] portrait:w-[min(100%,calc((100dvh_-_200px)/2))]" : side ? "w-[min(100%,calc(60dvh_-_100px))] lg:w-[min(100%,calc(100dvh_-_120px))]" : coach ? "w-[min(100%,calc(100dvh_-_176px))]" : "w-[min(100%,calc(100dvh_-_120px))]"}`}>
-          <div key={flash === "bad" ? `bad-${flashKey ?? 0}` : "ok"} className={`rounded-md transition-shadow duration-300 ${ring} ${flash === "bad" ? "animate-[arena-shake_.45s_ease-in-out]" : ""}`}>{board}</div>
-          {overlay && <div className="absolute inset-0 z-10 grid place-items-center bg-ink/60 p-4 backdrop-blur-[2px]">{overlay}</div>}
-          {hint && !overlay && (
+          <div key={flash === "bad" ? `bad-${flashKey ?? 0}` : "ok"} className={`rounded-md transition-shadow duration-300 ${rw.viewing ? "ring-4 ring-gold/60" : ring} ${flash === "bad" && !rw.viewing ? "animate-[arena-shake_.45s_ease-in-out]" : ""}`}><RewindCtx.Provider value={rw.api}>{board}</RewindCtx.Provider></div>
+          {overlay && !rw.viewing && <div className="absolute inset-0 z-10 grid place-items-center bg-ink/60 p-4 backdrop-blur-[2px]">{overlay}</div>}
+          {hint && !overlay && !rw.viewing && (
             <div role="status" className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-start gap-2 rounded-xl border border-neon/40 bg-ink/90 px-3 py-2 text-sm shadow-xl backdrop-blur">
               <span className="min-w-0 flex-1">{hint}</span>
               {onHint && <button type="button" onClick={onHint} aria-label="Fermer le conseil" className="pointer-events-auto shrink-0 text-muted hover:text-text">✕</button>}
@@ -124,7 +148,20 @@ export function FocusShell({ progress, onExit, board, controls, panel, side, ove
         )}
       </div>
       {side && <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-3 pt-2 lg:hidden" aria-label="Le cours">{side}</div>}
-      <div className="flex h-14 shrink-0 items-center justify-center gap-2 px-3 pb-[env(safe-area-inset-bottom)]">{controls}</div>
+      <div className="flex h-14 shrink-0 items-center justify-center gap-2 px-3 pb-[env(safe-area-inset-bottom)]">
+        {canBack && (
+          <span className="flex shrink-0 gap-1" aria-label="Parcourir les coups">
+            <button type="button" onClick={() => rw.go(rw.at - 1)} disabled={rw.at === 0} aria-label="Coup précédent" title="Coup précédent (←)" className="grid h-10 w-9 place-items-center rounded-lg bg-surface-2 text-muted hover:text-text disabled:opacity-30"><NavIcon to="prev" /></button>
+            <button type="button" onClick={() => rw.go(rw.at + 1)} disabled={!rw.viewing} aria-label="Coup suivant" title="Coup suivant (→)" className="grid h-10 w-9 place-items-center rounded-lg bg-surface-2 text-muted hover:text-text disabled:opacity-30"><NavIcon to="next" /></button>
+          </span>
+        )}
+        {rw.viewing ? (
+          <>
+            <span role="status" className="min-w-0 truncate text-sm"><b className="text-gold">Position passée</b> <span className="tabular text-muted">{rw.at + 1} / {rw.hist.length}</span></span>
+            <FocusBtn primary label="Revenir à la position actuelle (Fin)" onClick={rw.live}>Revenir au jeu ⏭</FocusBtn>
+          </>
+        ) : controls}
+      </div>
       {info && panel && (
         <div className="fixed inset-x-0 bottom-0 z-20 max-h-[45dvh] overflow-y-auto rounded-t-2xl border-t border-line bg-ink p-3 shadow-2xl lg:hidden">
           <div className="mb-2 flex justify-end"><button type="button" onClick={() => setInfo(false)} className="text-sm text-muted">Fermer ✕</button></div>

@@ -176,12 +176,14 @@ export default function TactiquePage() {
     const l = filter === "due" ? t.due : filter === "done" ? all.filter((c) => c.streak >= TACTIC_MASTERED) : all;
     return theme ? l.filter((c) => themeOf.get(c.key) === theme) : l;
   }, [t, filter, theme, themeOf]);
+  // la partie d'une position : pour remonter ses coups pendant l'exercice
+  const pgnOf = useCallback((id: string) => games?.find((g) => g.gameId === id)?.pgn, [games]);
 
   if (endTraining && doc) {
     return <main className="arena-app"><EndgameTrainer key={endTraining.map((x) => x.key).join(",")} items={endTraining} update={update} onDone={() => setEndTraining(null)} /></main>;
   }
   if (training && doc) {
-    return <main className="arena-app"><TacticTrainer key={training.map((x) => x.key).join(",")} items={training} update={update} onDone={() => setTraining(null)} /></main>;
+    return <main className="arena-app"><TacticTrainer key={training.map((x) => x.key).join(",")} items={training} update={update} pgnOf={pgnOf} onDone={() => setTraining(null)} /></main>;
   }
   const scanned = games && doc ? games.filter((g) => (doc.tscan ?? []).includes(g.gameId)).length : 0;
   return (

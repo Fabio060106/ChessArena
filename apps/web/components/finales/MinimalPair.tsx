@@ -99,7 +99,7 @@ export function MinimalPair({ fen, name, rule, onResult, onDone, onNext }: {
   );
 
   return (
-    <FocusShell wide={status === "ready"} keys={[["A / B", "choisir une position"], ["Entrée", "suite"]]} progress={picked ? 1 : 0} onExit={onDone}
+    <FocusShell rewind={false} wide={status === "ready"} keys={[["A / B", "choisir une position"], ["Entrée", "suite"]]} progress={picked ? 1 : 0} onExit={onDone}
       errors={ok === false ? 1 : 0}
       board={board}
       overlay={status === "searching" ? (
