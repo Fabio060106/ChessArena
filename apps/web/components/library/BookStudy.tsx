@@ -2,10 +2,9 @@
 import { useEffect, useState } from "react";
 import { StaticBoard } from "../StaticBoard";
 import { DiagramPlayer } from "./DiagramPlayer";
-import { ExposeViewer } from "./Expose";
 import { CoachBar, typing } from "../FocusShell";
 import { ruleKey, type CourseRule, type Step } from "../../lib/bookCourse";
-import { lineOf, type Diagram } from "../../lib/library";
+import type { Diagram } from "../../lib/library";
 import type { CardProgress } from "../../lib/finales";
 
 const where = (d: Diagram) => [d.chapter, d.page ? `p. ${d.page}` : "", d.label].filter(Boolean).join(" · ");
@@ -25,26 +24,21 @@ export function BookStudy({ steps, bookTitle, diagramsOf, prog, onRecord, onExit
   onExit: (done: number) => void;
 }) {
   const [i, setI] = useState(0);
-  const [training, setTraining] = useState(false);
   const step = steps[i];
-  const next = () => { setTraining(false); if (i + 1 < steps.length) setI(i + 1); else onExit(steps.length); };
+  const next = () => { if (i + 1 < steps.length) setI(i + 1); else onExit(steps.length); };
   const quit = () => onExit(i);
   if (!step) return null;
   const progress = `${i + 1} / ${steps.length}`;
 
   if (step.kind === "intro") return <RuleIntro key={`i-${i}`} rule={step.rule} book={bookTitle(step.rule.main.book)} progress={progress}
-    then={steps[i + 1]?.kind === "learn" ? "Voir l'exposé" : steps[i + 1] ? "Continuer" : "Terminer"}
+    then={steps[i + 1]?.kind === "learn" ? "Comprendre l'exposé" : steps[i + 1] ? "Continuer" : "Terminer"}
     onOk={() => { onRecord(step.rule.key, true); next(); }} onQuit={quit} />;
 
   const d = step.diagram;
   const title = [bookTitle(d.book), where(d)].filter(Boolean).join(" · ");
   // pour « quelle règle ? » : seulement les propriétés déjà présentées (sinon on devinerait au hasard)
   const others = diagramsOf(d.book).filter((x) => x.id === d.id || (x.rule && prog?.[ruleKey(x.book, x.rule.trim())]));
-  if (step.kind === "learn" && !training) {
-    const tree = lineOf(d);
-    if (tree) return <ExposeViewer key={`v-${i}`} fen={d.fen} tree={tree} title={`${progress} · ${title}`} diagram={d} onDone={quit} onTrain={() => setTraining(true)} />;
-  }
-  const game = step.kind === "learn" ? "line" : step.game;
+  const game = step.kind === "learn" ? "learn" : step.game;
   return <DiagramPlayer key={`p-${i}`} diagram={d} bookTitle={bookTitle(d.book)} game={game} others={others.length >= 4 ? others : diagramsOf(d.book)}
     onResult={(ok) => onRecord(d.id, ok)} onDone={quit} onNext={next} />;
 }

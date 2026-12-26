@@ -24,7 +24,7 @@ export function CoachBar({ children }: { children: ReactNode }) {
 /** Une touche tapée dans un champ (pense-bête…) n'est pas un raccourci. */
 export const typing = (e: KeyboardEvent) => { const el = e.target as HTMLElement | null; return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable); };
 
-export function FocusShell({ progress, onExit, board, controls, panel, overlay, flash, errors = 0, flashKey, hint, onHint, keys = [], wide = false }: {
+export function FocusShell({ progress, onExit, board, controls, panel, side, overlay, flash, errors = 0, flashKey, hint, onHint, keys = [], wide = false }: {
   /** deux échiquiers côte à côte (empilés en portrait) */
   wide?: boolean;
   /** raccourcis propres à cet exercice, affichés avec les raccourcis communs (⌨) */
@@ -40,6 +40,8 @@ export function FocusShell({ progress, onExit, board, controls, panel, overlay, 
   controls?: ReactNode;
   /** infos de la ligne, sur demande */
   panel?: ReactNode;
+  /** colonne toujours visible (à droite sur grand écran, sous l'échiquier sur téléphone) : le fil d'un cours */
+  side?: ReactNode;
   /** au-dessus de l'échiquier (fin de séance…) */
   overlay?: ReactNode;
   /** retour visuel : bon coup, erreur */
@@ -106,7 +108,7 @@ export function FocusShell({ progress, onExit, board, controls, panel, overlay, 
       </div>
       {coach ? <CoachBar>{coach}</CoachBar> : null}
       <div className="flex min-h-0 flex-1 items-center justify-center gap-4 px-3">
-        <div className={`relative min-w-0 ${wide ? "w-[min(100%,calc(2*(100dvh_-_160px)))] portrait:w-[min(100%,calc((100dvh_-_200px)/2))]" : coach ? "w-[min(100%,calc(100dvh_-_176px))]" : "w-[min(100%,calc(100dvh_-_120px))]"}`}>
+        <div className={`relative min-w-0 ${wide ? "w-[min(100%,calc(2*(100dvh_-_160px)))] portrait:w-[min(100%,calc((100dvh_-_200px)/2))]" : side ? "w-[min(100%,calc(60dvh_-_100px))] lg:w-[min(100%,calc(100dvh_-_120px))]" : coach ? "w-[min(100%,calc(100dvh_-_176px))]" : "w-[min(100%,calc(100dvh_-_120px))]"}`}>
           <div key={flash === "bad" ? `bad-${flashKey ?? 0}` : "ok"} className={`rounded-md transition-shadow duration-300 ${ring} ${flash === "bad" ? "animate-[arena-shake_.45s_ease-in-out]" : ""}`}>{board}</div>
           {overlay && <div className="absolute inset-0 z-10 grid place-items-center bg-ink/60 p-4 backdrop-blur-[2px]">{overlay}</div>}
           {hint && !overlay && (
@@ -116,10 +118,12 @@ export function FocusShell({ progress, onExit, board, controls, panel, overlay, 
             </div>
           )}
         </div>
-        {info && panel && (
+        {side && <aside className="hidden max-h-full w-[400px] shrink-0 flex-col gap-3 overflow-y-auto py-2 lg:flex" aria-label="Le cours">{side}</aside>}
+        {info && panel && !side && (
           <aside className="hidden max-h-full w-[380px] shrink-0 flex-col gap-3 overflow-y-auto py-2 lg:flex" aria-label="Infos de la ligne">{panel}</aside>
         )}
       </div>
+      {side && <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-3 pt-2 lg:hidden" aria-label="Le cours">{side}</div>}
       <div className="flex h-14 shrink-0 items-center justify-center gap-2 px-3 pb-[env(safe-area-inset-bottom)]">{controls}</div>
       {info && panel && (
         <div className="fixed inset-x-0 bottom-0 z-20 max-h-[45dvh] overflow-y-auto rounded-t-2xl border-t border-line bg-ink p-3 shadow-2xl lg:hidden">

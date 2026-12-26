@@ -15,6 +15,11 @@ export interface LineNode {
   g?: string;
   /** commentaire après ce coup (pour la racine : l'idée de la position, avant le premier coup) */
   c?: string;
+  /**
+   * coup qui compte : le seul qui garde le résultat (gain ou nulle) d'après le moteur — noté $8 dans le PGN, pas
+   * affiché comme un signe du livre ; c'est sur ces coups qu'on fait réfléchir
+   */
+  o?: boolean;
 }
 
 const FR_TO_EN: Record<string, string> = { R: "K", D: "Q", T: "R", F: "B", C: "N" };
@@ -23,7 +28,7 @@ const FR_TO_EN: Record<string, string> = { R: "K", D: "Q", T: "R", F: "B", C: "N
 export const GLYPHS = ["!", "?", "!!", "??", "!?", "?!"] as const;
 const NAG: Record<string, string> = { "1": "!", "2": "?", "3": "!!", "4": "??", "5": "!?", "6": "?!" };
 
-type Tok = { t: "m"; s: string; g?: string } | { t: "(" } | { t: ")" } | { t: "c"; s: string };
+type Tok = { t: "m"; s: string; g?: string; o?: boolean } | { t: "(" } | { t: ")" } | { t: "c"; s: string };
 
 /** Le texte en jetons : coups (avec leur signe), parenthèses, commentaires ; numéros, évaluations et résultat ignorés. */
 function lex(text: string): Tok[] {
@@ -33,7 +38,12 @@ function lex(text: string): Tok[] {
     const w = m[0];
     if (m[1] !== undefined) { const c = m[1].replace(/\s+/g, " ").trim(); if (c) out.push({ t: "c", s: c }); continue; }
     if (w.startsWith(";")) continue;
-    if (m[2] !== undefined) { const g = NAG[m[2]], l = lastMove(); if (g && l && !l.g) l.g = g; continue; }
+    if (m[2] !== undefined) {
+      const g = NAG[m[2]], l = lastMove();
+      if (l && (m[2] === "7" || m[2] === "8")) l.o = true;      // coup forcé / seul coup
+      else if (g && l && !l.g) l.g = g;
+      continue;
+    }
     if (w === "(" || w === ")") { out.push({ t: w }); continue; }
     if (/^(1-0|0-1|1\/2-1\/2|½-½|\*)$/.test(w)) continue;
     let t = w.replace(/^\d+\.+/, "");          // « 12. », « 12... », collés ou non
@@ -122,6 +132,7 @@ export function parseLine(fen: string, text: string): ParseResult {
       let child = cur.node.k.find((n) => n.m === san);
       if (!child) { child = { m: san, k: [] }; cur.node.k.push(child); }
       if (x.t === "m" && x.g && !child.g) child.g = x.g;
+      if (x.t === "m" && x.o) child.o = true;
       count++;
       cur = { node: child, fen: c.fen(), prev: cur.node, prevFen: cur.fen };
     }
@@ -145,7 +156,7 @@ const note = (c: string) => `{${c.replace(/[{}]/g, "")}}`;
  */
 export function serialize(tree: LineNode, notes: "all" | "main" | "none" = "all"): string {
   const keep = (inVar: boolean) => notes === "all" || (notes === "main" && !inVar);
-  const mv = (x: LineNode, inVar: boolean) => [x.m + (x.g ?? ""), x.c && keep(inVar) ? note(x.c) : ""].filter(Boolean).join(" ");
+  const mv = (x: LineNode, inVar: boolean) => [x.m + (x.g ?? ""), x.o ? "$8" : "", x.c && keep(inVar) ? note(x.c) : ""].filter(Boolean).join(" ");
   const walk = (n: LineNode, inVar: boolean): string => {
     if (!n.k.length) return "";
     const [main, ...vars] = n.k;
@@ -208,6 +219,20 @@ export function trainLines(fen: string, tree: LineNode): TrainLine[] {
   };
   visit(tree, [], 0);
   return out;
+}
+
+/**
+ * Les coups sur lesquels on fait réfléchir (mode Comprendre) : ceux qui comptent (le seul coup qui garde le gain ou la
+ * nulle, $8), les coups « ! » et « !! » du livre, ceux que le livre explique, et le premier coup à jouer de la ligne.
+ * Les autres (plusieurs coups marchent, reprises évidentes) se jouent tout seuls.
+ */
+export function isQuestion(node: LineNode, firstOfLine: boolean): boolean {
+  return firstOfLine || !!node.o || node.g === "!" || node.g === "!!" || !!node.c;
+}
+
+/** Pour la révision : seulement les coups qui comptent, les « ! » et « !! » du livre, et le premier coup de la ligne. */
+export function isReviewQuestion(node: LineNode, firstOfLine: boolean): boolean {
+  return firstOfLine || !!node.o || node.g === "!" || node.g === "!!";
 }
 
 /** Nœud au bout d'un chemin (indices des suites choisies). */

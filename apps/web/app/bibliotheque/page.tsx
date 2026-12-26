@@ -26,7 +26,7 @@ const GAME_LABEL: Record<Game, string> = { rule: "📜 Quelle règle ?", line: "
 const SHORT: Record<string, string> = { w: "1-0", draw: "½-½", b: "0-1" };
 
 type Draft = { id?: string; fen: string; chapter: string; page: string; label: string; note: string; rule: string; key: boolean; line: string };
-type Play = { game: Game | "view"; diagram: Diagram } | null;
+type Play = { game: Game | "view" | "learn"; diagram: Diagram } | null;
 
 /**
  * Ma bibliothèque : tu recopies les diagrammes de tes livres (la position, pas le texte), la forge en tire les
@@ -215,7 +215,7 @@ export default function BibliothequePage() {
       return tree ? (
         <main className="arena-app">
           <ExposeViewer fen={diagram.fen} tree={tree} title={[book.title, diagram.page ? `p. ${diagram.page}` : "", diagram.label ?? ""].filter(Boolean).join(" · ")} diagram={diagram}
-            onDone={() => setPlay(null)} onTrain={() => setPlay({ game: "line", diagram })} />
+            onDone={() => setPlay(null)} onTrain={() => setPlay({ game: "line", diagram })} onLearn={() => setPlay({ game: "learn", diagram })} />
         </main>
       ) : null;
     }
@@ -498,6 +498,12 @@ export default function BibliothequePage() {
                     <li>{f.pair ? <>Paire minimale : <b>{tweakLabel(f.pair.tweak)}</b> → {OUTCOME_LABEL[f.pair.outcome].toLowerCase()}</> : "Pas de paire minimale nette autour de cette position."}</li>
                   </ul>
                 </details>
+              )}
+              {lineOf(openD) && (
+                <button type="button" onClick={() => { setOpen(null); setPlay({ game: "learn", diagram: openD }); }}
+                  className="neon-btn flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm">
+                  <span><b>🎓 Comprendre l&apos;exposé</b><span className="block text-xs opacity-80">Tu réfléchis sur les coups qui comptent, avec indices ; le livre t&apos;explique le reste, variantes comprises</span></span><span aria-hidden>→</span>
+                </button>
               )}
               {lineOf(openD) && (
                 <button type="button" onClick={() => { setOpen(null); setPlay({ game: "view", diagram: openD }); }}

@@ -2,11 +2,10 @@
 import { useRef, useState } from "react";
 import { CoachNote } from "../FocusShell";
 import { DiagramPlayer } from "./DiagramPlayer";
-import { ExposeViewer } from "./Expose";
 import { RuleIntro } from "./BookStudy";
 import { ruleKey, type CourseSection } from "../../lib/bookCourse";
 import { coachNext, coachReact, freshToday, FRESH_PER_DAY, newMemory, shown, type CoachMemory, type CoachStep } from "../../lib/coach";
-import { lineOf, type Diagram } from "../../lib/library";
+import type { Diagram } from "../../lib/library";
 import type { CardProgress } from "../../lib/finales";
 
 const where = (d: Diagram) => [d.chapter, d.page ? `p. ${d.page}` : "", d.label].filter(Boolean).join(" · ");
@@ -28,13 +27,12 @@ export function CoachSession({ sections, bookTitle, diagramsOf, prog, onRecord, 
   const [cur, setCur] = useState<CoachStep | null>(() => coachNext(sections, prog, Date.now(), newMemory()));
   const [queue, setQueue] = useState<CoachStep[]>(() => cur?.then ?? []);
   const [react, setReact] = useState<string | null>(null);
-  const [training, setTraining] = useState(false);
   const [ended, setEnded] = useState<"done" | "pause" | null>(cur ? null : "done");
   const answered = useRef(false);
   const [n, setN] = useState(0);
 
   const advance = (m: CoachMemory) => {
-    setReact(null); setTraining(false); answered.current = false; setN((x) => x + 1);
+    setReact(null); answered.current = false; setN((x) => x + 1);
     if (queue.length) { setCur(queue[0]!); setQueue(queue.slice(1)); return; }
     const next = coachNext(sections, prog, Date.now(), m);
     if (next) { setCur(next); setQueue(next.then ?? []); } else setEnded("done");
@@ -47,7 +45,7 @@ export function CoachSession({ sections, bookTitle, diagramsOf, prog, onRecord, 
   const step = cur.step;
   if (step.kind === "intro") {
     return <RuleIntro key={`i-${n}`} rule={step.rule} book={bookTitle} progress="" coach={cur.why}
-      then={queue[0]?.step.kind === "learn" ? "Voir l'exposé" : "Continuer"}
+      then={queue[0]?.step.kind === "learn" ? "Comprendre l'exposé" : "Continuer"}
       onOk={() => { onRecord(step.rule.key, true); const m = { ...mem, fresh: mem.fresh + 1, done: [...mem.done, { id: step.rule.key, ok: null }] }; setMem(m); advance(m); }}
       onQuit={() => setEnded("pause")} />;
   }
@@ -68,11 +66,7 @@ export function CoachSession({ sections, bookTitle, diagramsOf, prog, onRecord, 
   // s'arrêter après avoir répondu : à la reprise, on passe à la suite
   const pause = () => { if (answered.current) advance(mem); setEnded((e) => (e === "done" ? "done" : "pause")); };
 
-  if (step.kind === "learn" && !training) {
-    const tree = lineOf(d);
-    if (tree) return <CoachNote.Provider value={note}><ExposeViewer key={`v-${n}`} fen={d.fen} tree={tree} title={title} diagram={d} onDone={() => setEnded("pause")} onTrain={() => setTraining(true)} /></CoachNote.Provider>;
-  }
-  const game = step.kind === "learn" ? "line" : step.game;
+  const game = step.kind === "learn" ? "learn" : step.game;
   // pour « quelle règle ? » : seulement les idées déjà présentées
   const book = diagramsOf();
   const others = book.filter((x) => x.id === real.id || (x.rule && prog?.[ruleKey(x.book, x.rule.trim())]));

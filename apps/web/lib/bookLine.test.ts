@@ -122,3 +122,15 @@ describe("signes et commentaires du livre", () => {
     expect(serialize(r.tree)).toBe("Rd4 Ra1 Kc7 Rc1+! Kb6!");
   });
 });
+
+describe("coups qui comptent ($8)", () => {
+  it("lus, gardés et réécrits, sans devenir un signe du livre", () => {
+    const fen = "1k6/8/1K6/1P6/8/8/8/8 w - - 0 1";
+    const r = parseLine(fen, "1. Ka6! $8 Ka8 2. b6 $8 {seul coup} Kb8");
+    if ("error" in r) throw new Error(r.error);
+    const [a] = r.tree.k; const b6 = a!.k[0]!.k[0]!;
+    expect([a!.g, a!.o, b6.g, b6.o, b6.c]).toEqual(["!", true, undefined, true, "seul coup"]);
+    expect(serialize(r.tree)).toBe("Ka6! $8 Ka8 b6 $8 {seul coup} Kb8");
+    expect(serialize(r.tree, "none")).toBe("Ka6! $8 Ka8 b6 $8 Kb8");
+  });
+});

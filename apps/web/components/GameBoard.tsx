@@ -337,7 +337,7 @@ function Arrows({ arrows, orientation }: { arrows: NonNullable<Props["arrows"]>;
           [x1! + nx * w / 2, y1! + ny * w / 2], [bx + nx * w / 2, by + ny * w / 2], [bx + nx * head * 0.55, by + ny * head * 0.55],
           [x2!, y2!], [bx - nx * head * 0.55, by - ny * head * 0.55], [bx - nx * w / 2, by - ny * w / 2], [x1! - nx * w / 2, y1! - ny * w / 2],
         ].map(([x, y]) => `${x!.toFixed(3)},${y!.toFixed(3)}`).join(" ");
-        return <polygon key={i} points={pts} fill={color} opacity={0.78} />;
+        return <polygon key={i} points={pts} fill={color} opacity={0.78} data-move={`${from}-${to}`} />;
       })}
     </svg>
   );

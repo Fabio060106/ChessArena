@@ -147,7 +147,7 @@ export function coachNext(sections: readonly CourseSection[], prog: Record<strin
     if (r) {
       const firsts = [r.main, ...r.diagrams.filter((d) => d.key && d !== r.main)].filter((d, i, a) => a.indexOf(d) === i && !p(d) && playable(d)).slice(0, 2);
       const then: CoachStep[] = firsts.map((d) => lineOf(d)
-        ? { step: { kind: "learn", diagram: d }, why: "Regarde l'exposé coup par coup, puis rejoue-le de mémoire." }
+        ? { step: { kind: "learn", diagram: d }, why: "Comprends l'exposé : tu réfléchis sur les coups qui comptent, le livre t'explique le reste." }
         : { step: practice(d, undefined) ?? { kind: "play", diagram: d, game: "rule" }, why: `Une position qui illustre « ${nameOf(r)} ».` });
       return { step: { kind: "intro", rule: r }, why: `Nouvelle idée : « ${nameOf(r)} ». Lis-la, puis je te montre comment le livre l'applique.`, then };
     }
