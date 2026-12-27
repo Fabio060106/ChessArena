@@ -121,6 +121,12 @@ describe("import d'un PGN de diagrammes", () => {
     expect(plan.dup).toHaveLength(2);
     expect(plan.bad).toHaveLength(1);
   });
+  it("une propriété longue (cas, exceptions, plan) arrive entière", () => {
+    const rule = "Tour contre pion : " + "le roi fort coupe le roi faible et la tour se place derrière le pion. ".repeat(14);
+    const [it0] = parseDiagramPgn(`[Diagramme "9-1"]\n[Regle "${rule}"]\n[FEN "8/8/8/4k3/8/8/4P3/4K2R w - - 0 1"]\n\n*\n`);
+    expect(rule.length).toBeGreaterThan(900);
+    expect(it0!.rule).toBe(rule.trim());
+  });
 });
 
 describe("les règles du livre", () => {

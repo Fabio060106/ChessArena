@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bookCourse, ruleKey } from "./bookCourse";
-import { coachBrief, coachNext, coachReact, mirrorFen, mirrorLine, newMemory, shown, type CoachStep } from "./coach";
+import { coachBrief, coachNext, coachReact, mirrorComment, mirrorFen, mirrorLine, newMemory, shown, type CoachStep } from "./coach";
 import { reviewCard, type CardProgress } from "./finales";
 import type { Diagram } from "./library";
 
@@ -24,6 +24,11 @@ describe("le coach", () => {
     expect(mirrorFen(KPK)).toBe("8/4k3/8/4K3/4P3/8/8/8 w - - 0 1");
     expect(mirrorFen("r3k3/8/8/8/8/8/8/4K3 w q - 0 1")).toBeNull();
     expect(mirrorLine("1. Kc5 (1. Ke5 Ke7) 1... Kd7 2. exd5 *")).toBe("1. Kf5 (1. Kd5 Kd7) 1... Ke7 2. dxe5 *");
+    // les commentaires restent du français lisible : seules les cases, les coups et les colonnes nommées se retournent
+    expect(mirrorLine("1. d7 {la tour a besoin de e1 ; voir 13-10, 5...Te1 6 Dc8+.} 1... Kg8 *"))
+      .toBe("1. e7 {la tour a besoin de d1 ; voir 13-10, 5...Td1 6 Df8+.} 1... Kb8 *");
+    expect(mirrorComment("le pion a file à dame, le pion a franchi la ligne médiane")).toBe("le pion h file à dame, le pion a franchi la ligne médiane");
+    expect(mirrorComment("les pions h et c, la colonne d, l'aile dame")).toBe("les pions a et f, la colonne e, l'aile roi");
     const m = shown(book[0]!, true);
     expect([m.id, m.fen, m.line]).toEqual(["1", mirrorFen(KPK), "1. Kf5 Kf7"]);
   });

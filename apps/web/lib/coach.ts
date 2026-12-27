@@ -57,8 +57,27 @@ export function mirrorFen(fen: string): string | null {
   return [rows.join("/"), side, "-", ep === "-" ? "-" : flipFile(ep[0]!) + ep.slice(1), half, full].join(" ");
 }
 
-/** les coups d'un exposé retournés de la même façon (les colonnes sont les seules minuscules a à h du SAN) */
-export const mirrorLine = (line: string) => line.replace(/[a-h]/g, flipFile);
+const flipFiles = (s: string) => s.replace(/[a-h]/g, flipFile);
+const NOT_WORD = "(?![A-Za-zÀ-ÿ'’\\d])";
+/** coup ou case dans un commentaire (figurines anglaises ou françaises) : « Te1 », « 6 Dc8+ », « cxd5 », « en h8 » */
+const SAN_IN_TEXT = new RegExp(`(?<![A-Za-zÀ-ÿ'’\\d])[KQRBNDTFC]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBNDTFC])?${NOT_WORD}`, "g");
+/** « pion h », « colonnes c et f » ; « le pion a franchi… » est le verbe avoir, pas la colonne a */
+const FILE_IN_TEXT = new RegExp(`(?<![A-Za-zÀ-ÿ])(pions?|colonnes?)(\\s+)([a-h](?:\\s*(?:,|et|ou)\\s*[a-h]${NOT_WORD})*)${NOT_WORD}(\\s+[a-zà-ÿ]+)?`, "g");
+const HAS = /^\s+(franchi|rattrapé|quitté|fini|atteint|avancé|gagné|perdu|été|pu|dû|besoin|deux|trois|dans|déjà|encore|toujours|plus|le|la|les|un|une|du|des|son|sa|ses)$/;
+
+/** un commentaire retourné : les cases, les coups, les colonnes nommées et les ailes ; le reste du français ne bouge pas */
+export function mirrorComment(text: string): string {
+  return text
+    .replace(SAN_IN_TEXT, flipFiles)
+    .replace(FILE_IN_TEXT, (all, word: string, sp: string, files: string, next?: string) =>
+      files === "a" && next && HAS.test(next) ? all : `${word}${sp}${files.replace(/(?<![A-Za-zÀ-ÿ])[a-h](?![A-Za-zÀ-ÿ])/g, flipFile)}${next ?? ""}`)
+    .replace(/(aile|côté|flanc)(s?)([- ])(dame|roi)/gi, (_m, w: string, pl: string, sep: string, side: string) =>
+      `${w}${pl}${sep}${side.toLowerCase() === "dame" ? (side[0] === "D" ? "Roi" : "roi") : (side[0] === "R" ? "Dame" : "dame")}`);
+}
+
+/** les coups d'un exposé retournés de la même façon (hors commentaires, les colonnes sont les seules minuscules a à h
+ * du SAN) ; dans les commentaires, seules les cases, les coups et les colonnes nommées changent */
+export const mirrorLine = (line: string) => line.split(/(\{[^}]*\})/).map((part) => (part.startsWith("{") ? mirrorComment(part) : flipFiles(part))).join("");
 
 /** le diagramme tel que le coach le montre (retourné ou non) ; la progression reste celle du diagramme */
 export function shown(d: Diagram, mirror?: boolean): Diagram {

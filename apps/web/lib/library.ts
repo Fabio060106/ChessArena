@@ -11,6 +11,9 @@ import type { TbCategory } from "./tablebase";
 
 export interface Book { id: string; title: string; created: string; updated: string }
 
+/** longueur maximale d'une règle : les propriétés d'un manuel (cas, exceptions, plan) dépassent souvent 600 signes */
+export const RULE_MAX = 1500;
+
 export interface Forged {
   at: string;
   source: "tables" | "moteur";
@@ -251,7 +254,7 @@ export function parseDiagramPgn(text: string): ImportedDiagram[] {
     }
     out.push({
       fen, ...(chapter ? { chapter } : {}), ...(tags.page ? { page: tags.page } : {}), ...(label ? { label } : {}),
-      ...(tags.essentiel === "1" ? { key: true } : {}), ...(tags.regle || tags["règle"] ? { rule: (tags.regle || tags["règle"])!.slice(0, 600) } : {}), ...(line ? { line } : {}), ...(lineProblem ? { lineProblem } : {}), ...(problem ? { problem } : {}),
+      ...(tags.essentiel === "1" ? { key: true } : {}), ...(tags.regle || tags["règle"] ? { rule: (tags.regle || tags["règle"])!.slice(0, RULE_MAX) } : {}), ...(line ? { line } : {}), ...(lineProblem ? { lineProblem } : {}), ...(problem ? { problem } : {}),
     });
   }
   return out;

@@ -235,7 +235,7 @@ export function LineTrainer({ fen, tree, title, onResult, onDone, onNext, diagra
       ) : wrong ? (
         <span className="min-w-0 truncate text-sm"><b className="text-danger"><San san={wrong.tried} /></b> → le livre joue <b className="text-win"><San san={sans[ply]!} /><Glyph g={nodes[ply]?.g} /></b> <span className="text-muted">(joue-le)</span></span>
       ) : note !== null ? (
-        <span className="line-clamp-2 min-w-0 max-w-xl text-xs" aria-live="polite"><b className="mr-1"><San san={sans[note]!} /><Glyph g={nodes[note]!.g} /></b>{nodes[note]!.c}</span>
+        <span className="line-clamp-2 min-w-0 max-w-xl text-xs" aria-live="polite">{myTurn && <b className="mr-1.5 text-neon">{where[0]!.toUpperCase() + where.slice(1)} · à toi, avec {sideName(me)} ·</b>}<b className="mr-1"><San san={sans[note]!} /><Glyph g={nodes[note]!.g} /></b>{nodes[note]!.c}</span>
       ) : (
         <span className="min-w-0 truncate text-xs text-muted"><b className="text-text">{where}</b> · {myTurn ? `à toi, avec ${sideName(me)}` : li > 0 && ply === line?.start ? "l'écart du livre…" : sideAt(ply) === me ? "coup joué pour toi…" : "l'adversaire répond…"}</span>
       )}

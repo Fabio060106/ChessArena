@@ -13,6 +13,6 @@ export async function GET(req: NextRequest) {
 /** Enregistre le répertoire (coups choisis, exercices, analyses en cache). */
 export async function PUT(req: NextRequest) {
   const body = await req.text();
-  if (body.length > 1_100_000) return NextResponse.json({ error: "trop volumineux" }, { status: 413 });
+  if (body.length > 4_300_000) return NextResponse.json({ error: "trop volumineux" }, { status: 413 });
   return proxyToGameServer(req, "/account/repertoire", { method: "PUT", body });
 }

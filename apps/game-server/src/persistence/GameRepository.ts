@@ -80,8 +80,9 @@ const HIDDEN_STATES = ["suspended", "closed"];
 /** points de la courbe d'Elo renvoyés par cadence */
 const HISTORY_POINTS = 200;
 
-/** Taille maximale du document de répertoire (octets JSON). */
-export const REPERTOIRE_MAX_BYTES = 1_048_576;
+/** Taille maximale du document de répertoire (octets JSON) : il porte aussi les livres (un manuel de finales
+ * complet, ses règles, ses variantes et la progression dépassent 1 Mo). */
+export const REPERTOIRE_MAX_BYTES = 4_194_304;
 /** bases d'ouvertures créées par le joueur (répertoires importés avec leurs variantes) */
 export const BASES_MAX_BYTES = 4_194_304;
 export const SETTINGS_MAX_BYTES = 4_096;

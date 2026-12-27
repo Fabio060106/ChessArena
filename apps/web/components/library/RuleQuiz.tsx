@@ -3,6 +3,15 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { CoachBar, CoachNote, typing } from "../FocusShell";
 import { StaticBoard } from "../StaticBoard";
 import { sound } from "../../lib/sound";
+import { ruleTitle } from "../../lib/bookCourse";
+
+/** une propriété en une ligne pour le choix : son nom et sa première phrase (la règle entière vient après la réponse) */
+export function ruleBrief(rule: string): { title: string | null; text: string } {
+  const { title, body } = ruleTitle(rule);
+  const m = body.match(/^.*?[.;!?](?=\s|$)/);
+  const first = m ? m[0] : body;
+  return { title, text: first.length < body.trim().length - 1 ? `${first.replace(/[.;]$/, "")} …` : body };
+}
 
 /**
  * La règle du livre, à savoir par cœur. Avec d'autres règles du même livre : « quelle règle s'applique ici ? »
@@ -58,7 +67,7 @@ export function RuleQuiz({ fen, title, rule, choices, onResult, onDone, onNext }
                   <li key={i}>
                     <button type="button" onClick={() => pick(i)} disabled={picked !== null}
                       className={`flex w-full gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-3 text-left text-sm ${state}`}>
-                      <span className="tabular shrink-0 font-semibold text-muted">{i + 1}</span><span className="min-w-0">{c}</span>
+                      <span className="tabular shrink-0 font-semibold text-muted">{i + 1}</span><span className="min-w-0">{(() => { const b = ruleBrief(c); return <>{b.title && <b className="font-semibold">{b.title} · </b>}{b.text}</>; })()}</span>
                     </button>
                   </li>
                 );
@@ -77,6 +86,7 @@ export function RuleQuiz({ fen, title, rule, choices, onResult, onDone, onNext }
               )}
             </>
           )}
+          {mcq && picked !== null && <p className="rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm leading-relaxed">{rule}</p>}
           {done && (
             <div className="flex flex-wrap items-center gap-3">
               <span className={`text-sm font-semibold ${ok === false ? "text-danger" : "text-win"}`}>{ok === false ? "✗ C'était la règle en vert" : "✓ Règle retenue"}</span>

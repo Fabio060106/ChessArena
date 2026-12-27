@@ -15,7 +15,7 @@ import { BookStudy } from "../../components/library/BookStudy";
 import { bookCourse, keyQueue, mastered, ruleState, type RuleState, type Step } from "../../lib/bookCourse";
 import { coachBrief } from "../../lib/coach";
 import { CoachSession } from "../../components/library/CoachSession";
-import { diagramsOf, fitLine, lineOf, forgeDiagram, gamesOf, importPlan, newId, parseDiagramPgn, positionProblem, reviewQueue, type Book, type Diagram, type Game, type ImportedDiagram } from "../../lib/library";
+import { diagramsOf, fitLine, lineOf, forgeDiagram, gamesOf, importPlan, newId, parseDiagramPgn, positionProblem, reviewQueue, RULE_MAX, type Book, type Diagram, type Game, type ImportedDiagram } from "../../lib/library";
 import { makeOracle } from "../../lib/oracle";
 import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
 import { afterSave, saveRepertoire } from "../../lib/repertoireSync";
@@ -44,6 +44,8 @@ export default function BibliothequePage() {
   const [play, setPlay] = useState<Play>(null);
   const [forging, setForging] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** le dernier enregistrement a échoué : on le dit, sinon on croit sa progression gardée */
+  const [unsaved, setUnsaved] = useState<null | "lourd" | "réseau">(null);
   const [study, setStudy] = useState<Step[] | null>(null);
   const [coaching, setCoaching] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -74,7 +76,7 @@ export default function BibliothequePage() {
     const t = setTimeout(() => {
       dirty.current = false;
       const snap = doc;
-      void saveRepertoire(snap, base.current).then((r) => { if (!r.ok) { dirty.current = true; return; } base.current = r.saved; setDoc((cur) => afterSave(cur, snap, r.saved)); });
+      void saveRepertoire(snap, base.current).then((r) => { if (!r.ok) { dirty.current = true; setUnsaved(r.status === 413 ? "lourd" : "réseau"); return; } setUnsaved(null); base.current = r.saved; setDoc((cur) => afterSave(cur, snap, r.saved)); });
     }, 800);
     return () => clearTimeout(t);
   }, [doc]);
@@ -142,7 +144,7 @@ export default function BibliothequePage() {
       id, book: book.id, fen: draft.fen, created: prev?.created ?? at, updated: at,
       ...(draft.chapter.trim() ? { chapter: draft.chapter.trim() } : {}), ...(draft.page.trim() ? { page: draft.page.trim() } : {}),
       ...(draft.label.trim() ? { label: draft.label.trim() } : {}), ...(draft.note.trim() ? { note: draft.note.trim() } : {}),
-      ...(draft.rule.trim() ? { rule: draft.rule.trim().slice(0, 600) } : {}),
+      ...(draft.rule.trim() ? { rule: draft.rule.trim().slice(0, RULE_MAX) } : {}),
       ...(draft.key ? { key: true } : {}),
       ...(draftLine && !("error" in draftLine) && draftLine.moves ? { line: fitLine(draftLine.tree) } : {}),
       // la position a changé : la forge recommence ; sinon on garde son travail
@@ -272,6 +274,7 @@ export default function BibliothequePage() {
             )}
           </div>
           {notice && <p role="status" className="mt-3 rounded-lg bg-win/10 px-3 py-2 text-sm text-win">{notice}</p>}
+          {unsaved && <p role="alert" className="mt-2 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{unsaved === "lourd" ? "Ta bibliothèque dépasse la place disponible : tes derniers changements ne sont pas enregistrés. Supprime un livre que tu n'utilises plus." : "Tes derniers changements ne sont pas encore enregistrés (serveur injoignable) : nouvel essai au prochain coup joué."}</p>}
           {err === "fail" ? <p className="mt-2 text-sm text-danger">Impossible de charger ta bibliothèque pour l&apos;instant.</p> : err ? <p className="mt-2 text-sm text-muted">{err}</p> : null}
         </section>
 
