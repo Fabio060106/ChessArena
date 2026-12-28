@@ -957,7 +957,11 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
       const b = await body(req, REPERTOIRE_MAX_BYTES + 1024);
       if (!b.data || typeof b.data !== "object" || Array.isArray(b.data)) throw new HttpError(400, "BAD_PAYLOAD");
       if (Buffer.byteLength(JSON.stringify(b.data)) > REPERTOIRE_MAX_BYTES) throw new HttpError(413, "TOO_LARGE");
-      send(200, await need(d.repo).saveRepertoire(claims.sub, b.data));
+      // la base plafonne aussi le document : un dépassement s'annonce comme tel, pas comme une panne
+      send(200, await need(d.repo).saveRepertoire(claims.sub, b.data).catch((e: { code?: string }) => {
+        if (e?.code === "23514") throw new HttpError(413, "TOO_LARGE");
+        throw e;
+      }));
       return true;
     }
 

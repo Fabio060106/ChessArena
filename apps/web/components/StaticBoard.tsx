@@ -29,7 +29,7 @@ export function StaticBoard({ fen, orientation = "w", arrows = [], marks = [], l
     );
   }
   return (
-    <div role="img" aria-label={label ?? "Échiquier"} style={{ ...vars, position: "relative", aspectRatio: "1", borderRadius: 6, overflow: "hidden" }}>
+    <div role="img" aria-label={label ?? "Échiquier"} style={{ ...vars, position: "relative", aspectRatio: "1", flexShrink: 0, borderRadius: 6, overflow: "hidden" }}>
       <PieceDefs />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(8,1fr)", gridTemplateRows: "repeat(8,1fr)", width: "100%", height: "100%" }}>{cells}</div>
       <svg viewBox="0 0 80 80" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }} aria-hidden>
