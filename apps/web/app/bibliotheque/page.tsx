@@ -15,7 +15,7 @@ import { BookStudy } from "../../components/library/BookStudy";
 import { bookCourse, keyQueue, mastered, ruleState, type RuleState, type Step } from "../../lib/bookCourse";
 import { coachBrief } from "../../lib/coach";
 import { CoachSession } from "../../components/library/CoachSession";
-import { diagramsOf, fitLine, lineOf, forgeDiagram, gamesOf, importPlan, newId, parseDiagramPgn, positionProblem, reviewQueue, RULE_MAX, type Book, type Diagram, type Game, type ImportedDiagram } from "../../lib/library";
+import { bookNote, diagramsOf, fitLine, lineOf, forgeDiagram, gamesOf, importPlan, newId, parseDiagramPgn, positionProblem, reviewQueue, RULE_MAX, type Book, type Diagram, type Game, type ImportedDiagram } from "../../lib/library";
 import { makeOracle } from "../../lib/oracle";
 import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
 import { afterSave, saveRepertoire } from "../../lib/repertoireSync";
@@ -489,6 +489,7 @@ export default function BibliothequePage() {
               <StaticBoard fen={openD.fen} label="Diagramme" />
               <p className="text-xs text-muted">{openD.fen.split(" ")[1] === "b" ? "Les Noirs jouent" : "Les Blancs jouent"}</p>
               {openD.rule && <p className="rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-sm"><b className="text-gold">📜 Règle du livre : </b>{openD.rule}</p>}
+              {bookNote(openD) && <p className="rounded-xl bg-surface-2/60 px-3 py-2 text-sm leading-relaxed"><b>📖 Le livre : </b>{bookNote(openD)}</p>}
               {openD.note && <p className="text-sm"><b>Ton idée : </b>{openD.note}</p>}
               {openD.forged === "unsure" && <p className="text-xs text-muted">Trop de pièces pour les tables de finales, et le moteur n&apos;est pas assez sûr de lui : pas de verdict ni de paire pour cette position{openD.line ? " (l'exposé, lui, se rejoue)" : ""}.</p>}
               {!openD.forged && <p className="text-xs text-muted">⚒ La forge travaille sur cette position…</p>}
@@ -523,7 +524,7 @@ export default function BibliothequePage() {
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-2 border-t border-line/60 pt-3 text-sm">
-                <button type="button" onClick={() => { setDraft({ id: openD.id, fen: openD.fen, chapter: openD.chapter ?? "", page: openD.page ?? "", label: openD.label ?? "", note: openD.note ?? "", rule: openD.rule ?? "", key: !!openD.key, line: (() => { const t = lineOf(openD); return t ? formatLine(openD.fen, t) : ""; })() }); setOpen(null); }}
+                <button type="button" onClick={() => { setDraft({ id: openD.id, fen: openD.fen, chapter: openD.chapter ?? "", page: openD.page ?? "", label: openD.label ?? "", note: openD.note ?? "", rule: openD.rule ?? "", key: !!openD.key, line: (() => { const t = lineOf(openD); return t ? formatLine(openD.fen, t) : (openD.line ?? ""); })() }); setOpen(null); }}
                   className="rounded-lg border border-line px-3 py-1.5 hover:border-gold/50">✎ Modifier</button>
                 {!confirmDel ? (
                   <button type="button" onClick={() => setConfirmDel(true)} className="rounded-lg px-3 py-1.5 text-muted hover:text-danger">Supprimer</button>

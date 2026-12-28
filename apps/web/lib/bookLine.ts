@@ -96,7 +96,11 @@ export type ParseResult = { tree: LineNode; moves: number } | { error: string };
 export function parseLine(fen: string, text: string): ParseResult {
   const toks = lex(text);
   const tokens = tokenize(text);
-  if (!tokens.length) return { tree: { m: "", k: [] }, moves: 0 };
+  if (!tokens.length) {
+    // pas de coups : le commentaire du livre reste (une position expliquée, sans suite)
+    const c = toks.filter((x) => x.t === "c").map((x) => x.s).join(" ").trim();
+    return { tree: { m: "", k: [], ...(c ? { c } : {}) }, moves: 0 };
+  }
   const tryWith = (french: boolean): ParseResult => {
     const root: LineNode = { m: "", k: [] };
     let count = 0;

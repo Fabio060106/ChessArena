@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Oracle } from "./forge";
-import { bookStats, diagramCard, fenFromPlacement, forgeDiagram, formatPieces, gameFor, gamesOf, importPlan, parseDiagramPgn, parsePieces, placementFromFen, positionProblem, reviewQueue, ruleChoices, rulesOf, type Diagram, type Placement } from "./library";
+import { bookNote, bookStats, diagramCard, fenFromPlacement, forgeDiagram, formatPieces, gameFor, gamesOf, importPlan, lineOf, parseDiagramPgn, parsePieces, placementFromFen, positionProblem, reviewQueue, ruleChoices, rulesOf, type Diagram, type Placement } from "./library";
 
 const LUCENA = "1K6/1P2k3/8/8/8/8/r7/3R4 w - - 0 1";
 
@@ -120,6 +120,12 @@ describe("import d'un PGN de diagrammes", () => {
     expect(plan.add).toHaveLength(1);
     expect(plan.dup).toHaveLength(2);
     expect(plan.bad).toHaveLength(1);
+  });
+  it("une position expliquée sans coups garde le commentaire du livre", () => {
+    const [d] = parseDiagramPgn(`[Diagramme "14-23"]\n[FEN "5B2/1n6/1k6/3K4/B7/8/8/8 w - - 0 1"]\n\n{Le cavalier tient en b7 ; le gain dure plus de 50 coups.} *\n`);
+    expect(lineOf(d!)).toBeNull();
+    expect(bookNote(d!)).toBe("Le cavalier tient en b7 ; le gain dure plus de 50 coups.");
+    expect(bookNote({ fen: d!.fen, line: "1. Bc7+ Kc6 *" })).toBeNull();
   });
   it("une propriété longue (cas, exceptions, plan) arrive entière", () => {
     const rule = "Tour contre pion : " + "le roi fort coupe le roi faible et la tour se place derrière le pion. ".repeat(14);

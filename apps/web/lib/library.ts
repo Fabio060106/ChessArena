@@ -160,6 +160,13 @@ export function lineOf(d: Pick<Diagram, "fen" | "line">) {
   return "error" in r || !r.moves ? null : r.tree;
 }
 
+/** le commentaire du livre quand le diagramme n'a pas de coups (une position expliquée, sans suite) */
+export function bookNote(d: Pick<Diagram, "fen" | "line">): string | null {
+  if (!d.line) return null;
+  const r = parseLine(d.fen, d.line);
+  return "error" in r || r.moves ? null : r.tree.c?.trim() || null;
+}
+
 /**
  * Les jeux qu'un diagramme permet : rejouer l'exposé du livre (s'il a des coups), et ce que la forge en a tiré
  * (verdict, coup unique, paire minimale, démontre-le).
@@ -250,7 +257,8 @@ export function parseDiagramPgn(text: string): ImportedDiagram[] {
     if (!problem && movetext) {
       const r = parseLine(fen, movetext);
       if ("error" in r) lineProblem = r.error;
-      else if (r.moves) line = fitLine(r.tree);
+      // sans coups, le commentaire du livre reste (il s'affiche sur la fiche du diagramme)
+      else if (r.moves || r.tree.c) line = fitLine(r.tree);
     }
     out.push({
       fen, ...(chapter ? { chapter } : {}), ...(tags.page ? { page: tags.page } : {}), ...(label ? { label } : {}),
