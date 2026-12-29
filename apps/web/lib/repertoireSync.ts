@@ -18,3 +18,13 @@ export function afterSave(cur: RepertoireDoc | null, snap: RepertoireDoc, saved:
   if (!cur || saved === snap) return cur;
   return cur === snap ? saved : mergeDocs(cur, saved, snap);
 }
+
+/** Un exercice sans fiche à réviser (Vision…) compte quand même dans ta série : on ajoute le jour, sans rien d'autre. */
+export async function markTrainingDay(now = new Date()): Promise<void> {
+  const { addDay, dayOf } = await import("./repertoire");
+  const r = await getJson<{ data: unknown }>("/api/repertoire");
+  if (!r.ok) return;
+  const base = asDoc(r.data.data);
+  if (base.days?.includes(dayOf(now))) return;
+  await saveRepertoire({ ...base, days: addDay(base.days, now) }, base);
+}
