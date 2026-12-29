@@ -11,6 +11,7 @@ import { dueLabel } from "../../lib/finales";
 import { OUTCOME_LABEL, tweakLabel } from "../../lib/forge";
 import { formatLine, parseLine } from "../../lib/bookLine";
 import { ExposeViewer } from "../../components/library/Expose";
+import { PlayOut } from "../../components/library/PlayOut";
 import { BookStudy } from "../../components/library/BookStudy";
 import { bookCourse, chapterOf, chapterQueue, chapterStats, groupChapters, keyQueue, mastered, ruleState, searchBook, type CourseSection, type RuleState, type Step } from "../../lib/bookCourse";
 import { coachBrief } from "../../lib/coach";
@@ -26,7 +27,7 @@ const GAME_LABEL: Record<Game, string> = { rule: "📜 Quelle règle ?", line: "
 const SHORT: Record<string, string> = { w: "1-0", draw: "½-½", b: "0-1" };
 
 type Draft = { id?: string; fen: string; chapter: string; page: string; label: string; note: string; rule: string; key: boolean; line: string };
-type Play = { game: Game | "view" | "learn"; diagram: Diagram } | null;
+type Play = { game: Game | "view" | "learn" | "spar"; diagram: Diagram } | null;
 
 /**
  * Ma bibliothèque : tu recopies les diagrammes de tes livres (la position, pas le texte), la forge en tire les
@@ -250,6 +251,13 @@ export default function BibliothequePage() {
 
   if (play && book) {
     const { game, diagram } = play;
+    if (game === "spar") {
+      return (
+        <main className="arena-app">
+          <PlayOut key={diagram.id} fen={diagram.fen} title={[book.title, diagram.chapter, diagram.page ? `p. ${diagram.page}` : "", diagram.label ?? ""].filter(Boolean).join(" · ")} onDone={() => setPlay(null)} />
+        </main>
+      );
+    }
     const tree = game === "view" ? lineOf(diagram) : null;
     if (game === "view") {
       return tree ? (
@@ -627,6 +635,10 @@ export default function BibliothequePage() {
                   <span><b className="text-gold">📖 Voir l&apos;exposé</b><span className="block text-xs text-muted">Les coups du livre, variantes comprises, sur l&apos;échiquier</span></span><span aria-hidden className="text-gold">→</span>
                 </button>
               )}
+              <button type="button" onClick={() => { setOpen(null); setPlay({ game: "spar", diagram: openD }); }}
+                className={`flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm ${lineOf(openD) ? "border border-line hover:border-neon/50" : "neon-btn"}`}>
+                <span><b>♟ Jouer la position contre l&apos;ordi</b><span className={`block text-xs ${lineOf(openD) ? "text-muted" : "opacity-80"}`}>{lineOf(openD) ? "Défense parfaite (tables de finales) ou Stockfish ; tu peux reprendre tes coups" : "Exercice : vérifie ta solution en la jouant, l'ordi défend parfaitement"}</span></span><span aria-hidden>→</span>
+              </button>
               {games.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {games.map((g, i) => (
