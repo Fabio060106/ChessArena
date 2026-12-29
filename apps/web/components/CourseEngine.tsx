@@ -13,8 +13,10 @@ const LINES_KEY = "arena.courseEngineLines";
  * suites de la position affichée, recalculées à chaque coup. Le moteur tourne dans le navigateur et s'éteint avec le
  * bouton ou en quittant la page.
  */
-export function CourseEngine({ fen, onBest, onOff, analyseHref }: {
+export function CourseEngine({ fen, onBest, onOff, analyseHref, newTab = false }: {
   fen: string;
+  /** les suites s'ouvrent dans un nouvel onglet (pour ne pas quitter un entraînement) */
+  newTab?: boolean;
   /** meilleur coup (UCI) pour la flèche sur l'échiquier */
   onBest: (uci: string | null) => void;
   onOff: () => void;
@@ -77,7 +79,7 @@ export function CourseEngine({ fen, onBest, onOff, analyseHref }: {
           return (
             <li key={i} className="flex gap-2 text-[13px] leading-snug">
               <span className="tabular w-11 shrink-0 font-semibold">{formatScore(l.score)}</span>
-              <a href={analyseHref(l.pv)} title="Ouvrir cette suite dans l'analyse" className="min-w-0 flex-1 hover:text-neon">
+              <a href={analyseHref(l.pv)} {...(newTab ? { target: "_blank", rel: "noopener" } : {})} title="Ouvrir cette suite dans l'analyse" className="min-w-0 flex-1 hover:text-neon">
                 {sans.map((san, j) => {
                   const pre = !b ? `${n}.` : j === 0 ? `${n}…` : "";
                   if (b) n++;

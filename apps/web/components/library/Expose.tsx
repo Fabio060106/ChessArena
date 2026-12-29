@@ -9,6 +9,8 @@ import { FocusBtn, FocusShell, typing, CoachBar, CoachNote } from "../FocusShell
 import { isReviewQuestion, nodeAt, positionAt, trainLines, type LineNode, type TrainLine } from "../../lib/bookLine";
 import { sanSound, sound } from "../../lib/sound";
 import { San } from "../San";
+import { BookEngine, EngineModeSwitch, useEngineMode } from "./BookEngine";
+import { plyOfView, replayPoint } from "../../lib/bookReplay";
 
 export const startTurn = (fen: string): "w" | "b" => (fen.split(" ")[1] === "b" ? "b" : "w");
 /** numéro du coup d'indice `i` (0 = premier coup après le diagramme) ; « 12. » pour les Blancs, « 12… » pour les Noirs */
@@ -91,6 +93,10 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain, onLearn, diagr
 
   const coach = useContext(CoachNote);
   const here = path.length ? nodeAt(tree, path) : null;
+  const [engMode, setEngMode] = useEngineMode();
+  const [engBest, setEngBest] = useState<string | null>(null);
+  // « Variantes » : l'ordi s'allume dès qu'on quitte la suite principale
+  const engineOn = engMode === "on" || (engMode === "var" && path.some((i) => i > 0));
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label={`Exposé : ${title}`}>
       <div className="flex h-11 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)]">
@@ -102,7 +108,8 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain, onLearn, diagr
       {coach ? <CoachBar>{coach}</CoachBar> : null}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3 lg:flex-row lg:items-start lg:justify-center">
         <div className="mx-auto w-full max-w-[min(100%,calc(100dvh_-_140px))] shrink-0 lg:mx-0 lg:w-[min(60vw,calc(100dvh_-_120px))]">
-          <Board fen={pos.fen} color={toMove} orientation={color} interactive={!!nodeAt(tree, path)?.k.length} last={pos.last} onMove={onBoardMove} />
+          <Board fen={pos.fen} color={toMove} orientation={color} interactive={!!nodeAt(tree, path)?.k.length} last={pos.last} onMove={onBoardMove}
+            arrows={engineOn && engBest ? [{ from: engBest.slice(0, 2), to: engBest.slice(2, 4), color: "#c084fc" }] : []} />
           <div className="mt-2 flex items-center justify-center gap-2">
             <FocusBtn label="Début (Origine)" onClick={() => setPath([])}><NavIcon to="first" /></FocusBtn>
             <FocusBtn label="Coup précédent (←)" onClick={() => setPath(path.slice(0, -1))} disabled={!path.length}><NavIcon to="prev" /></FocusBtn>
@@ -116,6 +123,10 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain, onLearn, diagr
           {tree.c ? <p className="mb-2 rounded-lg bg-neon/10 px-3 py-2 font-sans text-sm"><b className="text-neon">L&apos;idée · </b>{tree.c}</p> : null}
           <p className="mb-2 font-sans text-xs text-muted">{color === "w" ? "Les Blancs jouent" : "Les Noirs jouent"} · joue les coups sur l&apos;échiquier, ou ← → pour avancer et ↑ ↓ entre les variantes</p>
           <p className="flex flex-wrap gap-x-1 gap-y-0.5">{renderLine(tree, [], 0, 0, true)}</p>
+          <div className="mt-3 flex flex-col gap-2 border-t border-line pt-3 font-sans">
+            <EngineModeSwitch mode={engMode} setMode={setEngMode} />
+            {engineOn && <BookEngine fen={pos.fen} quiet={false} onPeek={() => {}} onBest={setEngBest} onOff={() => setEngMode("off")} />}
+          </div>
         </section>
       </div>
     </div>
@@ -189,6 +200,19 @@ export function LineTrainer({ fen, tree, title, onResult, onDone, onNext, diagra
     if (!nl) { setFinished(true); return; }
     setLi(li + 1); setPly(nl.start); setWrong(null);
   };
+  /** les positions de la ligne (après 0, 1, 2… demi-coups) : pour revenir en arrière et rejouer d'ici */
+  const linePos = useMemo(() => {
+    const c = new Chess(fen); const out = [{ fen: c.fen(), last: null as string | null }];
+    for (const x of sans) { try { const m = c.move(x); out.push({ fen: c.fen(), last: m.from + m.to }); } catch { break; } }
+    return out;
+  }, [fen, sans]);
+  const lineKeys = useMemo(() => linePos.map((p) => p.fen.split(" ").slice(0, 4).join(" ")), [linePos]);
+  const onReplay = (f: string, back: number) => {
+    if (!line) return null;
+    const target = plyOfView(lineKeys, Math.min(ply, sans.length), f, back);
+    if (target === null) return null;
+    return () => { const r = replayPoint(lines, li, target); setWrong(null); setFinished(false); setLi(r.li); setPly(r.ply); };
+  };
   useEffect(() => {
     if (!lineDone) return;
     const onKey = (e: KeyboardEvent) => { if (!typing(e) && e.key === "Enter") { e.preventDefault(); if (finished) (onNext ?? onDone)(); else nextLine(); } };
@@ -218,7 +242,8 @@ export function LineTrainer({ fen, tree, title, onResult, onDone, onNext, diagra
   const where = li === 0 ? "suite principale" : `variante ${li} sur ${lines.length - 1}`;
   const left = lines.length - 1 - li;
   return (
-    <FocusShell progress={total ? doneMoves / total : 1} onExit={onDone} errors={errors} flashKey={errors} flash={finished ? (errors ? "bad" : "ok") : null}
+    <FocusShell progress={total ? Math.min(1, doneMoves / total) : 1} onExit={onDone} errors={errors} flashKey={errors} flash={finished ? (errors ? "bad" : "ok") : null}
+      onReplay={onReplay} before={line && line.start > 0 ? linePos.slice(0, line.start) : undefined}
       keys={[["Entrée", "suite"]]}
       board={<Board fen={pos.fen} color={me} orientation={orient} interactive={myTurn} last={pos.last} arrows={arrows} onMove={onMove} />}
       controls={finished ? (

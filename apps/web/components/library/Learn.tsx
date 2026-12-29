@@ -9,6 +9,9 @@ import { sanSound, sound } from "../../lib/sound";
 import { San } from "../San";
 import { Glyph, label, startTurn } from "./Expose";
 import { RuleCard } from "./RuleCard";
+import { BookEngine, EngineModeSwitch, useEngineMode } from "./BookEngine";
+import { plyOfView, replayPoint } from "../../lib/bookReplay";
+import type { Pos } from "../Rewind";
 
 const SIDE = { w: "les Blancs", b: "les Noirs" } as const;
 const PIECE: Record<string, string> = { k: "le roi", q: "la dame", r: "une tour", b: "un fou", n: "un cavalier", p: "un pion" };
@@ -49,6 +52,10 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
   const [asked, setAsked] = useState<Asked[]>([]);
   const [finished, setFinished] = useState(lines.length === 0);
   const graded = useRef(false);
+  /** l'ordi a été regardé pendant la question en cours (compte comme un indice) */
+  const [peek, setPeek] = useState(false);
+  const [engMode, setEngMode] = useEngineMode();
+  const [engBest, setEngBest] = useState<string | null>(null);
 
   const nodes = useMemo(() => { const out: LineNode[] = []; let n = tree; for (const i of line?.path ?? []) { n = n.k[i]!; out.push(n); } return out; }, [tree, line]);
   const parentAt = (i: number) => (i === 0 ? tree : nodes[i - 1]!);
@@ -56,6 +63,13 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
   const firstMine = useMemo(() => { if (!line) return -1; for (let i = line.start; i < line.path.length; i++) if (sideAt(i) === line.side) return i; return -1; }, [line]); // eslint-disable-line react-hooks/exhaustive-deps
   const questionAt = (i: number) => !!line && i < nodes.length && sideAt(i) === me && isQuestion(nodes[i]!, i === firstMine);
   const lineDone = !line || ply >= nodes.length;
+  /** les positions de la ligne : après 0, 1, 2… demi-coups (pour revenir en arrière et rejouer d'ici) */
+  const linePos = useMemo(() => {
+    const c = new Chess(fen); const out: Pos[] = [{ fen: c.fen(), last: null }];
+    for (const n of nodes) { try { const m = c.move(n.m); out.push({ fen: c.fen(), last: m.from + m.to }); } catch { break; } }
+    return out;
+  }, [fen, nodes]);
+  const lineKeys = useMemo(() => linePos.map((p) => p.fen.split(" ").slice(0, 4).join(" ")), [linePos]);
 
   /** la réfutation en cours : le coup que tu as joué (analysé par le livre) et sa suite principale */
   const detour = useMemo(() => {
@@ -117,20 +131,33 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
 
   const nextLine = () => {
     const nl = lines[li + 1];
-    setCard(null); setHint(0); setTries(0);
+    setCard(null); setHint(0); setTries(0); setPeek(false);
     if (!nl) { setFinished(true); return; }
     setLi(li + 1); setPly(nl.start);
   };
   /** passer une variante : la ligne `k` est marquée finie, la suivante est annoncée */
   const skipTo = (k: number) => {
     const l = lines[k];
-    setCard(null); setHint(0); setTries(0);
+    setCard(null); setHint(0); setTries(0); setPeek(false);
     if (!l) { setFinished(true); return; }
     setLi(k); setPly(l.path.length);
   };
   const skip = () => (card?.k === "next" ? skipTo(li + 1) : skipTo(li));
   const canSkip = !finished && (card?.k === "next" || (li > 0 && !lineDone));
-  const record = (ok: boolean) => setAsked((a) => [...a, { li, ply, san: nodes[ply]!.m, ok, help: hint }]);
+  // un coup clé déjà demandé (on est revenu en arrière) garde sa première note
+  const record = (ok: boolean) => setAsked((a) => (a.some((x) => x.li === li && x.ply === ply) ? a : [...a, { li, ply, san: nodes[ply]!.m, ok, help: peek ? 4 : hint }]));
+  /** revenir en arrière : l'exercice reprend à la position passée choisie (les coups clés sont redemandés) */
+  const onReplay = (f: string, back: number) => {
+    if (!line) return null;
+    // pendant une réfutation, les positions remontées ne suivent plus la ligne : on cherche la position elle-même
+    const target = plyOfView(lineKeys, Math.min(ply, nodes.length), f, card?.k === "detour" ? Number.MAX_SAFE_INTEGER : back);
+    if (target === null) return null;
+    return () => {
+      const r = replayPoint(lines, li, target);
+      setCard(null); setHint(0); setTries(0); setPeek(false); setFinished(false);
+      setLi(r.li); setPly(r.ply);
+    };
+  };
 
   const onMove = (from: string, to: string, promotion?: "q" | "r" | "b" | "n") => {
     if (!asking) return false;
@@ -139,8 +166,8 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
     const n = nodes[ply]!;
     if (mv.san === n.m) {
       sound.play(sanSound(mv.san));
-      record(tries === 0 && hint < 3);
-      setTries(0); setHint(0); setPly(ply + 1);
+      record(tries === 0 && hint < 3 && !peek);
+      setTries(0); setHint(0); setPeek(false); setPly(ply + 1);
       setCard(n.c || n.g || n.o ? { k: "good", node: n, ply } : null);
       return true;
     }
@@ -183,9 +210,13 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // l'ordi : toujours, ou seulement dans les variantes et les réfutations ; il se tait pendant une question
+  const engineOn = !finished && (engMode === "on" || (engMode === "var" && (li > 0 || card?.k === "detour")));
+  const quiet = asking && !peek;
   const arrows = [
     ...(asking && hint >= 4 && expected ? [{ from: expected.from, to: expected.to, color: "#22c55e" }] : []),
     ...(card?.k === "wrong" && asking ? [{ from: card.uci.slice(0, 2), to: card.uci.slice(2, 4), color: "#ef4444" }] : []),
+    ...(engineOn && !quiet && engBest ? [{ from: engBest.slice(0, 2), to: engBest.slice(2, 4), color: "#c084fc" }] : []),
   ];
   const totalQ = useMemo(() => lines.reduce((t, l) => {
     let fm = -1; for (let i = l.start; i < l.path.length; i++) if (sideAt(i) === l.side) { fm = i; break; }
@@ -284,13 +315,19 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
         <div className="mt-3 min-h-[5.5rem]" aria-live="polite">{cardView}</div>
       </div>
       {asking && shown.length > 0 && <div className="panel flex flex-col gap-2 p-3">{shown.map((h) => <p key={h.n}>{h.text}</p>)}</div>}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <EngineModeSwitch mode={engMode} setMode={setEngMode} />
+        {!finished && <span className="text-xs text-muted">‹ pour revenir en arrière, puis « Rejouer d&apos;ici »</span>}
+      </div>
+      {engineOn && <BookEngine fen={pos.fen} quiet={quiet} onPeek={() => setPeek(true)} onBest={setEngBest} onOff={() => setEngMode("off")} />}
       {!finished && <p className="px-1 text-xs leading-relaxed text-muted">{nodes.slice(0, ply).map((n, i) => <Fragment key={i}><span className={i < (line?.start ?? 0) ? "opacity-50" : i === line?.start && li > 0 ? "font-semibold text-text" : questionAt(i) ? "text-text" : ""}>{label(fen, i, i === 0 || !!nodes[i - 1]?.c)}<San san={n.m} /><Glyph g={n.g} /></span> </Fragment>)}</p>}
     </div>
   );
 
   const waiting = finished || (card?.k === "good" && !!card.node.c) || card?.k === "note" || card?.k === "next" || (card?.k === "wrong" && card.book !== null) || (card?.k === "detour" && !!detour && (card.n >= detour.length || card.hold));
   return (
-    <FocusShell progress={totalQ ? asked.length / totalQ : finished ? 1 : 0} onExit={onDone} errors={failed} flashKey={failed} flash={finished ? (failed ? "bad" : "ok") : null}
+    <FocusShell progress={totalQ ? Math.min(1, asked.length / totalQ) : finished ? 1 : 0} onExit={onDone} errors={failed} flashKey={failed} flash={finished ? (failed ? "bad" : "ok") : null}
+      onReplay={onReplay} before={line && line.start > 0 ? linePos.slice(0, line.start) : undefined}
       keys={[["Entrée", "continuer"], ["H", "un indice"], ["S", "passer la variante"]]}
       board={<Board fen={pos.fen} color={me} orientation={orient} interactive={asking} last={pos.last} arrows={arrows} onMove={onMove} />}
       side={side}

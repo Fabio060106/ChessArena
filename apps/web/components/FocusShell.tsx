@@ -26,9 +26,14 @@ export function CoachBar({ children }: { children: ReactNode }) {
 /** Une touche tapée dans un champ (pense-bête…) n'est pas un raccourci. */
 export const typing = (e: KeyboardEvent) => { const el = e.target as HTMLElement | null; return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable); };
 
-export function FocusShell({ progress, onExit, board, controls, panel, side, overlay, flash, errors = 0, flashKey, hint, onHint, keys = [], wide = false, rewind = true, before }: {
+export function FocusShell({ progress, onExit, board, controls, panel, side, overlay, flash, errors = 0, flashKey, hint, onHint, keys = [], wide = false, rewind = true, before, onReplay }: {
   /** revenir en arrière dans les coups montrés (← →) ; false quand l'exercice a déjà sa propre navigation */
   rewind?: boolean;
+  /**
+   * « Rejouer d'ici » : pour la position passée affichée (`back` = positions remontées), l'action qui reprend
+   * l'exercice à cet endroit, ou null si on ne peut pas y reprendre (le bouton ne s'affiche pas).
+   */
+  onReplay?: (fen: string, back: number) => (() => void) | null;
   /** les positions qui précèdent l'exercice (le début de la partie), pour les parcourir aussi */
   before?: readonly Pos[];
   /** deux échiquiers côte à côte (empilés en portrait) */
@@ -60,6 +65,9 @@ export function FocusShell({ progress, onExit, board, controls, panel, side, ove
   const coach = useContext(CoachNote);
   const rw = useRewind(rewind && !wide, before);
   const canBack = rw.api !== null && rw.hist.length > 1;
+  const viewed = rw.viewing ? rw.hist[rw.at] : undefined;
+  const replayAct = viewed && onReplay ? onReplay(viewed.fen, rw.hist.length - 1 - rw.at) : null;
+  const replay = replayAct ? () => { replayAct(); rw.live(); } : null;
   // ← → parcourent les coups (avant les raccourcis de l'exercice) ; → et Fin ne servent qu'en remontant le temps
   useEffect(() => {
     if (!rw.api) return;
@@ -70,12 +78,13 @@ export function FocusShell({ progress, onExit, board, controls, panel, side, ove
       else if (e.key === "ArrowUp" || e.key === "Home") rw.go(0);
       else if (rw.viewing && e.key === "ArrowRight") rw.go(rw.at + 1);
       else if (rw.viewing && (e.key === "ArrowDown" || e.key === "End" || e.key === "Escape")) rw.live();
+      else if (replay && (e.key === "r" || e.key === "R")) replay();
       else used = false;
       if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [rw]);
+  }, [rw, replay]);
   const [info, setInfoState] = useState(false);
   const [full, setFull] = useState(false);
   useEffect(() => { try { setInfoState(localStorage.getItem("arena.focusInfo") === "1"); } catch { /* rien */ } }, []);
@@ -106,7 +115,7 @@ export function FocusShell({ progress, onExit, board, controls, panel, side, ove
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }); // eslint-disable-line react-hooks/exhaustive-deps
-  const allKeys: ReadonlyArray<readonly [string, string]> = [...keys, ...(rw.api ? [["← →", "revenir en arrière, avancer"] as const, ["Début / Fin", "premier coup, position actuelle"] as const] : []), ...(panel ? [["I", "infos de la ligne"] as const] : []), ["F", "plein écran"], ["Échap", "quitter"]];
+  const allKeys: ReadonlyArray<readonly [string, string]> = [...keys, ...(rw.api ? [["← →", "revenir en arrière, avancer"] as const, ["Début / Fin", "premier coup, position actuelle"] as const, ...(onReplay ? [["R", "rejouer d'ici (position passée)"] as const] : [])] : []), ...(panel ? [["I", "infos de la ligne"] as const] : []), ["F", "plein écran"], ["Échap", "quitter"]];
   const ring = flash === "bad" ? "ring-4 ring-danger/70" : flash === "ok" ? "ring-4 ring-win/70" : "ring-0";
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label="Entraînement" onPointerDown={() => sound.unlock()} onKeyDown={() => sound.unlock()}>
@@ -142,12 +151,12 @@ export function FocusShell({ progress, onExit, board, controls, panel, side, ove
             </div>
           )}
         </div>
-        {side && <aside className="hidden max-h-full w-[400px] shrink-0 flex-col gap-3 overflow-y-auto py-2 lg:flex" aria-label="Le cours">{side}</aside>}
+        {side && <aside className="hidden max-h-full w-[400px] shrink-0 flex-col gap-3 overflow-y-auto py-2 lg:flex" aria-label="Le cours"><RewindCtx.Provider value={rw.api}>{side}</RewindCtx.Provider></aside>}
         {info && panel && !side && (
-          <aside className="hidden max-h-full w-[380px] shrink-0 flex-col gap-3 overflow-y-auto py-2 lg:flex" aria-label="Infos de la ligne">{panel}</aside>
+          <aside className="hidden max-h-full w-[380px] shrink-0 flex-col gap-3 overflow-y-auto py-2 lg:flex" aria-label="Infos de la ligne"><RewindCtx.Provider value={rw.api}>{panel}</RewindCtx.Provider></aside>
         )}
       </div>
-      {side && <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-3 pt-2 lg:hidden" aria-label="Le cours">{side}</div>}
+      {side && <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-3 pt-2 lg:hidden" aria-label="Le cours"><RewindCtx.Provider value={rw.api}>{side}</RewindCtx.Provider></div>}
       <div className="flex h-14 shrink-0 items-center justify-center gap-2 px-3 pb-[env(safe-area-inset-bottom)]">
         {canBack && (
           <span className="flex shrink-0 gap-1" aria-label="Parcourir les coups">
@@ -158,6 +167,7 @@ export function FocusShell({ progress, onExit, board, controls, panel, side, ove
         {rw.viewing ? (
           <>
             <span role="status" className="min-w-0 truncate text-sm"><b className="text-gold">Position passée</b> <span className="tabular text-muted">{rw.at + 1} / {rw.hist.length}</span></span>
+            {replay && <FocusBtn label="Reprendre l'exercice à cette position (R)" onClick={replay}>↺ Rejouer d&apos;ici</FocusBtn>}
             <FocusBtn primary label="Revenir à la position actuelle (Fin)" onClick={rw.live}>Revenir au jeu ⏭</FocusBtn>
           </>
         ) : controls}
