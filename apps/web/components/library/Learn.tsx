@@ -265,14 +265,14 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
       <div className="flex flex-col gap-1.5">
         <p className="font-display text-lg font-semibold text-win">✓ {mv(card.node, card.ply)}</p>
         {card.node.o ? <p className="text-xs font-semibold uppercase tracking-wider text-gold">Le seul coup qui garde le résultat</p> : null}
-        {card.node.c ? <><p className="text-[15px] leading-snug">{card.node.c}</p><p className="text-xs text-muted">Entrée pour continuer</p></> : null}
+        {card.node.c ? <><p className="text-[15px] leading-snug">{card.node.c}</p><p className="text-xs text-muted pointer-coarse:hidden">Entrée pour continuer</p></> : null}
       </div>
     );
     if (card.k === "note") return (
       <div className="flex flex-col gap-1.5">
         <p className="font-display text-lg font-semibold">{sideAt(card.ply) === me ? "Joué pour toi" : `${sideAt(card.ply) === "w" ? "Les Blancs" : "Les Noirs"} jouent`} {mv(card.node, card.ply)}</p>
         <p className="text-[15px] leading-snug">{card.node.c}</p>
-        <p className="text-xs text-muted">Entrée pour continuer</p>
+        <p className="text-xs text-muted pointer-coarse:hidden">Entrée pour continuer</p>
       </div>
     );
     if (card.k === "wrong") {
@@ -282,7 +282,7 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
           <p className="font-display text-lg font-semibold"><span className="text-danger"><San san={card.san} />{studied?.g ? <Glyph g={studied.g} /> : null}</span>{studied ? " : le livre a étudié ce coup." : " n'est pas le coup du livre."}</p>
           {studied ? <>
             {studied.c ? <p className="text-[15px] leading-snug">{studied.c}</p> : null}
-            <p className="text-sm text-muted">Entrée : voir la réfutation du livre, puis revenir chercher le bon coup.</p>
+            <p className="text-sm text-muted"><span className="pointer-coarse:hidden">Entrée : voir la réfutation du livre, puis revenir chercher le bon coup.</span><span className="hidden pointer-coarse:inline">Regarde la réfutation du livre (bouton en bas), puis reviens chercher le bon coup.</span></p>
           </> : (() => {
             const j = card.judge && card.judge !== "pending" ? card.judge : null;
             const said = j ? judgementText(j) : null;
@@ -290,7 +290,7 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
             return <>
               {card.judge === "pending" && <p className="text-sm text-muted">L&apos;ordi vérifie ton coup…</p>}
               {said && <p className={`text-[15px] leading-snug ${fine ? "text-win" : "text-danger"}`}><b><San san={card.san} /></b> {said}</p>}
-              <p className="text-sm text-muted">{said ? (fine ? "Cherche le coup du livre" : "Cherche encore") : nodes[ply]!.o ? "Ici, un seul coup garde le résultat : celui-là le laisse filer. Cherche encore" : "Ton coup n'est pas forcément mauvais, mais apprends celui du livre. Cherche encore"}{hint < 4 ? ", ou prends un indice (H)." : " : la flèche verte montre le coup."}</p>
+              <p className="text-sm text-muted">{said ? (fine ? "Cherche le coup du livre" : "Cherche encore") : nodes[ply]!.o ? "Ici, un seul coup garde le résultat : celui-là le laisse filer. Cherche encore" : "Ton coup n'est pas forcément mauvais, mais apprends celui du livre. Cherche encore"}{hint < 4 ? ", ou prends un indice 💡." : " : la flèche verte montre le coup."}</p>
             </>;
           })()}
         </div>
@@ -305,7 +305,7 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
           <p className="text-xs font-semibold uppercase tracking-wider text-danger">La réfutation du livre</p>
           <p className="text-sm">{shownD.map((n, i) => <Fragment key={i}>{i ? " " : ""}{num(ply + i, i === 0)}<San san={n.m} /><Glyph g={n.g} /></Fragment>)}</p>
           {lastC?.c ? <p className="text-[15px] leading-snug">{lastC.c}</p> : null}
-          <p className="text-xs text-muted">{done ? "Entrée : revenir à la position et trouver le coup du livre." : card.hold ? "Entrée pour continuer" : "…"}</p>
+          <p className="text-xs text-muted">{done ? <><span className="pointer-coarse:hidden">Entrée : revenir</span><span className="hidden pointer-coarse:inline">« Revenir » :</span> à la position et trouver le coup du livre.</> : card.hold ? <span className="pointer-coarse:hidden">Entrée pour continuer</span> : "…"}</p>
         </div>
       );
     }
@@ -313,7 +313,7 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
       <div className="flex flex-col gap-1.5">
         <p className="text-xs font-semibold uppercase tracking-wider text-win">✓ {li === 0 ? "Suite principale" : "Variante"} finie</p>
         <p className="font-display text-lg font-semibold">Et si {nextDev.node && sideAt(nextDev.at) === "w" ? "les Blancs" : "les Noirs"} jouaient {mv(nextDev.node, nextDev.at)} au lieu de <San san={nextDev.main.m} /> ?</p>
-        <p className="text-sm text-muted">Tu joues {SIDE[nextDev.side]} : trouve la réponse du livre. Entrée pour jouer cette variante, S pour la passer.</p>
+        <p className="text-sm text-muted">Tu joues {SIDE[nextDev.side]} : trouve la réponse du livre.<span className="pointer-coarse:hidden"> Entrée pour jouer cette variante, S pour la passer.</span></p>
       </div>
     );
     return null;

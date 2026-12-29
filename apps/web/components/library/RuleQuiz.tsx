@@ -95,7 +95,7 @@ export function RuleQuiz({ fen, title, rule, choices, onResult, onDone, onNext }
               <button type="button" onClick={onNext ?? onDone} className="neon-btn rounded-lg px-4 py-2 text-sm font-semibold">{onNext ? "Suivante ▶" : "Retour"}</button>
             </div>
           )}
-          <p className="text-xs text-muted">{mcq ? "Touches 1 à 4 pour répondre, Entrée pour continuer." : "Espace pour retourner, Entrée pour continuer."}</p>
+          <p className="text-xs text-muted pointer-coarse:hidden">{mcq ? "Touches 1 à 4 pour répondre, Entrée pour continuer." : "Espace pour retourner, Entrée pour continuer."}</p>
         </section>
       </div>
     </div>
