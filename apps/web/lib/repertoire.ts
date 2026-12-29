@@ -3,6 +3,7 @@ import type { TacticCard } from "./tactics";
 import type { ReminderSettings } from "./reminders";
 import type { Color, RepertoireGame } from "@chessarena/shared";
 import { classify, winPct, type MoveMark } from "./engine";
+import { reviewCard } from "./finales";
 
 /**
  * Répertoire d'ouvertures construit automatiquement à partir des parties du joueur.
@@ -97,7 +98,7 @@ export interface MistakeCard {
 }
 export const MISTAKE_MASTERED = 3;
 /** Une journée d'entraînement : lignes revues, dont sans faute ; erreurs faites ; erreurs corrigées. */
-export interface DayLog { l: number; ok: number; e: number; f: number; /** en fin de journée : lignes déjà vues */ s?: number; /** … et lignes maîtrisées */ m?: number }
+export interface DayLog { l: number; ok: number; e: number; f: number; /** en fin de journée : lignes déjà vues */ s?: number; /** … et lignes maîtrisées */ m?: number; /** positions des livres travaillées, et réussies */ b?: number; bok?: number }
 export interface TestResult { d: string; n: number; ok: number; ms: number }
 export interface RepertoireDoc {
   v: 1;
@@ -579,6 +580,8 @@ export function bumpLog(log: Record<string, DayLog> | undefined, now: Date, add:
   const s = add.s ?? cur.s, m = add.m ?? cur.m;
   if (s !== undefined) day.s = s;
   if (m !== undefined) day.m = m;
+  const b = (cur.b ?? 0) + (add.b ?? 0), bok = (cur.bok ?? 0) + (add.bok ?? 0);
+  if (b) { day.b = b; day.bok = bok; }
   const next = { ...(log ?? {}), [t]: day };
   const keys = Object.keys(next);
   if (keys.length > 400) for (const k of keys.sort().slice(0, keys.length - 400)) delete next[k];
@@ -605,7 +608,7 @@ export function activityOf(doc: RepertoireDoc | null, n: number, now = new Date(
   for (let i = 0; i < n; i++) {
     const k = dayOf(d);
     const g = doc?.log?.[k];
-    out.push({ day: k, l: g?.l ?? 0, ok: g?.ok ?? 0, e: g?.e ?? 0, f: g?.f ?? 0, active: set.has(k) || !!g });
+    out.push({ day: k, l: g?.l ?? 0, ok: g?.ok ?? 0, e: g?.e ?? 0, f: g?.f ?? 0, ...(g?.b ? { b: g.b, bok: g.bok ?? 0 } : {}), active: set.has(k) || !!g });
     d.setDate(d.getDate() + 1);
   }
   return out;
@@ -764,4 +767,14 @@ export function setMemo(doc: RepertoireDoc, key: string, text: string): Repertoi
   const memos = { ...(doc.memos ?? {}) };
   if (v) memos[key] = v; else delete memos[key];
   return { ...doc, memos };
+}
+
+/**
+ * Une position d'un livre travaillée (ou une propriété lue, clé « r:… ») : sa révision espacée, et le jour compte
+ * dans ta série et ton activité comme les ouvertures et les erreurs.
+ */
+export function recordBook(doc: RepertoireDoc, key: string, ok: boolean, now = new Date()): RepertoireDoc {
+  const dprog = { ...(doc.dprog ?? {}), [key]: reviewCard(doc.dprog?.[key], ok, now) };
+  const isRule = key.startsWith("r:");
+  return { ...doc, dprog, days: addDay(doc.days, now), ...(isRule ? {} : { log: bumpLog(doc.log, now, { b: 1, bok: ok ? 1 : 0 }) }) };
 }

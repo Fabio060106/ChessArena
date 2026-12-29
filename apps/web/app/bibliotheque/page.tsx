@@ -7,7 +7,7 @@ import { PositionEditor } from "../../components/library/PositionEditor";
 import { useMe } from "../../hooks/useMe";
 import { Engine } from "../../lib/engine";
 import { getJson } from "../../lib/fetchRetry";
-import { dueLabel, reviewCard } from "../../lib/finales";
+import { dueLabel } from "../../lib/finales";
 import { OUTCOME_LABEL, tweakLabel } from "../../lib/forge";
 import { formatLine, parseLine } from "../../lib/bookLine";
 import { ExposeViewer } from "../../components/library/Expose";
@@ -17,7 +17,7 @@ import { coachBrief } from "../../lib/coach";
 import { CoachSession } from "../../components/library/CoachSession";
 import { bookNote, diagramsOf, fitLine, lineOf, forgeDiagram, gamesOf, importPlan, newId, parseDiagramPgn, positionProblem, reviewQueue, RULE_MAX, type Book, type Diagram, type Game, type ImportedDiagram } from "../../lib/library";
 import { makeOracle } from "../../lib/oracle";
-import { asDoc, type RepertoireDoc } from "../../lib/repertoire";
+import { asDoc, dayOf, recordBook, streakOf, type RepertoireDoc } from "../../lib/repertoire";
 import { afterSave, saveRepertoire } from "../../lib/repertoireSync";
 
 const EMPTY = "8/8/8/8/8/8/8/8 w - - 0 1";
@@ -230,7 +230,7 @@ export default function BibliothequePage() {
     });
     setOpen(null); setConfirmDel(false);
   };
-  const record = (id: string, ok: boolean) => update((x) => ({ ...x, dprog: { ...(x.dprog ?? {}), [id]: reviewCard(x.dprog?.[id], ok, new Date()) } }));
+  const record = (id: string, ok: boolean) => update((x) => recordBook(x, id, ok));
 
   if (coaching && book) {
     return (
@@ -342,6 +342,12 @@ export default function BibliothequePage() {
               <div className="min-w-0">
                 <h2 className="font-display text-xl font-semibold">📖 {book.title}</h2>
                 <p className="text-xs text-muted">{allRules.length ? `${allRules.length} propriété${allRules.length > 1 ? "s" : ""} · ` : ""}{diagrams.length} diagramme{diagrams.length > 1 ? "s" : ""}{forging ? ` · ⚒ la forge travaille (${diagrams.filter((d) => !d.forged).length} en attente)` : ""}</p>
+                {(() => {
+                  const st = streakOf(doc);
+                  const td = doc?.log?.[dayOf(new Date())];
+                  if (!st.days && !td?.b) return null;
+                  return <p className="mt-0.5 text-xs">{st.days > 0 && <b className="text-gold">🔥 {st.days} jour{st.days > 1 ? "s" : ""} d&apos;affilée</b>}{td?.b ? <span className="text-muted">{st.days ? " · " : ""}aujourd&apos;hui : {td.b} position{td.b > 1 ? "s" : ""}, {td.bok ?? 0} juste{(td.bok ?? 0) > 1 ? "s" : ""}</span> : st.days ? <span className="text-muted"> · à garder aujourd&apos;hui</span> : null}</p>;
+                })()}
               </div>
               <div className="flex flex-wrap gap-2">
                 {diagrams.length > 0 && <button type="button" onClick={() => setCoaching(true)} className="neon-btn rounded-xl px-5 py-2 text-sm font-semibold">{brief.work ? "▶ Séance avec le coach" : "✓ À jour · renforcer"}</button>}

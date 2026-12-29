@@ -9,12 +9,11 @@ import { TacticTrainer } from "../../../components/TacticTrainer";
 import { BookStudy } from "../../../components/library/BookStudy";
 import { dailyBookSteps, type Step } from "../../../lib/bookCourse";
 import { diagramsOf } from "../../../lib/library";
-import { reviewCard } from "../../../lib/finales";
 import { dailyPlan } from "../../../lib/session";
 import { asBases, sideLabel } from "../../../lib/bases";
 import { frSan } from "../../../lib/course";
 import { filesOf, nextToLearn } from "../../../lib/files";
-import { asDoc, mistakesOf, type RepertoireDoc } from "../../../lib/repertoire";
+import { asDoc, mistakesOf, recordBook, type RepertoireDoc } from "../../../lib/repertoire";
 import { getJson } from "../../../lib/fetchRetry";
 import { afterSave, saveRepertoire } from "../../../lib/repertoireSync";
 
@@ -102,7 +101,7 @@ export default function SeancePage() {
     return (
       <main className="arena-app">
         <BookStudy steps={books} bookTitle={(id) => doc.books?.[id]?.title ?? "Mon livre"} diagramsOf={(id) => diagramsOf(doc.diagrams, id)} prog={doc.dprog}
-          onRecord={(key, ok) => update((x) => ({ ...x, dprog: { ...(x.dprog ?? {}), [key]: reviewCard(x.dprog?.[key], ok, new Date()) } }))}
+          onRecord={(key, ok) => update((x) => recordBook(x, key, ok))}
           onExit={() => setPhase("done")} />
       </main>
     );

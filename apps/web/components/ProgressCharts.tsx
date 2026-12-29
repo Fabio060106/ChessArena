@@ -8,14 +8,15 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
 /** Lignes revues chaque jour (sans faute / avec faute), sur les derniers jours ; survol ou toucher pour lire un jour. */
 export function ActivityBars({ days }: { days: Array<DayLog & { day: string; active: boolean }> }) {
   const [pick, setPick] = useState<number | null>(null);
-  const max = Math.max(4, ...days.map((d) => d.l + d.f));
+  const max = Math.max(4, ...days.map((d) => d.l + d.f + (d.b ?? 0)));
   const sel = pick !== null ? days[pick] : null;
   const total = days.reduce((a, d) => a + d.l, 0);
+  const totalB = days.reduce((a, d) => a + (d.b ?? 0), 0);
   return (
     <div>
       <p className="mb-2 h-5 text-xs text-muted" aria-live="polite">
-        {sel ? <><b className="text-text">{short(sel.day)}</b> · {sel.l || sel.f ? <>{plural(sel.l, "ligne")}{sel.l ? <>, dont <span className="text-neon">{sel.ok} sans faute</span></> : null}{sel.f ? <> · <span className="text-win">{plural(sel.f, "erreur")} corrigée{sel.f > 1 ? "s" : ""}</span></> : null}</> : sel.active ? "entraînement" : "repos"}</>
-          : <>{plural(total, "ligne")} revue{total > 1 ? "s" : ""} en {days.length} jours</>}
+        {sel ? <><b className="text-text">{short(sel.day)}</b> · {sel.l || sel.f ? <>{plural(sel.l, "ligne")}{sel.l ? <>, dont <span className="text-neon">{sel.ok} sans faute</span></> : null}{sel.f ? <> · <span className="text-win">{plural(sel.f, "erreur")} corrigée{sel.f > 1 ? "s" : ""}</span></> : null}{sel.b ? <> · <span className="text-gold">{plural(sel.b, "position")} du livre ({sel.bok ?? 0} juste{(sel.bok ?? 0) > 1 ? "s" : ""})</span></> : null}</> : sel.b ? <span className="text-gold">{plural(sel.b, "position")} du livre ({sel.bok ?? 0} juste{(sel.bok ?? 0) > 1 ? "s" : ""})</span> : sel.active ? "entraînement" : "repos"}</>
+          : <>{plural(total, "ligne")} revue{total > 1 ? "s" : ""}{totalB ? `, ${plural(totalB, "position")} du livre` : ""} en {days.length} jours</>}
       </p>
       <div className="flex h-36 items-end gap-[3px]" onMouseLeave={() => setPick(null)}>
         {days.map((d, i) => {
@@ -23,10 +24,11 @@ export function ActivityBars({ days }: { days: Array<DayLog & { day: string; act
           return (
             <button key={d.day} type="button" aria-label={`${short(d.day)} : ${plural(d.l, "ligne")}, ${d.ok} sans faute`} onMouseEnter={() => setPick(i)} onFocus={() => setPick(i)} onClick={() => setPick(i)}
               className={`group relative flex h-full min-w-0 flex-1 flex-col justify-end rounded-sm ${pick === i ? "bg-surface-2" : ""}`}>
-              {d.f > 0 && <span className="block w-full rounded-t-sm bg-win/70" style={{ height: `${(d.f / max) * 100}%` }} />}
+              {(d.b ?? 0) > 0 && <span className="block w-full rounded-t-sm bg-gold/80" style={{ height: `${((d.b ?? 0) / max) * 100}%` }} />}
+              {d.f > 0 && <span className={`block w-full bg-win/70 ${d.b ? "" : "rounded-t-sm"}`} style={{ height: `${(d.f / max) * 100}%` }} />}
               {miss > 0 && <span className={`block w-full bg-danger/80 ${d.f ? "" : "rounded-t-sm"}`} style={{ height: `${(miss / max) * 100}%` }} />}
               {d.ok > 0 && <span className={`block w-full bg-neon ${d.f || miss ? "" : "rounded-t-sm"}`} style={{ height: `${(d.ok / max) * 100}%` }} />}
-              {!d.l && !d.f && <span className={`block h-[3px] w-full rounded-sm ${d.active ? "bg-neon/50" : "bg-line"}`} />}
+              {!d.l && !d.f && !d.b && <span className={`block h-[3px] w-full rounded-sm ${d.active ? "bg-neon/50" : "bg-line"}`} />}
             </button>
           );
         })}
@@ -36,6 +38,7 @@ export function ActivityBars({ days }: { days: Array<DayLog & { day: string; act
         <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-neon" />sans faute</span>
         <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-danger/80" />avec une faute</span>
         <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-win/70" />erreurs corrigées</span>
+        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-gold/80" />positions des livres</span>
       </div>
     </div>
   );

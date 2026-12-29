@@ -312,3 +312,16 @@ describe("pense-bêtes", () => {
     expect(mergeDocs(doc, m, m).memos![k]).toBeUndefined();
   });
 });
+
+describe("les livres comptent dans la série", () => {
+  it("une position du livre ajoute le jour et l'activité ; une propriété lue ajoute seulement le jour", async () => {
+    const { recordBook, asDoc, streakOf } = await import("./repertoire");
+    const now = new Date("2026-12-29T18:00:00");
+    let d = recordBook(asDoc({}), "diag1", true, now);
+    d = recordBook(d, "diag2", false, now);
+    d = recordBook(d, "r:b:abc", true, now);
+    expect(d.dprog?.diag1?.ok).toBe(1);
+    expect(d.log?.["2026-12-29"]).toMatchObject({ b: 2, bok: 1 });
+    expect(streakOf(d, now)).toEqual({ days: 1, today: true });
+  });
+});
