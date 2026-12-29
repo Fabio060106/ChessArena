@@ -333,11 +333,15 @@ export function GameBoard(p: Props) {
   const [mine, setMine] = useState(false);
   const claim = rw?.claim, release = rw?.release, report = rw?.report;
   useEffect(() => { if (!claim || !release) return; setMine(claim(id)); return () => release(id); }, [claim, release, id]);
-  useEffect(() => { if (mine && report) report(p.fen, p.lastMove); }, [mine, report, p.fen, p.lastMove]);
+  const asks = p.interactive && p.myTurn;
+  useEffect(() => { if (mine && report) report(p.fen, p.lastMove, { interactive: asks, orientation: p.orientation }); }, [mine, report, p.fen, p.lastMove, asks, p.orientation]);
   const v = mine ? rw?.view ?? null : null;
+  // la flèche de l'ordi (violette), en plus de celles de l'exercice
+  const eng = mine ? rw?.engineArrow ?? null : null;
+  const engArrow = eng ? [{ ...eng, color: "#c084fc" }] : [];
   return v
-    ? <BoardView {...p} fen={v.fen} serverFen={v.fen} lastMove={v.last} interactive={false} myTurn={false} premoves={NO_PREMOVES} arrows={undefined} marks={undefined} />
-    : <BoardView {...p} />;
+    ? <BoardView {...p} fen={v.fen} serverFen={v.fen} lastMove={v.last} interactive={false} myTurn={false} premoves={NO_PREMOVES} arrows={engArrow.length ? engArrow : undefined} marks={undefined} />
+    : <BoardView {...p} arrows={engArrow.length ? [...(p.arrows ?? []), ...engArrow] : p.arrows} />;
 }
 
 function Arrows({ arrows, orientation }: { arrows: NonNullable<Props["arrows"]>; orientation: Color }) {

@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { sound } from "../lib/sound";
 import { NavIcon } from "./PoleIcon";
 import { RewindCtx, useRewind, type Pos } from "./Rewind";
+import { bestMove, EngineStrip, EvalBar, useEngineAll, useLiveEngine } from "./LiveEngine";
 
 /**
  * L'écran d'entraînement : un grand échiquier, rien d'autre. En haut, une fine barre de progression, la croix pour
@@ -26,7 +27,13 @@ export function CoachBar({ children }: { children: ReactNode }) {
 /** Une touche tapée dans un champ (pense-bête…) n'est pas un raccourci. */
 export const typing = (e: KeyboardEvent) => { const el = e.target as HTMLElement | null; return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable); };
 
-export function FocusShell({ progress, onExit, board, controls, panel, side, overlay, flash, errors = 0, flashKey, hint, onHint, keys = [], wide = false, rewind = true, before, onReplay }: {
+export function FocusShell({ progress, onExit, board, controls, panel, side, overlay, flash, errors = 0, flashKey, hint, onHint, keys = [], wide = false, rewind = true, before, onReplay, engine = true, engineMute = null, onPeek }: {
+  /** l'ordi (barre d'évaluation + ligne sous l'échiquier) ; false pour un exercice où il n'a pas de sens */
+  engine?: boolean;
+  /** l'ordi se tait complètement pour l'instant (la phrase dit pourquoi) : un verdict à deviner, par exemple */
+  engineMute?: string | null;
+  /** on a regardé le coup de l'ordi pendant qu'on cherchait (l'exercice peut le compter comme un indice) */
+  onPeek?: () => void;
   /** revenir en arrière dans les coups montrés (← →) ; false quand l'exercice a déjà sa propre navigation */
   rewind?: boolean;
   /**
@@ -64,13 +71,13 @@ export function FocusShell({ progress, onExit, board, controls, panel, side, ove
 }) {
   const coach = useContext(CoachNote);
   const rw = useRewind(rewind && !wide, before);
-  const canBack = rw.api !== null && rw.hist.length > 1;
+  const canBack = rw.enabled && rw.hist.length > 1;
   const viewed = rw.viewing ? rw.hist[rw.at] : undefined;
   const replayAct = viewed && onReplay ? onReplay(viewed.fen, rw.hist.length - 1 - rw.at) : null;
   const replay = replayAct ? () => { replayAct(); rw.live(); } : null;
   // ← → parcourent les coups (avant les raccourcis de l'exercice) ; → et Fin ne servent qu'en remontant le temps
   useEffect(() => {
-    if (!rw.api) return;
+    if (!rw.enabled) return;
     const onKey = (e: KeyboardEvent) => {
       if (typing(e) || e.ctrlKey || e.metaKey || e.altKey || rw.hist.length < 2) return;
       let used = true;
@@ -115,7 +122,20 @@ export function FocusShell({ progress, onExit, board, controls, panel, side, ove
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }); // eslint-disable-line react-hooks/exhaustive-deps
-  const allKeys: ReadonlyArray<readonly [string, string]> = [...keys, ...(rw.api ? [["← →", "revenir en arrière, avancer"] as const, ["Début / Fin", "premier coup, position actuelle"] as const, ...(onReplay ? [["R", "rejouer d'ici (position passée)"] as const] : [])] : []), ...(panel ? [["I", "infos de la ligne"] as const] : []), ["F", "plein écran"], ["Échap", "quitter"]];
+  // ——— l'ordi : il analyse la position montrée (ou la position passée qu'on regarde) ———
+  const [engOn, setEngOn] = useEngineAll();
+  const engActive = engOn && engine && !wide && !overlay;
+  const [peeked, setPeeked] = useState<string | null>(null);
+  const liveFen = rw.now?.fen ?? null;
+  const shownFen = rw.viewing ? rw.hist[rw.at]?.fen ?? liveFen : liveFen;
+  const ev = useLiveEngine(engActive && !engineMute ? shownFen : null);
+  // à toi de trouver le coup : l'ordi garde sa suite (sauf si tu demandes à voir)
+  const secret = !!rw.now?.interactive && peeked !== liveFen;
+  const best = engActive && !engineMute && !secret ? bestMove(ev) : null;
+  const setArrow = rw.setEngineArrow;
+  useEffect(() => { setArrow(best ? { from: best.slice(0, 2), to: best.slice(2, 4) } : null); }, [best, setArrow]);
+  const peek = () => { setPeeked(liveFen); onPeek?.(); };
+  const allKeys: ReadonlyArray<readonly [string, string]> = [...keys, ...(rw.enabled ? [["← →", "revenir en arrière, avancer"] as const, ["Début / Fin", "premier coup, position actuelle"] as const, ...(onReplay ? [["R", "rejouer d'ici (position passée)"] as const] : [])] : []), ...(panel ? [["I", "infos de la ligne"] as const] : []), ["F", "plein écran"], ["Échap", "quitter"]];
   const ring = flash === "bad" ? "ring-4 ring-danger/70" : flash === "ok" ? "ring-4 ring-win/70" : "ring-0";
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label="Entraînement" onPointerDown={() => sound.unlock()} onKeyDown={() => sound.unlock()}>
@@ -137,12 +157,19 @@ export function FocusShell({ progress, onExit, board, controls, panel, side, ove
             </span>
           )}
         </span>
+        {engine && !wide && <button type="button" onClick={() => setEngOn(!engOn)} aria-pressed={engOn} aria-label={engOn ? "Éteindre l'ordi" : "Allumer l'ordi"} title={engOn ? "Éteindre l'ordi" : "Allumer l'ordi (évaluation, tables de finales, meilleure suite)"} className={`grid size-8 place-items-center rounded-lg text-base ${engOn ? "bg-neon/15 text-neon" : "text-muted hover:bg-surface-2 hover:text-text"}`}>🖥</button>}
         <button type="button" onClick={toggleFull} aria-pressed={full} aria-label={full ? "Quitter le plein écran" : "Plein écran"} title={full ? "Quitter le plein écran (F)" : "Plein écran (F)"} className="grid size-8 place-items-center rounded-lg text-base text-muted hover:bg-surface-2 hover:text-text">{full ? "⤡" : "⤢"}</button>
       </div>
       {coach ? <CoachBar>{coach}</CoachBar> : null}
       <div className="flex min-h-0 flex-1 items-center justify-center gap-4 px-3">
-        <div className={`relative min-w-0 ${wide ? "w-[min(100%,calc(2*(100dvh_-_160px)))] portrait:w-[min(100%,calc((100dvh_-_200px)/2))]" : side ? "w-[min(100%,calc(60dvh_-_100px))] lg:w-[min(100%,calc(100dvh_-_120px))]" : coach ? "w-[min(100%,calc(100dvh_-_176px))]" : "w-[min(100%,calc(100dvh_-_120px))]"}`}>
-          <div key={flash === "bad" ? `bad-${flashKey ?? 0}` : "ok"} className={`rounded-md transition-shadow duration-300 ${rw.viewing ? "ring-4 ring-gold/60" : ring} ${flash === "bad" && !rw.viewing ? "animate-[arena-shake_.45s_ease-in-out]" : ""}`}><RewindCtx.Provider value={rw.api}>{board}</RewindCtx.Provider></div>
+        <div className={`relative min-w-0 ${wide ? "w-[min(100%,calc(2*(100dvh_-_160px)))] portrait:w-[min(100%,calc((100dvh_-_200px)/2))]"
+          : engActive ? (side ? "w-[min(100%,calc(60dvh_-_136px))] lg:w-[min(100%,calc(100dvh_-_156px))]" : coach ? "w-[min(100%,calc(100dvh_-_212px))]" : "w-[min(100%,calc(100dvh_-_156px))]")
+          : side ? "w-[min(100%,calc(60dvh_-_100px))] lg:w-[min(100%,calc(100dvh_-_120px))]" : coach ? "w-[min(100%,calc(100dvh_-_176px))]" : "w-[min(100%,calc(100dvh_-_120px))]"}`}>
+          <div className="flex items-stretch gap-1.5">
+            {engActive && <EvalBar ev={engineMute ? null : ev} orientation={rw.now?.orientation ?? "w"} />}
+            <div key={flash === "bad" ? `bad-${flashKey ?? 0}` : "ok"} className={`min-w-0 flex-1 rounded-md transition-shadow duration-300 ${rw.viewing ? "ring-4 ring-gold/60" : ring} ${flash === "bad" && !rw.viewing ? "animate-[arena-shake_.45s_ease-in-out]" : ""}`}><RewindCtx.Provider value={rw.api}>{board}</RewindCtx.Provider></div>
+          </div>
+          {engActive && <EngineStrip ev={ev} secret={secret} onPeek={peek} onOff={() => setEngOn(false)} mute={engineMute} />}
           {overlay && !rw.viewing && <div className="absolute inset-0 z-10 grid place-items-center bg-ink/60 p-4 backdrop-blur-[2px]">{overlay}</div>}
           {hint && !overlay && !rw.viewing && (
             <div role="status" className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-start gap-2 rounded-xl border border-neon/40 bg-ink/90 px-3 py-2 text-sm shadow-xl backdrop-blur">

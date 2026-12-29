@@ -9,7 +9,6 @@ import { sanSound, sound } from "../../lib/sound";
 import { San } from "../San";
 import { Glyph, label, startTurn } from "./Expose";
 import { RuleCard } from "./RuleCard";
-import { BookEngine, EngineModeSwitch, useEngineMode } from "./BookEngine";
 import { plyOfView, replayPoint } from "../../lib/bookReplay";
 import type { Pos } from "../Rewind";
 
@@ -54,8 +53,6 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
   const graded = useRef(false);
   /** l'ordi a été regardé pendant la question en cours (compte comme un indice) */
   const [peek, setPeek] = useState(false);
-  const [engMode, setEngMode] = useEngineMode();
-  const [engBest, setEngBest] = useState<string | null>(null);
 
   const nodes = useMemo(() => { const out: LineNode[] = []; let n = tree; for (const i of line?.path ?? []) { n = n.k[i]!; out.push(n); } return out; }, [tree, line]);
   const parentAt = (i: number) => (i === 0 ? tree : nodes[i - 1]!);
@@ -210,13 +207,9 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  // l'ordi : toujours, ou seulement dans les variantes et les réfutations ; il se tait pendant une question
-  const engineOn = !finished && (engMode === "on" || (engMode === "var" && (li > 0 || card?.k === "detour")));
-  const quiet = asking && !peek;
   const arrows = [
     ...(asking && hint >= 4 && expected ? [{ from: expected.from, to: expected.to, color: "#22c55e" }] : []),
     ...(card?.k === "wrong" && asking ? [{ from: card.uci.slice(0, 2), to: card.uci.slice(2, 4), color: "#ef4444" }] : []),
-    ...(engineOn && !quiet && engBest ? [{ from: engBest.slice(0, 2), to: engBest.slice(2, 4), color: "#c084fc" }] : []),
   ];
   const totalQ = useMemo(() => lines.reduce((t, l) => {
     let fm = -1; for (let i = l.start; i < l.path.length; i++) if (sideAt(i) === l.side) { fm = i; break; }
@@ -315,11 +308,7 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
         <div className="mt-3 min-h-[5.5rem]" aria-live="polite">{cardView}</div>
       </div>
       {asking && shown.length > 0 && <div className="panel flex flex-col gap-2 p-3">{shown.map((h) => <p key={h.n}>{h.text}</p>)}</div>}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-        <EngineModeSwitch mode={engMode} setMode={setEngMode} />
-        {!finished && <span className="text-xs text-muted">‹ pour revenir en arrière, puis « Rejouer d&apos;ici »</span>}
-      </div>
-      {engineOn && <BookEngine fen={pos.fen} quiet={quiet} onPeek={() => setPeek(true)} onBest={setEngBest} onOff={() => setEngMode("off")} />}
+      {!finished && <p className="px-1 text-xs text-muted">‹ pour revenir en arrière, puis « Rejouer d&apos;ici » · 🖥 l&apos;ordi, en haut à droite</p>}
       {!finished && <p className="px-1 text-xs leading-relaxed text-muted">{nodes.slice(0, ply).map((n, i) => <Fragment key={i}><span className={i < (line?.start ?? 0) ? "opacity-50" : i === line?.start && li > 0 ? "font-semibold text-text" : questionAt(i) ? "text-text" : ""}>{label(fen, i, i === 0 || !!nodes[i - 1]?.c)}<San san={n.m} /><Glyph g={n.g} /></span> </Fragment>)}</p>}
     </div>
   );
@@ -327,7 +316,7 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
   const waiting = finished || (card?.k === "good" && !!card.node.c) || card?.k === "note" || card?.k === "next" || (card?.k === "wrong" && card.book !== null) || (card?.k === "detour" && !!detour && (card.n >= detour.length || card.hold));
   return (
     <FocusShell progress={totalQ ? Math.min(1, asked.length / totalQ) : finished ? 1 : 0} onExit={onDone} errors={failed} flashKey={failed} flash={finished ? (failed ? "bad" : "ok") : null}
-      onReplay={onReplay} before={line && line.start > 0 ? linePos.slice(0, line.start) : undefined}
+      onReplay={onReplay} before={line && line.start > 0 ? linePos.slice(0, line.start) : undefined} onPeek={() => { if (asking) setPeek(true); }}
       keys={[["Entrée", "continuer"], ["H", "un indice"], ["S", "passer la variante"]]}
       board={<Board fen={pos.fen} color={me} orientation={orient} interactive={asking} last={pos.last} arrows={arrows} onMove={onMove} />}
       side={side}

@@ -9,7 +9,7 @@ import { FocusBtn, FocusShell, typing, CoachBar, CoachNote } from "../FocusShell
 import { isReviewQuestion, nodeAt, positionAt, trainLines, type LineNode, type TrainLine } from "../../lib/bookLine";
 import { sanSound, sound } from "../../lib/sound";
 import { San } from "../San";
-import { BookEngine, EngineModeSwitch, useEngineMode } from "./BookEngine";
+import { bestMove, EngineStrip, EvalBar, useEngineAll, useLiveEngine } from "../LiveEngine";
 import { plyOfView, replayPoint } from "../../lib/bookReplay";
 
 export const startTurn = (fen: string): "w" | "b" => (fen.split(" ")[1] === "b" ? "b" : "w");
@@ -93,23 +93,30 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain, onLearn, diagr
 
   const coach = useContext(CoachNote);
   const here = path.length ? nodeAt(tree, path) : null;
-  const [engMode, setEngMode] = useEngineMode();
-  const [engBest, setEngBest] = useState<string | null>(null);
-  // « Variantes » : l'ordi s'allume dès qu'on quitte la suite principale
-  const engineOn = engMode === "on" || (engMode === "var" && path.some((i) => i > 0));
+  // l'ordi (le même réglage que dans les exercices) : barre d'évaluation et meilleure suite
+  const [engOn, setEngOn] = useEngineAll();
+  const ev = useLiveEngine(engOn ? pos.fen : null);
+  const engBest = engOn ? bestMove(ev) : null;
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label={`Exposé : ${title}`}>
       <div className="flex h-11 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)]">
         <button type="button" onClick={onDone} aria-label="Fermer" title="Fermer (Échap)" className="grid size-8 place-items-center rounded-lg text-lg text-muted hover:bg-surface-2 hover:text-text">✕</button>
         <p className="min-w-0 truncate text-sm font-semibold">{title}</p>
-        {onLearn && <button type="button" onClick={onLearn} className="neon-btn ml-auto rounded-lg px-3 py-1.5 text-sm font-semibold">🎓 Comprendre</button>}
-        {onTrain && <button type="button" onClick={onTrain} className={`${onLearn ? "" : "ml-auto "}rounded-lg border border-line px-3 py-1.5 text-sm font-semibold hover:border-neon/50`}>▶ Rejouer de mémoire</button>}
+        <button type="button" onClick={() => setEngOn(!engOn)} aria-pressed={engOn} aria-label={engOn ? "Éteindre l'ordi" : "Allumer l'ordi"} title={engOn ? "Éteindre l'ordi" : "Allumer l'ordi"} className={`ml-auto grid size-8 shrink-0 place-items-center rounded-lg text-base ${engOn ? "bg-neon/15 text-neon" : "text-muted hover:bg-surface-2 hover:text-text"}`}>🖥</button>
+        {onLearn && <button type="button" onClick={onLearn} className="neon-btn rounded-lg px-3 py-1.5 text-sm font-semibold">🎓 Comprendre</button>}
+        {onTrain && <button type="button" onClick={onTrain} className="rounded-lg border border-line px-3 py-1.5 text-sm font-semibold hover:border-neon/50">▶ Rejouer de mémoire</button>}
       </div>
       {coach ? <CoachBar>{coach}</CoachBar> : null}
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3 lg:flex-row lg:items-start lg:justify-center">
         <div className="mx-auto w-full max-w-[min(100%,calc(100dvh_-_140px))] shrink-0 lg:mx-0 lg:w-[min(60vw,calc(100dvh_-_120px))]">
-          <Board fen={pos.fen} color={toMove} orientation={color} interactive={!!nodeAt(tree, path)?.k.length} last={pos.last} onMove={onBoardMove}
-            arrows={engineOn && engBest ? [{ from: engBest.slice(0, 2), to: engBest.slice(2, 4), color: "#c084fc" }] : []} />
+          <div className="flex items-stretch gap-1.5">
+            {engOn && <EvalBar ev={ev} orientation={color} />}
+            <div className="min-w-0 flex-1">
+              <Board fen={pos.fen} color={toMove} orientation={color} interactive={!!nodeAt(tree, path)?.k.length} last={pos.last} onMove={onBoardMove}
+                arrows={engBest ? [{ from: engBest.slice(0, 2), to: engBest.slice(2, 4), color: "#c084fc" }] : []} />
+            </div>
+          </div>
+          {engOn && <EngineStrip ev={ev} secret={false} onOff={() => setEngOn(false)} />}
           <div className="mt-2 flex items-center justify-center gap-2">
             <FocusBtn label="Début (Origine)" onClick={() => setPath([])}><NavIcon to="first" /></FocusBtn>
             <FocusBtn label="Coup précédent (←)" onClick={() => setPath(path.slice(0, -1))} disabled={!path.length}><NavIcon to="prev" /></FocusBtn>
@@ -123,10 +130,6 @@ export function ExposeViewer({ fen, tree, title, onDone, onTrain, onLearn, diagr
           {tree.c ? <p className="mb-2 rounded-lg bg-neon/10 px-3 py-2 font-sans text-sm"><b className="text-neon">L&apos;idée · </b>{tree.c}</p> : null}
           <p className="mb-2 font-sans text-xs text-muted">{color === "w" ? "Les Blancs jouent" : "Les Noirs jouent"} · joue les coups sur l&apos;échiquier, ou ← → pour avancer et ↑ ↓ entre les variantes</p>
           <p className="flex flex-wrap gap-x-1 gap-y-0.5">{renderLine(tree, [], 0, 0, true)}</p>
-          <div className="mt-3 flex flex-col gap-2 border-t border-line pt-3 font-sans">
-            <EngineModeSwitch mode={engMode} setMode={setEngMode} />
-            {engineOn && <BookEngine fen={pos.fen} quiet={false} onPeek={() => {}} onBest={setEngBest} onOff={() => setEngMode("off")} />}
-          </div>
         </section>
       </div>
     </div>

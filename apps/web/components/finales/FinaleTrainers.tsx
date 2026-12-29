@@ -94,6 +94,7 @@ export function VerdictBlitz({ cards, onAnswer, onDone, onNext }: { cards: Final
   );
   return (
     <FocusShell keys={[["G, N, P", "gagné, nulle, perdu"], ["Entrée", "position suivante"]]} progress={idx / cards.length} onExit={onDone} errors={errs} flashKey={errs}
+      engineMute={answer ? null : "L'ordi se tait : donne d'abord ton verdict."}
       flash={answer ? (ok ? "ok" : "bad") : null}
       hint={answer && !hideRule ? <><b>{card.name}.</b> {card.rule}</> : undefined} onHint={() => setHideRule(true)}
       board={<Board fen={card.fen} color={color} interactive={false} />}

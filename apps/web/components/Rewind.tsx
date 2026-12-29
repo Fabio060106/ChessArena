@@ -8,13 +8,17 @@ import { createContext, useCallback, useEffect, useMemo, useRef, useState } from
  * l'exercice. Un coup repris (erreur annulée) efface la fin de la suite ; une nouvelle position recommence la suite.
  */
 export interface Pos { fen: string; last: string | null }
+/** Ce que l'échiquier suivi dit de lui-même : à toi de jouer ? dans quel sens ? */
+export interface BoardMeta { interactive: boolean; orientation: "w" | "b" }
 export interface RewindApi {
   /** le premier échiquier de l'écran est celui qu'on suit (les autres sont ignorés) */
   claim(id: string): boolean;
   release(id: string): void;
-  report(fen: string, last: string | null): void;
+  report(fen: string, last: string | null, meta?: BoardMeta): void;
   /** la position passée affichée, ou null (position actuelle) */
   view: Pos | null;
+  /** la flèche de l'ordi, ajoutée sur l'échiquier suivi */
+  engineArrow: { from: string; to: string } | null;
 }
 export const RewindCtx = createContext<RewindApi | null>(null);
 
@@ -57,13 +61,20 @@ export function leadUp(pgn: string, fen: string, max = 400): Pos[] {
 
 export function useRewind(enabled: boolean, before?: readonly Pos[]) {
   const [hist, setHist] = useState<Pos[]>([]);
+  /** la position actuelle de l'échiquier suivi (même sans retour en arrière : l'ordi l'analyse) */
+  const [now, setNow] = useState<(BoardMeta & { fen: string }) | null>(null);
+  const [engineArrow, setEngineArrow] = useState<{ from: string; to: string } | null>(null);
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
   const [view, setView] = useState<number | null>(null);
   const owner = useRef<string | null>(null);
   const beforeRef = useRef(before);
   beforeRef.current = before;
   const claim = useCallback((id: string) => { if (!owner.current || owner.current === id) { owner.current = id; return true; } return false; }, []);
   const release = useCallback((id: string) => { if (owner.current === id) owner.current = null; }, []);
-  const report = useCallback((fen: string, last: string | null) => {
+  const report = useCallback((fen: string, last: string | null, meta?: BoardMeta) => {
+    setNow((n) => (n && n.fen === fen && n.interactive === !!meta?.interactive && n.orientation === (meta?.orientation ?? "w") ? n : { fen, interactive: !!meta?.interactive, orientation: meta?.orientation ?? "w" }));
+    if (!enabledRef.current) return;
     setHist((h) => {
       const n = h.length;
       const top = h[n - 1];
@@ -92,6 +103,7 @@ export function useRewind(enabled: boolean, before?: readonly Pos[]) {
     return j >= last ? null : j;
   }), [hist.length]);
   const at = view ?? hist.length - 1;
-  const api = useMemo<RewindApi | null>(() => (enabled ? { claim, release, report, view: view !== null ? hist[view] ?? null : null } : null), [enabled, claim, release, report, view, hist]);
-  return { api, hist, at, viewing: view !== null, go, live: () => setView(null) };
+  // toujours là (l'ordi suit l'échiquier) ; sans retour en arrière, on ne remonte simplement pas les coups
+  const api = useMemo<RewindApi>(() => ({ claim, release, report, view: enabled && view !== null ? hist[view] ?? null : null, engineArrow }), [enabled, claim, release, report, view, hist, engineArrow]);
+  return { api, enabled, hist, at, now, viewing: enabled && view !== null, go, live: () => setView(null), setEngineArrow };
 }
