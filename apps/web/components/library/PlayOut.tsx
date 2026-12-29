@@ -6,6 +6,7 @@ import { FocusBtn, FocusShell } from "../FocusShell";
 import { San } from "../San";
 import { Engine } from "../../lib/engine";
 import { Leela } from "../../lib/leela";
+import { masterMoves } from "../../lib/masterDb";
 import { makeOracle } from "../../lib/oracle";
 import { sanSound, sound } from "../../lib/sound";
 import type { TbCategory } from "../../lib/tablebase";
@@ -63,6 +64,18 @@ export function PlayOut({ fen, title, onDone, onResult, onNext }: { fen: string;
   /** le coup d'un adversaire humain (null : on garde celui de la défense parfaite) */
   const humanMove = async (fens: string[]): Promise<string | null> => {
     const at = fens[fens.length - 1]!;
+    // dans l'ouverture : un coup que des humains jouent vraiment ici (base de parties), tiré selon sa fréquence
+    if (Number(at.split(" ")[5]) <= 15) {
+      try {
+        const ms = (await masterMoves(at)).filter((m) => m.games >= 3);
+        const total = ms.reduce((a, m) => a + Math.pow(m.games, 0.8), 0);
+        if (ms.length && ms.reduce((a, m) => a + m.games, 0) >= 10) {
+          let r = Math.random() * total;
+          for (const m of ms) { r -= Math.pow(m.games, 0.8); if (r <= 0) return m.uci; }
+          return ms[0]!.uci;
+        }
+      } catch { /* pas de base : on passe au moteur */ }
+    }
     if (level === "leela") {
       try { if (!leela.current) leela.current = new Leela(); } catch { return null; }
       const l = leela.current;
