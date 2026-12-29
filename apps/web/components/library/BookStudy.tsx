@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { StaticBoard } from "../StaticBoard";
 import { DiagramPlayer } from "./DiagramPlayer";
-import { CoachBar, typing } from "../FocusShell";
+import { CoachBar, SessionStep, typing } from "../FocusShell";
 import { ruleKey, type CourseRule, type Step } from "../../lib/bookCourse";
 import type { Diagram } from "../../lib/library";
 import type { CardProgress } from "../../lib/finales";
@@ -39,8 +39,12 @@ export function BookStudy({ steps, bookTitle, diagramsOf, prog, onRecord, onExit
   // pour « quelle règle ? » : seulement les propriétés déjà présentées (sinon on devinerait au hasard)
   const others = diagramsOf(d.book).filter((x) => x.id === d.id || (x.rule && prog?.[ruleKey(x.book, x.rule.trim())]));
   const game = step.kind === "learn" ? "learn" : step.game;
-  return <DiagramPlayer key={`p-${i}`} diagram={d} bookTitle={bookTitle(d.book)} game={game} others={others.length >= 4 ? others : diagramsOf(d.book)}
-    onResult={(ok) => onRecord(d.id, ok)} onDone={quit} onNext={next} />;
+  return (
+    <SessionStep.Provider value={`Séance ${progress}`}>
+      <DiagramPlayer key={`p-${i}`} diagram={d} bookTitle={bookTitle(d.book)} game={game} others={others.length >= 4 ? others : diagramsOf(d.book)}
+        onResult={(ok) => onRecord(d.id, ok)} onDone={quit} onNext={next} />
+    </SessionStep.Provider>
+  );
 }
 
 /** Une propriété nouvelle : on la lit avec le diagramme qui la montre, avant de rejouer son exposé. */

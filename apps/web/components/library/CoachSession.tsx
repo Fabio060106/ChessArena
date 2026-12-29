@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { CoachNote } from "../FocusShell";
+import { CoachNote, SessionStep } from "../FocusShell";
 import { DiagramPlayer } from "./DiagramPlayer";
 import { RuleIntro } from "./BookStudy";
 import { ruleKey, type CourseSection } from "../../lib/bookCourse";
@@ -70,10 +70,14 @@ export function CoachSession({ sections, bookTitle, diagramsOf, prog, onRecord, 
   // pour « quelle règle ? » : seulement les idées déjà présentées
   const book = diagramsOf();
   const others = book.filter((x) => x.id === real.id || (x.rule && prog?.[ruleKey(x.book, x.rule.trim())]));
+  const worked = mem.done.filter((x) => x.ok !== null).length;
+  const right = mem.done.filter((x) => x.ok).length;
   return (
     <CoachNote.Provider value={note}>
-      <DiagramPlayer key={`p-${n}`} diagram={d} bookTitle={bookTitle} game={game} others={others.length >= 4 ? others : book}
-        onResult={record} onDone={pause} onNext={next} />
+      <SessionStep.Provider value={worked ? `♔ ${right}/${worked} juste${right > 1 ? "s" : ""}` : "♔ Coach"}>
+        <DiagramPlayer key={`p-${n}`} diagram={d} bookTitle={bookTitle} game={game} others={others.length >= 4 ? others : book}
+          onResult={record} onDone={pause} onNext={next} />
+      </SessionStep.Provider>
     </CoachNote.Provider>
   );
 }

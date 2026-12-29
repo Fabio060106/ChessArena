@@ -12,6 +12,8 @@ import { bestMove, EngineStrip, EvalBar, useEngineAll, useLiveEngine } from "./L
  */
 /** La phrase du coach, affichée au-dessus de l'échiquier dans tous les exercices d'une séance avec le coach. */
 export const CoachNote = createContext<ReactNode>(null);
+/** Où l'on en est dans une séance de plusieurs exercices (« 3 / 11 »), affiché en haut de chaque exercice. */
+export const SessionStep = createContext<string | null>(null);
 
 /** Le bandeau du coach (aussi utilisé hors de l'écran d'entraînement, pour la présentation d'une idée). */
 export function CoachBar({ children }: { children: ReactNode }) {
@@ -70,6 +72,7 @@ export function FocusShell({ progress, onExit, board, controls, panel, side, ove
   flashKey?: number;
 }) {
   const coach = useContext(CoachNote);
+  const session = useContext(SessionStep);
   const rw = useRewind(rewind && !wide, before);
   const canBack = rw.enabled && rw.hist.length > 1;
   const viewed = rw.viewing ? rw.hist[rw.at] : undefined;
@@ -141,6 +144,7 @@ export function FocusShell({ progress, onExit, board, controls, panel, side, ove
     <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label="Entraînement" onPointerDown={() => sound.unlock()} onKeyDown={() => sound.unlock()}>
       <div className="flex h-11 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)]">
         <button type="button" onClick={onExit} aria-label="Quitter l'entraînement" title="Quitter (Échap)" className="grid size-8 place-items-center rounded-lg text-lg text-muted hover:bg-surface-2 hover:text-text">✕</button>
+        {session && <span className="tabular shrink-0 rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-semibold text-muted" title="Étape de la séance">{session}</span>}
         <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Avancement de la séance">
           <div className="h-full rounded-full bg-neon transition-all duration-500" style={{ width: `${Math.round(progress * 100)}%` }} />
         </div>

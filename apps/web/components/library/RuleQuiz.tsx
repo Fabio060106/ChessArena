@@ -1,6 +1,6 @@
 "use client";
 import { useContext, useEffect, useRef, useState } from "react";
-import { CoachBar, CoachNote, typing } from "../FocusShell";
+import { CoachBar, CoachNote, SessionStep, typing } from "../FocusShell";
 import { StaticBoard } from "../StaticBoard";
 import { sound } from "../../lib/sound";
 import { ruleTitle } from "../../lib/bookCourse";
@@ -44,10 +44,12 @@ export function RuleQuiz({ fen, title, rule, choices, onResult, onDone, onNext }
   const orient = fen.split(" ")[1] === "b" ? "b" : "w";
   const ok = mcq ? picked !== null && choices[picked] === rule : null;
   const coach = useContext(CoachNote);
+  const session = useContext(SessionStep);
   return (
     <div className="fixed inset-0 z-[100] flex flex-col bg-ink text-text" role="dialog" aria-label={`Règle : ${title}`}>
       <div className="flex h-11 shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)]">
         <button type="button" onClick={onDone} aria-label="Quitter" title="Quitter (Échap)" className="grid size-8 place-items-center rounded-lg text-lg text-muted hover:bg-surface-2 hover:text-text">✕</button>
+        {session && <span className="tabular shrink-0 rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-semibold text-muted" title="Étape de la séance">{session}</span>}
         <p className="min-w-0 truncate text-sm font-semibold">{title}</p>
       </div>
       {coach ? <CoachBar>{coach}</CoachBar> : null}
