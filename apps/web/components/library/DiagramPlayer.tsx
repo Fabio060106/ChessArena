@@ -5,6 +5,7 @@ import { diagramCard, lineOf, ruleChoices, type Diagram, type Game } from "../..
 import { LineTrainer } from "./Expose";
 import { LearnTrainer } from "./Learn";
 import { RuleQuiz } from "./RuleQuiz";
+import { PlayOut } from "./PlayOut";
 
 /**
  * Un diagramme de ta bibliothèque, joué avec l'un des jeux : comprendre l'exposé du livre, le rejouer de mémoire, ou ceux de la forge
@@ -25,6 +26,7 @@ export function DiagramPlayer({ diagram, bookTitle, game, onResult, onDone, onNe
   }
   const tree = game === "line" ? lineOf(diagram) : null;
   if (tree) return <LineTrainer key={`l-${diagram.id}`} fen={diagram.fen} tree={tree} title={card.name} diagram={diagram} onResult={onResult} onDone={onDone} onNext={onNext} />;
+  if (game === "spar") return <PlayOut key={`s-${diagram.id}`} fen={diagram.fen} title={card.name} onResult={onResult} onDone={onDone} onNext={onNext} />;
   if (game === "verdict") return <VerdictBlitz key={`v-${diagram.id}`} cards={[card]} onAnswer={(_, ok) => onResult(ok)} onDone={onDone} onNext={onNext} />;
   if (game === "key") return <KeyMove key={`k-${diagram.id}`} card={card} onResult={onResult} onDone={onDone} onNext={onNext} />;
   if (game === "pair") return <MinimalPair key={`m-${diagram.id}`} fen={diagram.fen} name={card.name} rule={diagram.note} onResult={onResult} onDone={onDone} onNext={onNext} />;

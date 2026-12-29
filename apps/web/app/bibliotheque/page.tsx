@@ -23,7 +23,7 @@ import { afterSave, saveRepertoire } from "../../lib/repertoireSync";
 
 const EMPTY = "8/8/8/8/8/8/8/8 w - - 0 1";
 const SUGGESTED = "Manuel des finales (Dvoretsky)";
-const GAME_LABEL: Record<Game, string> = { rule: "📜 Quelle règle ?", line: "🧠 Rejouer de mémoire", verdict: "⚡ Verdict", key: "🔑 Coup unique", pair: "⚖ Paire minimale", prove: "♟ Démontre-le" };
+const GAME_LABEL: Record<Game, string> = { spar: "♟ Contre l'ordi", rule: "📜 Quelle règle ?", line: "🧠 Rejouer de mémoire", verdict: "⚡ Verdict", key: "🔑 Coup unique", pair: "⚖ Paire minimale", prove: "♟ Démontre-le" };
 const SHORT: Record<string, string> = { w: "1-0", draw: "½-½", b: "0-1" };
 
 type Draft = { id?: string; fen: string; chapter: string; page: string; label: string; note: string; rule: string; key: boolean; line: string };
@@ -608,7 +608,7 @@ export default function BibliothequePage() {
 
       {openD && book && (() => {
         const f = openD.forged && openD.forged !== "unsure" ? openD.forged : null;
-        const games = gamesOf(openD);
+        const games = gamesOf(openD).filter((g) => g !== "spar");
         return (
           <div role="dialog" aria-modal="true" aria-label="Diagramme" className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:items-center" onClick={() => setOpen(null)}
 >

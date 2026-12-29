@@ -23,7 +23,10 @@ const keyOf = (fen: string) => fen.split(" ").slice(0, 4).join(" ");
  * un coup laisse filer le résultat, on te le dit tout de suite (tu continues ou tu reprends). Pour les exercices du
  * livre sans solution : tu vérifies en jouant.
  */
-export function PlayOut({ fen, title, onDone }: { fen: string; title: string; onDone: () => void }) {
+/** coups à tenir sans laisser filer le résultat pour réussir l'exercice (dans une séance) */
+const HOLD = 12;
+
+export function PlayOut({ fen, title, onDone, onResult, onNext }: { fen: string; title: string; onDone: () => void; onResult?: (ok: boolean) => void; onNext?: () => void }) {
   const [me, setMe] = useState<"w" | "b">(turnOf(fen));
   const [hist, setHist] = useState<Ply[]>([{ fen, last: null, san: null }]);
   const [thinking, setThinking] = useState(false);
@@ -32,6 +35,9 @@ export function PlayOut({ fen, title, onDone }: { fen: string; title: string; on
   const [now, setNow] = useState<TbCategory | null>(null);
   const [source, setSource] = useState<"tables" | "moteur" | null>(null);
   const [slip, setSlip] = useState<{ san: string; was: TbCategory; is: TbCategory } | null>(null);
+  /** la note de l'exercice : donnée une fois (le premier coup qui laisse filer, la fin de partie, ou 12 coups tenus) */
+  const [graded, setGraded] = useState<boolean | null>(null);
+  const grade = (ok: boolean) => { if (graded !== null) return; setGraded(ok); onResult?.(ok); sound.play(ok ? "right" : "wrong"); };
   const eng = useRef<Engine | null>(null);
   useEffect(() => { try { eng.current = new Engine(undefined, 32); } catch { eng.current = null; } return () => eng.current?.terminate(); }, []);
   const oracle = useMemo(() => makeOracle(() => eng.current, 18), []);
@@ -81,10 +87,12 @@ export function PlayOut({ fen, title, onDone }: { fen: string; title: string; on
     setHist((h) => [...h, { fen: after, last: from + to, san: m.san }]);
     setSlip(null);
     // ton coup garde-t-il ce que valait la position ?
+    const mineCount = hist.filter((p, i) => i > 0 && turnOf(hist[i - 1]!.fen) === me).length + 1;
     if (!c.isGameOver()) void oracle(after).then((o) => {
       if (!o) return;
       const mine = flip(o.category);
-      if (before && RANK[mine] < RANK[before]) setSlip({ san: m.san, was: before, is: mine });
+      if (before && RANK[mine] < RANK[before]) { setSlip({ san: m.san, was: before, is: mine }); grade(false); }
+      else if (mineCount >= HOLD) grade(true);
     });
     return true;
   };
@@ -105,6 +113,12 @@ export function PlayOut({ fen, title, onDone }: { fen: string; title: string; on
   };
 
   const end = over ? (game.isCheckmate() ? (turnOf(cur.fen) === me ? "Mat : l'ordi a gagné." : "Mat : tu as gagné ✓") : game.isStalemate() ? "Pat : nulle." : "Nulle.") : null;
+  // fin de partie : réussi si c'est le résultat visé (ou mieux)
+  useEffect(() => {
+    if (!over || graded !== null || !onResult) return;
+    const got: TbCategory = game.isCheckmate() ? (turnOf(cur.fen) === me ? "loss" : "win") : "draw";
+    grade(!goal || RANK[got] >= RANK[goal]);
+  }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
   const moves = hist.slice(1).map((p, i) => {
     const ply = i + (turnOf(fen) === "b" ? 1 : 0);
     const n = (Number(fen.split(" ")[5]) || 1) + Math.floor(ply / 2);
@@ -122,6 +136,7 @@ export function PlayOut({ fen, title, onDone }: { fen: string; title: string; on
           : thinking ? <span className="text-muted">L&apos;ordi réfléchit…</span> : myTurn ? <span>À toi, avec {SIDE[me]}{goal ? <> · objectif : <b>{GOAL[goal]}</b></> : null}</span> : null}</span>
         {hist.length > 1 && <FocusBtn label="Reprendre mon coup" onClick={takeBack}>↶</FocusBtn>}
         <FocusBtn label="Recommencer" onClick={() => restart()}>↺</FocusBtn>
+        {graded !== null && onNext && <FocusBtn primary label="Exercice suivant" onClick={onNext}>Suivante ▶</FocusBtn>}
       </>}
       side={
         <div className="flex flex-col gap-3 text-sm">
@@ -130,6 +145,8 @@ export function PlayOut({ fen, title, onDone }: { fen: string; title: string; on
             <p className="mt-1 font-display text-lg font-semibold">♟ Contre l&apos;ordi</p>
             <p className="mt-1 text-muted">Tu joues {SIDE[me]}{goal ? <>, objectif : <b className="text-text">{GOAL[goal]}</b></> : null}. L&apos;ordi défend avec {source === "moteur" ? "Stockfish" : "les tables de finales (jeu parfait)"}{source === null ? " ou Stockfish" : ""}.</p>
             {now && goal && !end && <p className="mt-2 text-xs">Maintenant : <b className={RANK[now] < RANK[goal] ? "text-danger" : "text-win"}>{now === "win" ? "gagné pour toi" : now === "draw" ? "nulle" : "perdu pour toi"}</b> <span className="text-muted">({by})</span></p>}
+            {onResult && graded === null && <p className="mt-2 text-xs text-muted">Réussi si tu tiens ton objectif {HOLD} coups sans le laisser filer, ou jusqu&apos;à la fin de la partie.</p>}
+            {graded === true && !slip && <p className="mt-2 rounded-lg bg-win/10 px-3 py-2 font-semibold text-win">✓ Objectif tenu : exercice réussi. Tu peux continuer à jouer pour aller au bout.</p>}
             {slip && <p className="mt-2 rounded-lg bg-danger/10 px-3 py-2"><b><San san={slip.san} /></b> {lost}. Reprends ton coup (↶) pour chercher mieux, ou continue pour voir comment l&apos;ordi en profite.</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={() => restart(me === "w" ? "b" : "w")} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold hover:border-neon/50">⇄ Jouer {SIDE[me === "w" ? "b" : "w"]}</button>

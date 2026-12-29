@@ -151,7 +151,8 @@ export async function forgeDiagram(fen: string, oracle: Oracle, now = new Date()
   };
 }
 
-export type Game = "rule" | "line" | "verdict" | "key" | "pair" | "prove";
+/** … et « spar » : jouer la position contre l'ordi (les exercices du livre, sans solution à rejouer) */
+export type Game = "rule" | "line" | "verdict" | "key" | "pair" | "prove" | "spar";
 
 /** L'exposé d'un diagramme, s'il a des coups. */
 export function lineOf(d: Pick<Diagram, "fen" | "line">) {
@@ -176,11 +177,15 @@ export function gamesOf(d: Diagram): Game[] {
   const g: Game[] = [];
   if (d.rule?.trim()) g.push("rule");
   if (tree && mainLine(tree).length) g.push("line");
-  if (!d.forged || d.forged === "unsure") return g;
-  g.push("verdict");
-  if (d.forged.unique) g.push("key");
-  if (d.forged.pair) g.push("pair");
-  if (d.forged.category !== "loss") g.push("prove");
+  // un exercice (ni coups ni propriété) se travaille aussi contre l'ordi, tout de suite, sans attendre la forge
+  const exercise = !g.length;
+  if (d.forged && d.forged !== "unsure") {
+    g.push("verdict");
+    if (d.forged.unique) g.push("key");
+    if (d.forged.pair) g.push("pair");
+    if (d.forged.category !== "loss") g.push("prove");
+  }
+  if (exercise) g.push("spar");
   return g;
 }
 

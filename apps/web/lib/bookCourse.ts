@@ -154,11 +154,13 @@ export function studyQueue(sections: readonly CourseSection[], prog: Record<stri
 
   // 3. le reste à revoir, puis les nouveaux diagrammes dont la propriété est présentée (ou qui n'en ont pas)
   const all = sections.flatMap((s) => [...s.rules.flatMap((r) => r.diagrams), ...s.others]);
+  // un exercice du livre attend que les idées de sa section aient été présentées
+  const ready = new Set(sections.filter((s) => s.rules.every((r) => introduced.has(r.key))).flatMap((s) => s.others.map((d) => d.id)));
   for (const d of all.filter(due).sort((a, b) => dueAt(a) - dueAt(b))) play(d);
   for (const d of all) {
     if (full()) break;
     const r = ruleOf.get(d.id);
-    if (prog?.[d.id] || used.has(d.id) || (r && !introduced.has(r.key))) continue;
+    if (prog?.[d.id] || used.has(d.id) || (r && !introduced.has(r.key)) || (!r && !ready.has(d.id))) continue;
     if (lineOf(d)) { used.add(d.id); steps.push({ kind: "learn", diagram: d }); } else play(d);
   }
   return steps;

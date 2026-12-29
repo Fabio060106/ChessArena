@@ -66,18 +66,20 @@ const diag = (id: string, extra: Partial<Diagram> = {}): Diagram => ({
 describe("révision d'un livre", () => {
   it("les jeux tournent d'une révision à l'autre", () => {
     const d = diag("a");
-    expect(gamesOf(d)).toEqual(["verdict", "key", "pair", "prove"]);
+    expect(gamesOf(d)).toEqual(["verdict", "key", "pair", "prove", "spar"]);
     expect(gameFor(d, undefined)).toBe("verdict");
     expect(gameFor(d, { streak: 1, due: "", ok: 1, fail: 0, seen: null })).toBe("key");
     expect(gameFor(d, { streak: 0, due: "", ok: 1, fail: 2, seen: null })).toBe("prove");
-    expect(gameFor(diag("b", { forged: "unsure" }), undefined)).toBeNull();
+    // un exercice pas encore forgé se joue déjà contre l'ordi
+    expect(gameFor(diag("b", { forged: "unsure" }), undefined)).toBe("spar");
+    expect(gameFor(diag("c", { forged: "unsure", line: "1. Rd4" }), undefined)).toBe("line");
   });
-  it("file : dues d'abord (essentielles en tête), puis nouvelles ; les non forgées sont écartées", () => {
+  it("file : dues d'abord (essentielles en tête), puis nouvelles ; les exercices non forgés se jouent contre l'ordi", () => {
     const now = Date.parse("2026-12-17T12:00:00Z");
     const ds = [diag("a"), diag("bb", { key: true }), diag("ccc"), diag("dddd", { forged: "unsure" })];
     const prog = { a: { streak: 1, due: "2026-12-16T00:00:00Z", ok: 1, fail: 0, seen: null }, bb: { streak: 1, due: "2026-12-17T00:00:00Z", ok: 1, fail: 0, seen: null } };
-    expect(reviewQueue(ds, prog, now).map((d) => d.id)).toEqual(["bb", "a", "ccc"]);
-    expect(bookStats(ds, prog, now)).toEqual({ total: 4, due: 2, fresh: 1 });
+    expect(reviewQueue(ds, prog, now).map((d) => d.id)).toEqual(["bb", "a", "ccc", "dddd"]);
+    expect(bookStats(ds, prog, now)).toEqual({ total: 4, due: 2, fresh: 2 });
   });
   it("le diagramme devient une fiche jouable", () => {
     const c = diagramCard(diag("a", { chapter: "1.1", page: "12", label: "1-3", note: "Le pont !" }), "Dvoretsky");
