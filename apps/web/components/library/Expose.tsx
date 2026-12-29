@@ -11,6 +11,8 @@ import { sanSound, sound } from "../../lib/sound";
 import { San } from "../San";
 import { bestMove, EngineStrip, EvalBar, useEngineAll, useLiveEngine } from "../LiveEngine";
 import { plyOfView, replayPoint } from "../../lib/bookReplay";
+import { useJudge } from "./useJudge";
+import { judgementShort, type Judgement } from "../../lib/judge";
 
 export const startTurn = (fen: string): "w" | "b" => (fen.split(" ")[1] === "b" ? "b" : "w");
 /** numéro du coup d'indice `i` (0 = premier coup après le diagramme) ; « 12. » pour les Blancs, « 12… » pour les Noirs */
@@ -176,7 +178,9 @@ export function LineTrainer({ fen, tree, title, onResult, onDone, onNext, diagra
   const [li, setLi] = useState(0);
   const line = lines[li];
   const [ply, setPly] = useState(line?.start ?? 0);
-  const [wrong, setWrong] = useState<{ tried: string; uci: string } | null>(null);
+  /** ton coup n'est pas celui du livre ; `counted` : il a compté comme une faute ; `judge` : l'avis de l'ordi */
+  const [wrong, setWrong] = useState<{ tried: string; uci: string; counted: boolean; judge?: Judgement | "pending" } | null>(null);
+  const judge = useJudge();
   const [errors, setErrors] = useState(0);
   const [finished, setFinished] = useState(lines.length === 0);
   const [graded, setGraded] = useState(false);
@@ -229,12 +233,20 @@ export function LineTrainer({ fen, tree, title, onResult, onDone, onNext, diagra
     try { mv = c.move({ from, to, promotion: promotion ?? "q" }); } catch { return false; }
     if (mv.san === sans[ply]) { sound.play(sanSound(mv.san)); setWrong(null); setPly(ply + 1); return true; }
     sound.play("wrong");
-    if (!wrong) setErrors((n) => n + 1);
-    setWrong({ tried: mv.san, uci: from + to });
+    const counted = !wrong;
+    if (counted) setErrors((n) => n + 1);
+    const uci = from + to;
+    setWrong({ tried: mv.san, uci, counted, judge: "pending" });
+    // l'ordi dit si ton coup garde le résultat : alors ce n'est pas une faute (on joue quand même celui du livre)
+    void judge(pos.fen, from, to, promotion, sans[ply]!).then((j) => {
+      setWrong((w) => (w && w.uci === uci && w.judge === "pending" ? { ...w, judge: j } : w));
+      if (counted && (j.kind === "same" || j.kind === "better")) setErrors((n) => Math.max(0, n - 1));
+    });
     return false;
   };
   const expected = useMemo(() => { if (lineDone || !wrong) return null; try { const m = new Chess(pos.fen).move(sans[ply]!); return { from: m.from, to: m.to }; } catch { return null; } }, [wrong, pos.fen, sans, ply, lineDone]);
-  const arrows = wrong && expected ? [{ from: wrong.uci.slice(0, 2), to: wrong.uci.slice(2, 4), color: "#ef4444" }, { ...expected, color: "#22c55e" }] : [];
+  const fine = !!wrong?.judge && wrong.judge !== "pending" && (wrong.judge.kind === "same" || wrong.judge.kind === "better");
+  const arrows = wrong && expected ? [{ from: wrong.uci.slice(0, 2), to: wrong.uci.slice(2, 4), color: fine ? "#eab308" : "#ef4444" }, { ...expected, color: "#22c55e" }] : [];
   // avancement : les coups à jouer de toutes les lignes
   const mine = (l: TrainLine, upto = l.path.length) => asks(l).filter((i) => i < upto).length;
   const total = lines.reduce((n, l) => n + mine(l), 0);
@@ -261,7 +273,7 @@ export function LineTrainer({ fen, tree, title, onResult, onDone, onNext, diagra
           <FocusBtn primary label="Variante suivante (Entrée)" onClick={nextLine}>Variante ▶</FocusBtn>
         </>
       ) : wrong ? (
-        <span className="min-w-0 truncate text-sm"><b className="text-danger"><San san={wrong.tried} /></b> → le livre joue <b className="text-win"><San san={sans[ply]!} /><Glyph g={nodes[ply]?.g} /></b> <span className="text-muted">(joue-le)</span></span>
+        <span className="min-w-0 truncate text-sm"><b className={fine ? "text-gold" : "text-danger"}><San san={wrong.tried} /></b>{wrong.judge === "pending" ? <span className="text-muted"> (l&apos;ordi vérifie…)</span> : wrong.judge && judgementShort(wrong.judge) ? <span className={fine ? "text-win" : "text-danger"}> {judgementShort(wrong.judge)}</span> : null} → le livre joue <b className="text-win"><San san={sans[ply]!} /><Glyph g={nodes[ply]?.g} /></b> <span className="text-muted">(joue-le)</span></span>
       ) : note !== null ? (
         <span className="line-clamp-2 min-w-0 max-w-xl text-xs" aria-live="polite">{myTurn && <b className="mr-1.5 text-neon">{where[0]!.toUpperCase() + where.slice(1)} · à toi, avec {sideName(me)} ·</b>}<b className="mr-1"><San san={sans[note]!} /><Glyph g={nodes[note]!.g} /></b>{nodes[note]!.c}</span>
       ) : (

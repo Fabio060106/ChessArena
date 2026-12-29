@@ -11,6 +11,8 @@ import { Glyph, label, startTurn } from "./Expose";
 import { RuleCard } from "./RuleCard";
 import { plyOfView, replayPoint } from "../../lib/bookReplay";
 import type { Pos } from "../Rewind";
+import { useJudge } from "./useJudge";
+import { judgementText, type Judgement } from "../../lib/judge";
 
 const SIDE = { w: "les Blancs", b: "les Noirs" } as const;
 const PIECE: Record<string, string> = { k: "le roi", q: "la dame", r: "une tour", b: "un fou", n: "un cavalier", p: "un pion" };
@@ -21,8 +23,8 @@ type Card =
   | { k: "good"; node: LineNode; ply: number }
   /** un coup joué tout seul porte une explication : on la lit, puis Entrée */
   | { k: "note"; node: LineNode; ply: number }
-  /** ton coup n'est pas celui du livre ; `book` : le livre l'a analysé (indice de la variante) */
-  | { k: "wrong"; san: string; uci: string; book: number | null }
+  /** ton coup n'est pas celui du livre ; `book` : le livre l'a analysé (indice de la variante) ; `judge` : l'avis de l'ordi */
+  | { k: "wrong"; san: string; uci: string; book: number | null; judge?: Judgement | "pending" }
   /** on joue la réfutation du livre de ton coup, coup par coup ; `hold` : arrêt sur une explication */
   | { k: "detour"; idx: number; n: number; hold: boolean }
   /** fin de ligne : la variante suivante est annoncée */
@@ -53,6 +55,7 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
   const graded = useRef(false);
   /** l'ordi a été regardé pendant la question en cours (compte comme un indice) */
   const [peek, setPeek] = useState(false);
+  const judge = useJudge();
 
   const nodes = useMemo(() => { const out: LineNode[] = []; let n = tree; for (const i of line?.path ?? []) { n = n.k[i]!; out.push(n); } return out; }, [tree, line]);
   const parentAt = (i: number) => (i === 0 ? tree : nodes[i - 1]!);
@@ -172,7 +175,15 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
     const book = parentAt(ply).k.findIndex((k, i) => k.m === mv.san && i !== line!.path[ply]);
     setTries(tries + 1);
     if (tries + 1 >= 3) setHint(4);
-    setCard({ k: "wrong", san: mv.san, uci: from + to, book: book >= 0 ? book : null });
+    const uci = from + to;
+    setCard({ k: "wrong", san: mv.san, uci, book: book >= 0 ? book : null, ...(book >= 0 ? {} : { judge: "pending" as const }) });
+    // un coup que le livre n'a pas étudié : l'ordi dit s'il garde le résultat (alors ce n'est pas une faute)
+    if (book < 0) {
+      void judge(pos.fen, from, to, promotion, n.m).then((j) => {
+        setCard((c) => (c?.k === "wrong" && c.uci === uci && c.judge === "pending" ? { ...c, judge: j } : c));
+        if (j.kind === "same" || j.kind === "better") setTries((t) => Math.max(0, t - 1));
+      });
+    }
     return false;
   };
 
@@ -209,7 +220,7 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
 
   const arrows = [
     ...(asking && hint >= 4 && expected ? [{ from: expected.from, to: expected.to, color: "#22c55e" }] : []),
-    ...(card?.k === "wrong" && asking ? [{ from: card.uci.slice(0, 2), to: card.uci.slice(2, 4), color: "#ef4444" }] : []),
+    ...(card?.k === "wrong" && asking ? [{ from: card.uci.slice(0, 2), to: card.uci.slice(2, 4), color: card.judge && card.judge !== "pending" && (card.judge.kind === "same" || card.judge.kind === "better") ? "#eab308" : "#ef4444" }] : []),
   ];
   const totalQ = useMemo(() => lines.reduce((t, l) => {
     let fm = -1; for (let i = l.start; i < l.path.length; i++) if (sideAt(i) === l.side) { fm = i; break; }
@@ -272,7 +283,16 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
           {studied ? <>
             {studied.c ? <p className="text-[15px] leading-snug">{studied.c}</p> : null}
             <p className="text-sm text-muted">Entrée : voir la réfutation du livre, puis revenir chercher le bon coup.</p>
-          </> : <p className="text-sm text-muted">{nodes[ply]!.o ? "Ici, un seul coup garde le résultat : celui-là le laisse filer." : "Ton coup n'est pas forcément mauvais, mais apprends celui du livre."} Cherche encore{hint < 4 ? ", ou prends un indice (H)." : " : la flèche verte montre le coup."}</p>}
+          </> : (() => {
+            const j = card.judge && card.judge !== "pending" ? card.judge : null;
+            const said = j ? judgementText(j) : null;
+            const fine = j && (j.kind === "same" || j.kind === "better");
+            return <>
+              {card.judge === "pending" && <p className="text-sm text-muted">L&apos;ordi vérifie ton coup…</p>}
+              {said && <p className={`text-[15px] leading-snug ${fine ? "text-win" : "text-danger"}`}><b><San san={card.san} /></b> {said}</p>}
+              <p className="text-sm text-muted">{said ? (fine ? "Cherche le coup du livre" : "Cherche encore") : nodes[ply]!.o ? "Ici, un seul coup garde le résultat : celui-là le laisse filer. Cherche encore" : "Ton coup n'est pas forcément mauvais, mais apprends celui du livre. Cherche encore"}{hint < 4 ? ", ou prends un indice (H)." : " : la flèche verte montre le coup."}</p>
+            </>;
+          })()}
         </div>
       );
     }
