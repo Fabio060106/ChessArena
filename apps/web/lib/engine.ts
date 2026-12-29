@@ -118,6 +118,8 @@ export class Engine {
   private best: EngineLine | null = null;
   private lines: EngineLine[] = [];
   private mpv = 1;
+  /** force bridée : le coup joué est celui de « bestmove » (affaibli), pas la meilleure suite affichée */
+  private limited = false;
 
   constructor(url = ENGINE_URL, hashMb = 32, opts: { threads?: number; onError?: () => void } = {}) {
     this.w = new Worker(url);
@@ -131,7 +133,8 @@ export class Engine {
       if (!job) return;
       if (line.startsWith("bestmove")) {
         this.cur = null;
-        job.resolve(this.best);
+        const bm = line.split(/\s+/)[1];
+        job.resolve(this.limited && this.best && bm && bm !== "(none)" && this.best.pv[0] !== bm ? { ...this.best, pv: [bm] } : this.best);
         this.best = null;
         void this.pump();
         return;
@@ -181,6 +184,20 @@ export class Engine {
     if (job.multiPv !== this.mpv) { this.w.postMessage(`setoption name MultiPV value ${job.multiPv}`); this.mpv = job.multiPv; }
     this.w.postMessage(`position fen ${job.fen}`);
     this.w.postMessage(`go depth ${job.depth}`);
+  }
+
+  /**
+   * Jouer à un niveau humain : Elo visé (Stockfish bride sa force de 1320 à 3190 ; en dessous, le « Skill Level »),
+   * ou null pour la pleine force. Le coup rendu par analyse() est alors celui que le moteur bridé choisit.
+   */
+  setStrength(elo: number | null) {
+    this.limited = elo !== null;
+    void this.ready.then(() => {
+      if (elo === null) { this.w.postMessage("setoption name UCI_LimitStrength value false"); this.w.postMessage("setoption name Skill Level value 20"); return; }
+      if (elo >= 1320) { this.w.postMessage("setoption name Skill Level value 20"); this.w.postMessage("setoption name UCI_LimitStrength value true"); this.w.postMessage(`setoption name UCI_Elo value ${Math.round(elo)}`); return; }
+      this.w.postMessage("setoption name UCI_LimitStrength value false");
+      this.w.postMessage(`setoption name Skill Level value ${Math.max(0, Math.min(8, Math.round((elo - 800) / 60)))}`);
+    });
   }
 
   /** Force de jeu (0 = très faible … 20 = maximum) : pour jouer contre l'ordinateur. */

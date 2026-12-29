@@ -81,6 +81,11 @@ export default function ProgresserPage() {
             </a>
           ))}
         </section>
+        <a href="/progresser/sparring" className="panel flex items-center gap-3 p-3 text-sm hover:border-neon/50">
+          <span aria-hidden className="text-xl">♟</span>
+          <span className="min-w-0 flex-1"><b className="block">Sparring : un adversaire à ton niveau</b><span className="text-xs text-muted">1200 à 2200, l&apos;intuition humaine de Leela ou la défense parfaite, depuis le début ou ta position.</span></span>
+          <span className="font-semibold text-neon">Jouer →</span>
+        </a>
         <a href="/progresser/vision" className="panel flex items-center gap-3 p-3 text-sm hover:border-neon/50">
           <span aria-hidden className="text-xl">👁</span>
           <span className="min-w-0 flex-1"><b className="block">Vision : coordonnées, à l&apos;aveugle, cavalier</b><span className="text-xs text-muted">Trois exercices d&apos;une minute pour voir l&apos;échiquier dans ta tête. Parfait en échauffement.</span></span>

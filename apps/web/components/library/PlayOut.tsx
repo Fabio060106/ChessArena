@@ -5,6 +5,7 @@ import { Board } from "../finales/FinaleTrainers";
 import { FocusBtn, FocusShell } from "../FocusShell";
 import { San } from "../San";
 import { Engine } from "../../lib/engine";
+import { Leela } from "../../lib/leela";
 import { makeOracle } from "../../lib/oracle";
 import { sanSound, sound } from "../../lib/sound";
 import type { TbCategory } from "../../lib/tablebase";
@@ -23,6 +24,18 @@ const keyOf = (fen: string) => fen.split(" ").slice(0, 4).join(" ");
  * un coup laisse filer le résultat, on te le dit tout de suite (tu continues ou tu reprends). Pour les exercices du
  * livre sans solution : tu vérifies en jouant.
  */
+/** L'adversaire : parfait (tables, Stockfish), un joueur d'un niveau donné (Stockfish bridé), ou Leela à l'intuition. */
+export type Level = "perfect" | 2200 | 1800 | 1500 | 1200 | "leela";
+const LEVELS: Array<[Level, string, string]> = [
+  ["perfect", "Parfait", "La défense parfaite : tables de finales jusqu'à 7 pièces, sinon Stockfish à pleine force"],
+  [2200, "2200", "Un fort joueur de club (Stockfish bridé)"],
+  [1800, "1800", "Un bon joueur de club"],
+  [1500, "1500", "Un joueur moyen : il laisse passer des choses"],
+  [1200, "1200", "Un débutant confirmé"],
+  ["leela", "Intuition", "Leela joue à l'instinct, presque sans calculer : des coups naturels, très humains (le réseau se télécharge la première fois)"],
+];
+const LEVEL_KEY = "arena.sparLevel";
+
 /** coups à tenir sans laisser filer le résultat pour réussir l'exercice (dans une séance) */
 const HOLD = 12;
 
@@ -37,11 +50,38 @@ export function PlayOut({ fen, title, onDone, onResult, onNext }: { fen: string;
   const [slip, setSlip] = useState<{ san: string; was: TbCategory; is: TbCategory } | null>(null);
   /** la note de l'exercice : donnée une fois (le premier coup qui laisse filer, la fin de partie, ou 12 coups tenus) */
   const [graded, setGraded] = useState<boolean | null>(null);
-  const grade = (ok: boolean) => { if (graded !== null) return; setGraded(ok); onResult?.(ok); sound.play(ok ? "right" : "wrong"); };
+  const grade = (ok: boolean) => { if (graded !== null || !onResult) return; setGraded(ok); onResult(ok); sound.play(ok ? "right" : "wrong"); };
   const eng = useRef<Engine | null>(null);
   useEffect(() => { try { eng.current = new Engine(undefined, 32); } catch { eng.current = null; } return () => eng.current?.terminate(); }, []);
+  // l'adversaire choisi (gardé sur l'appareil) ; dans une séance notée, toujours la défense parfaite
+  const [level, setLevelState] = useState<Level>("perfect");
+  useEffect(() => { if (onResult) return; try { const v = localStorage.getItem(LEVEL_KEY); const l = LEVELS.find(([x]) => String(x) === v)?.[0]; if (l) setLevelState(l); } catch { /* rien */ } }, [onResult]);
+  const setLevel = (l: Level) => { setLevelState(l); try { localStorage.setItem(LEVEL_KEY, String(l)); } catch { /* rien */ } };
+  const opp = useRef<Engine | null>(null);
+  const leela = useRef<Leela | null>(null);
+  useEffect(() => () => { opp.current?.terminate(); leela.current?.terminate(); }, []);
+  /** le coup d'un adversaire humain (null : on garde celui de la défense parfaite) */
+  const humanMove = async (fens: string[]): Promise<string | null> => {
+    const at = fens[fens.length - 1]!;
+    if (level === "leela") {
+      try { if (!leela.current) leela.current = new Leela(); } catch { return null; }
+      const l = leela.current;
+      return new Promise((res) => {
+        const t = setTimeout(() => { l.stop(); res(null); }, 9000);
+        l.onError = () => { clearTimeout(t); res(null); };
+        l.analyse(fens.slice(-8), (i) => { if (i.done) { clearTimeout(t); res([...i.lines].sort((a, b) => b.visits - a.visits)[0]?.uci ?? null); } }, 32);
+      });
+    }
+    if (typeof level !== "number") return null;
+    try { if (!opp.current) opp.current = new Engine(undefined, 16); } catch { return null; }
+    opp.current.setStrength(level);
+    const r = await opp.current.analyse(at, 10);
+    return r?.pv[0] ?? null;
+  };
   const oracle = useMemo(() => makeOracle(() => eng.current, 18), []);
   const cur = hist[hist.length - 1]!;
+  // une ouverture ou un milieu de partie : pas d'« objectif » (la position de départ est « nulle »), seulement les alertes
+  const showGoal = (fen.split(" ")[0]!.replace(/[^a-zA-Z]/g, "").length <= 12) || goal !== "draw";
   const game = useMemo(() => new Chess(cur.fen), [cur.fen]);
   const over = game.isGameOver();
   const myTurn = turnOf(cur.fen) === me;
@@ -62,7 +102,9 @@ export function PlayOut({ fen, title, onDone, onResult, onNext }: { fen: string;
     void oracle(cur.fen).then(async (o) => {
       if (gone) return;
       if (o) { setNow(flip(o.category)); setSource(o.source); }
-      const best = o?.best;
+      const human = level !== "perfect" ? await humanMove(hist.map((p) => p.fen)) : null;
+      if (gone) return;
+      const best = human ?? o?.best;
       if (!best) { setThinking(false); return; }
       await new Promise((r) => setTimeout(r, 350));
       if (gone) return;
@@ -74,7 +116,7 @@ export function PlayOut({ fen, title, onDone, onResult, onNext }: { fen: string;
       setThinking(false);
     });
     return () => { gone = true; setThinking(false); };
-  }, [cur.fen, myTurn, over, oracle]);
+  }, [cur.fen, myTurn, over, oracle, level]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onMove = (from: string, to: string, promotion?: "q" | "r" | "b" | "n") => {
     if (!myTurn || over || thinking) return false;
@@ -133,7 +175,7 @@ export function PlayOut({ fen, title, onDone, onResult, onNext }: { fen: string;
       controls={<>
         <span className="min-w-0 truncate text-sm">{end ? <b className={end.includes("tu as gagné") ? "text-win" : ""}>{end}</b>
           : slip ? <><b className="text-danger"><San san={slip.san} /> {lost}</b> <span className="text-muted">({by})</span></>
-          : thinking ? <span className="text-muted">L&apos;ordi réfléchit…</span> : myTurn ? <span>À toi, avec {SIDE[me]}{goal ? <> · objectif : <b>{GOAL[goal]}</b></> : null}</span> : null}</span>
+          : thinking ? <span className="text-muted">L&apos;ordi réfléchit…</span> : myTurn ? <span>À toi, avec {SIDE[me]}{goal && showGoal ? <> · objectif : <b>{GOAL[goal]}</b></> : null}</span> : null}</span>
         {hist.length > 1 && <FocusBtn label="Reprendre mon coup" onClick={takeBack}>↶</FocusBtn>}
         <FocusBtn label="Recommencer" onClick={() => restart()}>↺</FocusBtn>
         {graded !== null && onNext && <FocusBtn primary label="Exercice suivant" onClick={onNext}>Suivante ▶</FocusBtn>}
@@ -143,7 +185,16 @@ export function PlayOut({ fen, title, onDone, onResult, onNext }: { fen: string;
           <div className="panel p-4">
             <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">{title}</p>
             <p className="mt-1 font-display text-lg font-semibold">♟ Contre l&apos;ordi</p>
-            <p className="mt-1 text-muted">Tu joues {SIDE[me]}{goal ? <>, objectif : <b className="text-text">{GOAL[goal]}</b></> : null}. L&apos;ordi défend avec {source === "moteur" ? "Stockfish" : "les tables de finales (jeu parfait)"}{source === null ? " ou Stockfish" : ""}.</p>
+            <p className="mt-1 text-muted">Tu joues {SIDE[me]}{goal && showGoal ? <>, objectif : <b className="text-text">{GOAL[goal]}</b></> : null}. {level === "perfect" ? <>L&apos;ordi défend avec {source === "moteur" ? "Stockfish" : "les tables de finales (jeu parfait)"}{source === null ? " ou Stockfish" : ""}.</> : level === "leela" ? "L'ordi joue à l'intuition, comme un humain (Leela)." : <>L&apos;ordi joue comme un joueur à <b className="text-text">{level}</b> Elo.</>}</p>
+            {!onResult && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" role="radiogroup" aria-label="Adversaire">
+                <span className="text-muted">Adversaire :</span>
+                {LEVELS.map(([l, label, title]) => (
+                  <button key={String(l)} type="button" role="radio" aria-checked={level === l} title={title} onClick={() => setLevel(l)}
+                    className={`rounded-lg px-2 py-0.5 font-semibold ${level === l ? "bg-neon/20 text-neon ring-1 ring-neon/40" : "border border-line text-muted hover:text-text"}`}>{label}</button>
+                ))}
+              </div>
+            )}
             {now && goal && !end && <p className="mt-2 text-xs">Maintenant : <b className={RANK[now] < RANK[goal] ? "text-danger" : "text-win"}>{now === "win" ? "gagné pour toi" : now === "draw" ? "nulle" : "perdu pour toi"}</b> <span className="text-muted">({by})</span></p>}
             {onResult && graded === null && <p className="mt-2 text-xs text-muted">Réussi si tu tiens ton objectif {HOLD} coups sans le laisser filer, ou jusqu&apos;à la fin de la partie.</p>}
             {graded === true && !slip && <p className="mt-2 rounded-lg bg-win/10 px-3 py-2 font-semibold text-win">✓ Objectif tenu : exercice réussi. Tu peux continuer à jouer pour aller au bout.</p>}
