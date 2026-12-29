@@ -14,7 +14,7 @@ import { ExposeViewer } from "../../components/library/Expose";
 import { PlayOut } from "../../components/library/PlayOut";
 import { BookStudy } from "../../components/library/BookStudy";
 import { bookCourse, chapterOf, chapterQueue, chapterStats, groupChapters, keyQueue, mastered, ruleState, searchBook, type CourseSection, type RuleState, type Step } from "../../lib/bookCourse";
-import { coachBrief } from "../../lib/coach";
+import { coachBrief, FRESH_PER_DAY, PACES } from "../../lib/coach";
 import { CoachSession } from "../../components/library/CoachSession";
 import { bookNote, diagramsOf, fitLine, lineOf, forgeDiagram, gamesOf, importPlan, newId, parseDiagramPgn, positionProblem, reviewQueue, RULE_MAX, type Book, type Diagram, type Game, type ImportedDiagram } from "../../lib/library";
 import { makeOracle } from "../../lib/oracle";
@@ -101,7 +101,11 @@ export default function BibliothequePage() {
   const prog = doc?.dprog;
   const now = Date.now();
   const course = useMemo(() => (book ? bookCourse(book.id, diagrams) : []), [book, diagrams]);
-  const brief = useMemo(() => coachBrief(course, prog, Date.now()), [course, prog]);
+  // le rythme : idées nouvelles par jour (gardé sur l'appareil)
+  const [pace, setPaceState] = useState<number>(FRESH_PER_DAY);
+  useEffect(() => { try { const v = Number(localStorage.getItem("arena.coachPace")); if ((PACES as readonly number[]).includes(v)) setPaceState(v); } catch { /* rien */ } }, []);
+  const setPace = (v: number) => { setPaceState(v); try { localStorage.setItem("arena.coachPace", String(v)); } catch { /* rien */ } };
+  const brief = useMemo(() => coachBrief(course, prog, Date.now(), pace), [course, prog, pace]);
   const keySteps = useMemo(() => keyQueue(course, prog, Date.now()), [course, prog]);
   const allRules = course.flatMap((s) => s.rules);
   const chapters = useMemo(() => groupChapters(course), [course]);
@@ -236,7 +240,7 @@ export default function BibliothequePage() {
   if (coaching && book) {
     return (
       <main className="arena-app">
-        <CoachSession sections={course} bookTitle={book.title} diagramsOf={() => diagrams} prog={doc?.dprog} onRecord={record} onExit={() => setCoaching(false)} />
+        <CoachSession sections={course} bookTitle={book.title} diagramsOf={() => diagrams} prog={doc?.dprog} onRecord={record} onExit={() => setCoaching(false)} pace={pace} />
       </main>
     );
   }
@@ -368,9 +372,19 @@ export default function BibliothequePage() {
               </div>
             </div>
             {brief.text && (
-              <p className="flex items-start gap-2 rounded-xl border border-gold/35 bg-gold/10 px-3 py-2 text-sm leading-snug" aria-label="Le coach">
-                <span aria-hidden className="text-gold">♔</span><span className="min-w-0 flex-1"><b>Le coach :</b> {brief.text}</span>
-              </p>
+              <div className="flex flex-col gap-2 rounded-xl border border-gold/35 bg-gold/10 px-3 py-2 text-sm leading-snug" aria-label="Le coach">
+                <p className="flex items-start gap-2"><span aria-hidden className="text-gold">♔</span><span className="min-w-0 flex-1"><b>Le coach :</b> {brief.text}</span></p>
+                {allRules.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs" role="radiogroup" aria-label="Idées nouvelles par jour">
+                    <span className="text-muted">Rythme :</span>
+                    {PACES.map((v) => (
+                      <button key={v} type="button" role="radio" aria-checked={pace === v} onClick={() => setPace(v)}
+                        className={`rounded-lg px-2 py-0.5 font-semibold ${pace === v ? "bg-gold/25 text-gold ring-1 ring-gold/50" : "text-muted hover:text-text"}`}>{v}{v === FRESH_PER_DAY ? " (conseillé)" : ""}</button>
+                    ))}
+                    <span className="text-muted">idées nouvelles par jour{(() => { const left = allRules.length - seenRules; return left > 0 ? ` · le livre entier en ${Math.ceil(left / pace)} jour${Math.ceil(left / pace) > 1 ? "s" : ""}` : ""; })()}</span>
+                  </div>
+                )}
+              </div>
             )}
             {(allRules.length > 0 || essentials.length > 0) && (
               <div className="grid gap-3 sm:grid-cols-2" aria-label="Ta progression">

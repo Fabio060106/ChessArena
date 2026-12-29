@@ -15,7 +15,9 @@ const DAY = 86_400_000;
  * Une séance avec le coach : il choisit chaque étape (voir lib/coach), dit pourquoi au-dessus de l'échiquier, réagit
  * à la réponse, et fait le bilan quand on s'arrête. Pas de compteur d'étapes : on travaille tant qu'on veut.
  */
-export function CoachSession({ sections, bookTitle, diagramsOf, prog, onRecord, onExit }: {
+export function CoachSession({ sections, bookTitle, diagramsOf, prog, onRecord, onExit, pace = FRESH_PER_DAY }: {
+  /** idées nouvelles par jour */
+  pace?: number;
   sections: readonly CourseSection[];
   bookTitle: string;
   diagramsOf: () => Diagram[];
@@ -24,7 +26,7 @@ export function CoachSession({ sections, bookTitle, diagramsOf, prog, onRecord, 
   onExit: () => void;
 }) {
   const [mem, setMem] = useState<CoachMemory>(newMemory);
-  const [cur, setCur] = useState<CoachStep | null>(() => coachNext(sections, prog, Date.now(), newMemory()));
+  const [cur, setCur] = useState<CoachStep | null>(() => coachNext(sections, prog, Date.now(), newMemory(), pace));
   const [queue, setQueue] = useState<CoachStep[]>(() => cur?.then ?? []);
   const [react, setReact] = useState<string | null>(null);
   const [ended, setEnded] = useState<"done" | "pause" | null>(cur ? null : "done");
@@ -34,12 +36,12 @@ export function CoachSession({ sections, bookTitle, diagramsOf, prog, onRecord, 
   const advance = (m: CoachMemory) => {
     setReact(null); answered.current = false; setN((x) => x + 1);
     if (queue.length) { setCur(queue[0]!); setQueue(queue.slice(1)); return; }
-    const next = coachNext(sections, prog, Date.now(), m);
+    const next = coachNext(sections, prog, Date.now(), m, pace);
     if (next) { setCur(next); setQueue(next.then ?? []); } else setEnded("done");
   };
 
   if (ended || !cur) {
-    return <Debrief sections={sections} prog={prog} mem={mem} paused={ended === "pause" && !!cur} onResume={() => setEnded(null)} onClose={onExit} />;
+    return <Debrief sections={sections} prog={prog} mem={mem} pace={pace} paused={ended === "pause" && !!cur} onResume={() => setEnded(null)} onClose={onExit} />;
   }
 
   const step = cur.step;
@@ -83,8 +85,8 @@ export function CoachSession({ sections, bookTitle, diagramsOf, prog, onRecord, 
 }
 
 /** le bilan du coach : ce qui a été fait, ce qui revient, et la suite */
-function Debrief({ sections, prog, mem, paused, onResume, onClose }: {
-  sections: readonly CourseSection[]; prog: Record<string, CardProgress> | undefined; mem: CoachMemory; paused: boolean; onResume: () => void; onClose: () => void;
+function Debrief({ sections, prog, mem, pace, paused, onResume, onClose }: {
+  sections: readonly CourseSection[]; prog: Record<string, CardProgress> | undefined; mem: CoachMemory; pace: number; paused: boolean; onResume: () => void; onClose: () => void;
 }) {
   const answers = mem.done.filter((x) => x.ok !== null);
   const ok = answers.filter((x) => x.ok).length;
@@ -93,13 +95,13 @@ function Debrief({ sections, prog, mem, paused, onResume, onClose }: {
   const now = Date.now();
   const all = sections.flatMap((s) => [...s.rules.flatMap((r) => r.diagrams), ...s.others]);
   const tomorrow = all.filter((d) => { const p = prog?.[d.id]; return p && Date.parse(p.due) <= now + DAY; }).length;
-  const enough = freshToday(sections, prog, now) >= FRESH_PER_DAY;
+  const enough = freshToday(sections, prog, now) >= pace;
   const lines: string[] = [];
   if (!answers.length && !mem.fresh) lines.push(paused ? "On n'a encore rien fait : reprends quand tu veux." : "Tout est à jour pour aujourd'hui. Reviens demain : ce que tu sais commence à s'oublier, c'est le bon moment pour le revoir.");
   else {
     lines.push(`${answers.length} position${answers.length > 1 ? "s" : ""} travaillée${answers.length > 1 ? "s" : ""}, ${ok} juste${ok > 1 ? "s" : ""}${mem.fresh ? `, et ${mem.fresh} idée${mem.fresh > 1 ? "s" : ""} nouvelle${mem.fresh > 1 ? "s" : ""}` : ""}.`);
     if (failed.size) lines.push(fixed === failed.size ? "Tes erreurs du jour sont déjà corrigées ; elles reviendront quand même demain pour vérifier." : "Ce que tu as raté revient demain en premier.");
-    if (enough) lines.push("Trois idées nouvelles aujourd'hui : c'est le bon dosage pour bien les retenir. La suite demain.");
+    if (enough) lines.push(pace <= 3 ? "Trois idées nouvelles aujourd'hui : c'est le bon dosage pour bien les retenir. La suite demain." : `${pace} idées nouvelles aujourd'hui, ton rythme. Les révisions de demain diront si elles tiennent.`);
     if (!paused) lines.push(tomorrow ? `Demain : ${tomorrow} position${tomorrow > 1 ? "s" : ""} à revoir.` : "Rien de prévu demain : la mémoire travaille toute seule.");
   }
   return (

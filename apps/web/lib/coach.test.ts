@@ -47,6 +47,8 @@ describe("le coach", () => {
   it("trois idées nouvelles par jour au plus", () => {
     const prog: Record<string, CardProgress> = { [ruleKey("b", A)]: reviewCard(undefined, true, new Date(now)), "1": reviewCard(undefined, true, new Date(now)), "2": reviewCard(undefined, true, new Date(now)) };
     expect(label(coachNext(c, prog, now, { done: [], fresh: 3, early: 0 }))).not.toBe("idée 2");
+    // à ton rythme : avec 5 idées par jour, la quatrième arrive encore
+    expect(label(coachNext(c, prog, now, { done: [], fresh: 3, early: 0 }, 5))).toBe("idée 2");
   });
 
   it("ce qui est dû passe avant tout, en changeant de thème d'une étape à l'autre", () => {

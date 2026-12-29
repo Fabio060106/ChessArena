@@ -108,7 +108,10 @@ function practice(d: Diagram, p: CardProgress | undefined): Step | null {
 
 const MIRRORABLE: readonly Game[] = ["line", "rule", "verdict"];
 
-export function coachNext(sections: readonly CourseSection[], prog: Record<string, CardProgress> | undefined, now: number, mem: CoachMemory): CoachStep | null {
+/** Les rythmes proposés : idées nouvelles par jour (3 conseillé pour bien retenir). */
+export const PACES = [3, 5, 8, 12] as const;
+
+export function coachNext(sections: readonly CourseSection[], prog: Record<string, CardProgress> | undefined, now: number, mem: CoachMemory, pace: number = FRESH_PER_DAY): CoachStep | null {
   const rules = sections.flatMap((s) => s.rules);
   const ruleOf = new Map(rules.flatMap((r) => r.diagrams.map((d) => [d.id, r] as const)));
   const all = sections.flatMap((s) => [...s.rules.flatMap((r) => r.diagrams), ...s.others]);
@@ -161,7 +164,7 @@ export function coachNext(sections: readonly CourseSection[], prog: Record<strin
   const fix = consolidate(FIX);
   if (fix) return fix;
   // 4a. une idée nouvelle, quand les révisions sont presque faites
-  if (due.length <= 3 && mem.fresh < FRESH_PER_DAY && freshToday(sections, prog, now) < FRESH_PER_DAY) {
+  if (due.length <= 3 && mem.fresh < pace && freshToday(sections, prog, now) < pace) {
     const r = rules.find((x) => !prog?.[x.key]);
     if (r) {
       const firsts = [r.main, ...r.diagrams.filter((d) => d.key && d !== r.main)].filter((d, i, a) => a.indexOf(d) === i && !p(d) && playable(d)).slice(0, 2);
@@ -212,14 +215,14 @@ export function coachReact(prev: CardProgress | undefined, ok: boolean, rule: Co
 }
 
 /** ce que le coach annonce sur la page du livre, avant la séance */
-export function coachBrief(sections: readonly CourseSection[], prog: Record<string, CardProgress> | undefined, now = Date.now()): { text: string; work: boolean } {
+export function coachBrief(sections: readonly CourseSection[], prog: Record<string, CardProgress> | undefined, now = Date.now(), pace: number = FRESH_PER_DAY): { text: string; work: boolean } {
   const rules = sections.flatMap((s) => s.rules);
   const ruleOf = new Map(rules.flatMap((r) => r.diagrams.map((d) => [d.id, r] as const)));
   const all = sections.flatMap((s) => [...s.rules.flatMap((r) => r.diagrams), ...s.others]);
   if (!all.length) return { text: "", work: false };
   const due = all.filter((d) => { const x = prog?.[d.id]; const r = ruleOf.get(d.id); return x && Date.parse(x.due) <= now && (!r || prog?.[r.key]) && playable(d); }).length;
   const fixing = rules.filter((r) => prog?.[r.key] && r.diagrams.filter((x) => prog?.[x.id]).length < FIX && r.diagrams.some((x) => !prog?.[x.id] && playable(x)));
-  const next = freshToday(sections, prog, now) < FRESH_PER_DAY ? rules.find((r) => !prog?.[r.key]) : undefined;
+  const next = freshToday(sections, prog, now) < pace ? rules.find((r) => !prog?.[r.key]) : undefined;
   if (!rules.some((r) => prog?.[r.key]) && next) return { text: `On commence par la première idée du livre : « ${nameOf(next)} ».`, work: true };
   const parts = [
     due ? `${due} position${due > 1 ? "s" : ""} à revoir` : "",
@@ -227,5 +230,5 @@ export function coachBrief(sections: readonly CourseSection[], prog: Record<stri
     next ? `une idée nouvelle, « ${nameOf(next)} »` : "",
   ].filter(Boolean);
   if (parts.length) return { text: `Aujourd'hui : ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")}, puis ${parts.at(-1)}` : parts[0]}.`, work: true };
-  return { text: "Tout est à jour. Tu peux t'arrêter là, ou renforcer ce qui est encore fragile.", work: !!coachNext(sections, prog, now, newMemory()) };
+  return { text: "Tout est à jour. Tu peux t'arrêter là, ou renforcer ce qui est encore fragile.", work: !!coachNext(sections, prog, now, newMemory(), pace) };
 }
