@@ -12,7 +12,7 @@ import { OUTCOME_LABEL, tweakLabel } from "../../lib/forge";
 import { formatLine, parseLine } from "../../lib/bookLine";
 import { ExposeViewer } from "../../components/library/Expose";
 import { BookStudy } from "../../components/library/BookStudy";
-import { bookCourse, keyQueue, mastered, ruleState, type RuleState, type Step } from "../../lib/bookCourse";
+import { bookCourse, chapterOf, chapterQueue, chapterStats, groupChapters, keyQueue, mastered, ruleState, searchBook, type CourseSection, type RuleState, type Step } from "../../lib/bookCourse";
 import { coachBrief } from "../../lib/coach";
 import { CoachSession } from "../../components/library/CoachSession";
 import { bookNote, diagramsOf, fitLine, lineOf, forgeDiagram, gamesOf, importPlan, newId, parseDiagramPgn, positionProblem, reviewQueue, RULE_MAX, type Book, type Diagram, type Game, type ImportedDiagram } from "../../lib/library";
@@ -49,6 +49,12 @@ export default function BibliothequePage() {
   const [study, setStudy] = useState<Step[] | null>(null);
   const [coaching, setCoaching] = useState(false);
   const [sheet, setSheet] = useState(false);
+  /** le chapitre ouvert (un seul à la fois : le livre se lit comme un sommaire) */
+  const [openChap, setOpenChapState] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  /** la propriété qu'on vient de chercher : on y descend et elle s'allume un instant */
+  const [flashRule, setFlashRule] = useState<number | null>(null);
+  const scrollTo = useRef<string | null>(null);
   const [importing, setImporting] = useState<{ text: string; name?: string } | null>(null);
   /** diagrammes que la forge n'a pas pu traiter pendant cette visite (tables injoignables) : on réessaiera à la prochaine */
   const skipped = useRef(new Set<string>());
@@ -97,6 +103,38 @@ export default function BibliothequePage() {
   const brief = useMemo(() => coachBrief(course, prog, Date.now()), [course, prog]);
   const keySteps = useMemo(() => keyQueue(course, prog, Date.now()), [course, prog]);
   const allRules = course.flatMap((s) => s.rules);
+  const chapters = useMemo(() => groupChapters(course), [course]);
+  const chapKey = book ? `arena.libChap.${book.id}` : null;
+  const setOpenChap = (name: string | null, scroll?: string) => {
+    setOpenChapState(name);
+    if (scroll) scrollTo.current = scroll;
+    try { if (chapKey) localStorage.setItem(chapKey, name ?? ""); } catch { /* rien */ }
+  };
+  // à l'arrivée : le dernier chapitre ouvert, sinon celui où l'on en est (du travail à revoir, puis une idée nouvelle)
+  useEffect(() => {
+    if (!chapters.length || openChap !== null) return;
+    let saved: string | null = null;
+    try { saved = chapKey ? localStorage.getItem(chapKey) : null; } catch { /* rien */ }
+    if (saved !== null && (saved === "" || chapters.some((c) => c.name === saved))) { setOpenChapState(saved); return; }
+    const t = Date.now();
+    const st = chapters.map((c) => chapterStats(c.sections, doc?.dprog, t));
+    const i = [st.findIndex((x) => x.due > 0), st.findIndex((x) => x.seen < x.rules), st.findIndex((x) => x.fresh > 0)].find((k) => k >= 0) ?? 0;
+    setOpenChapState(chapters[i]?.name ?? null);
+  }, [chapters, openChap, chapKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const id = scrollTo.current;
+    if (!id) return;
+    scrollTo.current = null;
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }, [openChap, flashRule]);
+  useEffect(() => { if (flashRule === null) return; const x = setTimeout(() => setFlashRule(null), 2200); return () => clearTimeout(x); }, [flashRule]);
+  const hits = useMemo(() => (query.trim().length >= 2 ? searchBook(course, query) : []), [course, query]);
+  const goHit = (h: ReturnType<typeof searchBook>[number]) => {
+    setQuery("");
+    if (h.kind === "diagram") { setOpenChap(chapterOf(h.chapter).chapter); setOpen(h.diagram.id); setConfirmDel(false); }
+    else { setSheet(false); setOpenChap(chapterOf(h.rule.chapter).chapter, `prop-${h.rule.n}`); setFlashRule(h.rule.n); }
+  };
+  const studyChapter = (secs: readonly CourseSection[]) => { const q = chapterQueue(secs, doc?.dprog, Date.now()); if (q.length) setStudy(q); };
   const seenRules = allRules.filter((r) => prog?.[r.key]).length;
   const acquired = allRules.filter((r) => ruleState(r, prog, now) === "acquise").length;
   const essentials = diagrams.filter((d) => d.key);
@@ -221,9 +259,13 @@ export default function BibliothequePage() {
         </main>
       ) : null;
     }
+    // « Suivante ▶ » : le diagramme suivant du livre qui se joue de la même façon (on avance dans le livre sans revenir au sommaire)
+    const at = diagrams.findIndex((x) => x.id === diagram.id);
+    const nextD = at < 0 ? undefined : diagrams.slice(at + 1).find((x) => (game === "learn" || game === "line" ? !!lineOf(x) : gamesOf(x).includes(game)));
     return (
       <main className="arena-app">
-        <DiagramPlayer diagram={diagram} bookTitle={book.title} game={game} others={diagrams} onResult={(ok) => record(diagram.id, ok)} onDone={() => setPlay(null)} />
+        <DiagramPlayer diagram={diagram} bookTitle={book.title} game={game} others={diagrams} onResult={(ok) => record(diagram.id, ok)} onDone={() => setPlay(null)}
+          onNext={nextD ? () => { setPlay({ game, diagram: nextD }); if (nextD.chapter && nextD.chapter !== diagram.chapter) setOpenChap(chapterOf(nextD.chapter).chapter); } : undefined} />
       </main>
     );
   }
@@ -410,6 +452,27 @@ export default function BibliothequePage() {
             {!diagrams.length && !draft && (
               <p className="rounded-xl bg-surface-2/40 p-4 text-sm text-muted">Aucun diagramme pour l&apos;instant. Ouvre ton livre au premier diagramme qui compte, et clique sur « ＋ Diagramme ».</p>
             )}
+            {diagrams.length > 8 && (
+              <div className="relative">
+                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Aller à un diagramme, une page ou une propriété"
+                  onKeyDown={(e) => { if (e.key === "Enter" && hits[0]) { e.preventDefault(); goHit(hits[0]); } else if (e.key === "Escape") setQuery(""); }}
+                  placeholder="Aller à… 15-37, p. 340, zugzwang, roi au bord"
+                  className="w-full rounded-xl border border-line bg-surface-2/60 px-3.5 py-2.5 text-sm outline-none focus:border-gold/60" />
+                {query.trim().length >= 2 && (
+                  <ul className="absolute inset-x-0 top-full z-20 mt-1 flex max-h-80 flex-col overflow-y-auto rounded-xl border border-line bg-ink p-1 shadow-2xl" aria-label="Résultats">
+                    {hits.length ? hits.map((h, i) => (
+                      <li key={i}>
+                        <button type="button" onClick={() => goHit(h)} className="flex w-full items-baseline gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2">
+                          {h.kind === "diagram"
+                            ? <><b className="shrink-0">{d0(h.diagram)}</b><span className="min-w-0 truncate text-muted">{[h.diagram.page && `p. ${h.diagram.page}`, h.chapter, h.diagram.label?.split(" · ").slice(1).join(" · ")].filter(Boolean).join(" · ")}</span></>
+                            : <><b className="shrink-0 text-gold">Propriété {h.rule.n}</b><span className="min-w-0 truncate"><b>{h.rule.title}</b> <span className="text-muted">· {h.rule.chapter}</span></span></>}
+                        </button>
+                      </li>
+                    )) : <li className="px-3 py-2 text-sm text-muted">Rien trouvé. Essaie un numéro (15-37), une page (p. 340) ou un mot d&apos;une propriété.</li>}
+                  </ul>
+                )}
+              </div>
+            )}
             {allRules.length > 0 && (
               <div className="flex items-center gap-1 self-start rounded-xl bg-surface-2/60 p-1 text-sm" role="tablist" aria-label="Affichage du livre">
                 <button type="button" role="tab" aria-selected={!sheet} onClick={() => setSheet(false)} className={`rounded-lg px-3 py-1 ${!sheet ? "bg-surface font-semibold" : "text-muted hover:text-text"}`}>Cours</button>
@@ -436,34 +499,77 @@ export default function BibliothequePage() {
                 ))}
               </ol>
             )}
-            {!sheet && course.map((sec) => {
-              const ok = sec.rules.filter((r) => ruleState(r, prog, now) === "acquise").length;
+            {!sheet && chapters.map((ch, ci) => {
+              const st = chapterStats(ch.sections, prog, now);
+              const isOpen = openChap === ch.name;
+              const seenPct = st.rules ? (100 * st.seen) / st.rules : st.diagrams ? (100 * st.practiced) / st.diagrams : 0;
+              const okPct = st.rules ? (100 * st.acquired) / st.rules : 0;
+              const subs = ch.sections.map((x) => chapterOf(x.name).section).filter((x) => x !== ch.name);
               return (
-                <section key={sec.name} className="flex flex-col gap-2.5" aria-label={sec.name}>
-                  <h3 className="flex items-baseline justify-between gap-3 border-b border-line/70 pb-1.5">
-                    <span className="font-display text-lg font-semibold">{sec.name}</span>
-                    <span className="shrink-0 text-xs text-muted">{sec.rules.length ? `${ok}/${sec.rules.length} acquise${ok > 1 ? "s" : ""}` : `${sec.others.length} diagramme${sec.others.length > 1 ? "s" : ""}`}</span>
-                  </h3>
-                  {sec.rules.map((r) => (
-                    <article key={r.key} className="rounded-xl border border-line bg-surface-2/35 p-3 sm:p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <h4 className="min-w-0 text-[15px] font-semibold leading-snug"><span className="text-gold">Propriété {r.n}</span>{r.title ? <> · {r.title}</> : null}</h4>
-                        <StateChip state={ruleState(r, prog, now)} />
-                      </div>
-                      <p className="mt-1.5 max-w-[75ch] text-sm leading-relaxed">{r.body}</p>
-                      <ul className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1" aria-label={`Diagrammes de la propriété ${r.n}`}>
-                        {r.diagrams.map((d) => <li key={d.id} className="w-[112px] shrink-0">{tile(d, true)}</li>)}
-                      </ul>
-                    </article>
-                  ))}
-                  {sec.others.length > 0 && (
-                    <div className="flex flex-col gap-2">
-                      {sec.rules.length > 0 && <p className="text-xs font-semibold uppercase tracking-[.12em] text-muted">Exercices et autres positions</p>}
-                      <ul className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 lg:grid-cols-6">
-                        {sec.others.map((d) => <li key={d.id}>{tile(d, false)}</li>)}
-                      </ul>
+                <section key={ch.name} id={`chap-${ci}`} className="flex scroll-mt-3 flex-col gap-2.5" aria-label={ch.name}>
+                  <button type="button" onClick={() => setOpenChap(isOpen ? "" : ch.name, isOpen ? undefined : `chap-${ci}`)} aria-expanded={isOpen}
+                    className={`flex w-full flex-col gap-1.5 rounded-xl border px-3 py-2.5 text-left transition ${isOpen ? "border-gold/50 bg-gold/5" : "border-line bg-surface-2/35 hover:border-gold/40"}`}>
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0">
+                        <span className="font-display text-base font-semibold sm:text-lg">{ch.name}</span>
+                        {subs.length > 0 && <span className="mt-0.5 block truncate text-xs text-muted">{subs.slice(0, 6).join(" · ")}{subs.length > 6 ? ` · +${subs.length - 6}` : ""}</span>}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2 text-xs">
+                        {st.due > 0 && <span className="rounded-full bg-neon/15 px-2 py-0.5 font-semibold text-neon">{st.due} à revoir</span>}
+                        <span className="tabular text-muted">{st.rules ? `${st.acquired}/${st.rules}` : `${st.practiced}/${st.diagrams}`}</span>
+                        <span aria-hidden className={`text-lg leading-none text-muted transition ${isOpen ? "rotate-90" : ""}`}>›</span>
+                      </span>
+                    </span>
+                    <span className="relative h-1 overflow-hidden rounded-full bg-line" aria-hidden>
+                      <span className="absolute inset-y-0 left-0 rounded-full bg-gold/40" style={{ width: `${seenPct}%` }} />
+                      <span className="absolute inset-y-0 left-0 rounded-full bg-win" style={{ width: `${okPct}%` }} />
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="flex flex-wrap items-center gap-2 px-1">
+                      <button type="button" onClick={() => studyChapter(ch.sections)} className="neon-btn rounded-xl px-4 py-2 text-sm font-semibold">
+                        {st.due ? `▶ Étudier ce chapitre (${st.due} à revoir)` : st.seen < st.rules || st.fresh ? "▶ Étudier ce chapitre" : "↻ Réviser ce chapitre"}</button>
+                      <span className="text-xs text-muted">{st.rules ? `${st.seen}/${st.rules} propriété${st.rules > 1 ? "s" : ""} vue${st.seen > 1 ? "s" : ""}, ${st.acquired} acquise${st.acquired > 1 ? "s" : ""} · ` : ""}{st.practiced}/{st.diagrams} diagramme{st.diagrams > 1 ? "s" : ""} travaillé{st.practiced > 1 ? "s" : ""}</span>
                     </div>
                   )}
+                  {isOpen && ch.sections.map((sec) => {
+                    const ss = chapterStats(sec, prog, now);
+                    const sub = chapterOf(sec.name).section;
+                    return (
+                      <div key={sec.name} className="flex flex-col gap-2.5">
+                        {ch.sections.length > 1 && (
+                          <h3 className="flex items-baseline justify-between gap-3 border-b border-line/70 pb-1.5 pt-1">
+                            <span className="min-w-0 font-display text-[15px] font-semibold">{sub}</span>
+                            <span className="flex shrink-0 items-center gap-2 text-xs text-muted">
+                              {ss.due > 0 && <span className="font-semibold text-neon">{ss.due} à revoir</span>}
+                              {ss.rules ? <span className="tabular">{ss.acquired}/{ss.rules}</span> : null}
+                              <button type="button" onClick={() => studyChapter([sec])} title={`Étudier seulement « ${sub} »`} className="rounded-lg border border-line px-2 py-0.5 font-semibold text-text hover:border-neon/50">▶</button>
+                            </span>
+                          </h3>
+                        )}
+                        {sec.rules.map((r) => (
+                          <article key={r.key} id={`prop-${r.n}`} className={`scroll-mt-3 rounded-xl border bg-surface-2/35 p-3 transition-shadow sm:p-4 ${flashRule === r.n ? "border-gold ring-2 ring-gold/60" : "border-line"}`}>
+                            <div className="flex items-start justify-between gap-3">
+                              <h4 className="min-w-0 text-[15px] font-semibold leading-snug"><span className="text-gold">Propriété {r.n}</span>{r.title ? <> · {r.title}</> : null}</h4>
+                              <StateChip state={ruleState(r, prog, now)} />
+                            </div>
+                            <p className="mt-1.5 max-w-[75ch] text-sm leading-relaxed">{r.body}</p>
+                            <ul className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1" aria-label={`Diagrammes de la propriété ${r.n}`}>
+                              {r.diagrams.map((d) => <li key={d.id} className="w-[112px] shrink-0">{tile(d, true)}</li>)}
+                            </ul>
+                          </article>
+                        ))}
+                        {sec.others.length > 0 && (
+                          <div className="flex flex-col gap-2">
+                            {sec.rules.length > 0 && <p className="text-xs font-semibold uppercase tracking-[.12em] text-muted">Exercices et autres positions</p>}
+                            <ul className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 lg:grid-cols-6">
+                              {sec.others.map((d) => <li key={d.id}>{tile(d, false)}</li>)}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </section>
               );
             })}
@@ -549,6 +655,9 @@ const STATE_STYLE: Record<RuleState, string> = {
   "en cours": "bg-surface-2 text-text",
   acquise: "bg-win/15 font-semibold text-win",
 };
+/** le numéro d'un diagramme (« 15-37 »), sinon sa page */
+const d0 = (d: Diagram) => d.label?.split(" · ")[0] ?? (d.page ? `p. ${d.page}` : "Diagramme");
+
 function StateChip({ state }: { state: RuleState }) {
   return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${STATE_STYLE[state]}`}>{state === "acquise" ? "✓ acquise" : state}</span>;
 }

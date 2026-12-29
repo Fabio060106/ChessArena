@@ -199,3 +199,97 @@ export function ruleOfDiagram(d: Diagram): { title: string | null; body: string 
   const r = d.rule?.trim();
   return r ? ruleTitle(r) : null;
 }
+
+/**
+ * Les chapitres du livre : les sections « Ch. 1 · Cases clés », « Ch. 1 · Opposition »… se rangent sous « Ch. 1 ».
+ * Une section sans numéro de chapitre forme son propre chapitre.
+ */
+export interface CourseChapter { name: string; sections: CourseSection[] }
+const CHAP = /^(ch(?:ap(?:itre)?)?\.?\s*\d+[a-z]?)\s*·\s*(.+)$/i;
+export function chapterOf(section: string): { chapter: string; section: string } {
+  const m = CHAP.exec(section.trim());
+  return m ? { chapter: m[1]!.replace(/\s+/g, " "), section: m[2]!.trim() } : { chapter: section, section };
+}
+export function groupChapters(sections: readonly CourseSection[]): CourseChapter[] {
+  const out: CourseChapter[] = [];
+  for (const s of sections) {
+    const { chapter } = chapterOf(s.name);
+    const last = out.find((c) => c.name === chapter);
+    if (last) last.sections.push(s); else out.push({ name: chapter, sections: [s] });
+  }
+  return out;
+}
+
+/** Où en est un chapitre : propriétés vues et acquises, diagrammes à revoir, et ce qui reste à découvrir. */
+export interface ChapterStats { rules: number; seen: number; acquired: number; due: number; fresh: number; diagrams: number; practiced: number }
+export function chapterStats(secs: CourseSection | readonly CourseSection[], prog: Record<string, CardProgress> | undefined, now = Date.now()): ChapterStats {
+  const list: readonly CourseSection[] = Array.isArray(secs) ? secs : [secs as CourseSection];
+  const rules = list.flatMap((s) => s.rules);
+  const all = list.flatMap((sec) => [...sec.rules.flatMap((r) => r.diagrams), ...sec.others]).filter((d) => gamesOf(d).length);
+  return {
+    rules: rules.length,
+    seen: rules.filter((r) => prog?.[r.key]).length,
+    acquired: rules.filter((r) => ruleState(r, prog, now) === "acquise").length,
+    due: all.filter((d) => { const p = prog?.[d.id]; return !!p && Date.parse(p.due) <= now; }).length,
+    fresh: all.filter((d) => !prog?.[d.id]).length,
+    diagrams: all.length,
+    practiced: all.filter((d) => prog?.[d.id]).length,
+  };
+}
+
+/**
+ * « Étudier ce chapitre » : la séance du coach limitée au chapitre (ce qui est à revoir, les propriétés nouvelles,
+ * puis les diagrammes pas encore travaillés). Quand tout est à jour, on révise d'avance : les diagrammes les moins
+ * sûrs d'abord (les exposés de mémoire, les autres avec leurs exercices).
+ */
+export function chapterQueue(secs: readonly CourseSection[], prog: Record<string, CardProgress> | undefined, now = Date.now(), limit = 15): Step[] {
+  const q = studyQueue(secs, prog, now, { limit, fresh: 3 });
+  if (q.length) return q;
+  const all = secs.flatMap((sec) => [...sec.rules.flatMap((r) => r.diagrams), ...sec.others]).filter((d) => gamesOf(d).length);
+  const streak = (d: Diagram) => prog?.[d.id]?.streak ?? 0;
+  const due = (d: Diagram) => Date.parse(prog?.[d.id]?.due ?? "") || 0;
+  const out: Step[] = [];
+  for (const d of [...all].sort((a, b) => streak(a) - streak(b) || due(a) - due(b))) {
+    if (out.length >= limit) break;
+    const g = lineOf(d) ? "line" : pickGame(d, prog?.[d.id]);
+    if (g) out.push({ kind: "play", diagram: d, game: g });
+  }
+  return out;
+}
+
+const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/** Ce que trouve la recherche du livre : un diagramme (par son numéro ou sa page), ou une propriété (par ses mots). */
+export type BookHit = { kind: "diagram"; diagram: Diagram; chapter: string } | { kind: "rule"; rule: CourseRule };
+
+/**
+ * « Aller à… » : « 15-37 » ouvre le diagramme, « p. 340 » (ou « 340 ») les diagrammes de la page, des mots
+ * (« zugzwang », « roi au bord ») les propriétés qui en parlent, le nom d'abord.
+ */
+export function searchBook(sections: readonly CourseSection[], query: string, max = 8): BookHit[] {
+  const q = query.trim();
+  if (!q) return [];
+  const chapterOf = new Map<string, string>();
+  const all: Diagram[] = [];
+  for (const s of sections) for (const d of [...s.rules.flatMap((r) => r.diagrams), ...s.others]) { if (!chapterOf.has(d.id)) { chapterOf.set(d.id, s.name); all.push(d); } }
+  const hitD = (d: Diagram): BookHit => ({ kind: "diagram", diagram: d, chapter: chapterOf.get(d.id) ?? "" });
+  // un numéro de diagramme : « 15-37 », « 15-37a », « 13-7 (trait aux Blancs) »
+  if (/^\d+-\d*[a-z]?$/i.test(q)) {
+    const num = (d: Diagram) => (d.label ?? "").split(" · ")[0]!.split(" (")[0]!.toLowerCase();
+    const exact = all.filter((d) => num(d) === q.toLowerCase());
+    const starts = all.filter((d) => !exact.includes(d) && num(d).startsWith(q.toLowerCase()));
+    return [...exact, ...starts].slice(0, max).map(hitD);
+  }
+  // une page : « p. 340 », « p340 », « 340 »
+  const page = /^(?:p\.?\s*)?(\d{1,4})$/i.exec(q)?.[1];
+  if (page) return all.filter((d) => String(d.page ?? "").trim() === page).slice(0, max).map(hitD);
+  const words = fold(q).split(/\s+/).filter((w) => w.length >= 2);
+  if (!words.length) return [];
+  const rules = sections.flatMap((s) => s.rules);
+  const scored = rules.map((r) => {
+    const t = fold(r.title ?? ""), b = fold(r.body);
+    if (!words.every((w) => t.includes(w) || b.includes(w))) return null;
+    return { r, s: words.filter((w) => t.includes(w)).length * 10 - r.n / 1000 };
+  }).filter((x): x is { r: CourseRule; s: number } => !!x).sort((a, b) => b.s - a.s);
+  return scored.slice(0, max).map((x) => ({ kind: "rule", rule: x.r }));
+}
