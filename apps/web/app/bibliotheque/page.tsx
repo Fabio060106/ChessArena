@@ -153,8 +153,10 @@ export default function BibliothequePage() {
     let forged: Awaited<ReturnType<typeof forgeDiagram>>;
     try { forged = await forgeDiagram(d.fen, oracle, new Date(), bookEnd(d)); } catch { forged = null; }
     forgedThisVisit.current += 1;
-    // un temps de pause entre deux diagrammes : on ménage les tables de finales de Lichess
-    await new Promise((r) => setTimeout(r, 1200));
+    // un temps de pause entre deux diagrammes : on ménage les tables de finales de Lichess (7 pièces au plus) ;
+    // au-delà, seul le moteur du navigateur travaille
+    const small = d.fen.split(" ")[0]!.replace(/[^a-zA-Z]/g, "").length <= 7;
+    await new Promise((r) => setTimeout(r, small ? 1200 : 150));
     setForging(null);
     if (!forged) { skipped.current.add(d.id); return; }
     const result = forged;
