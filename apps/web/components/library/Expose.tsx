@@ -260,7 +260,7 @@ export function LineTrainer({ fen, tree, title, onResult, onDone, onNext, diagra
     <FocusShell progress={total ? Math.min(1, doneMoves / total) : 1} onExit={onDone} errors={errors} flashKey={errors} flash={finished ? (errors ? "bad" : "ok") : null}
       onReplay={onReplay} before={line && line.start > 0 ? linePos.slice(0, line.start) : undefined}
       keys={[["Entrée", "suite"]]}
-      board={<Board fen={pos.fen} color={me} orientation={orient} interactive={myTurn} last={pos.last} arrows={arrows} onMove={onMove} />}
+      board={<Board fen={pos.fen} color={me} orientation={lines[0]?.side ?? orient} interactive={myTurn} last={pos.last} arrows={arrows} onMove={onMove} />}
       controls={finished ? (
         <>
           <span className={`min-w-0 truncate text-sm font-semibold ${errors ? "text-gold" : "text-win"}`}>{errors ? `Exposé fini, ${errors} coup${errors > 1 ? "s" : ""} à revoir` : "✓ L'exposé sans faute"}</span>

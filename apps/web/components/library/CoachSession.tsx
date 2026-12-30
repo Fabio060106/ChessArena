@@ -69,15 +69,15 @@ export function CoachSession({ sections, bookTitle, diagramsOf, prog, onRecord, 
   const pause = () => { if (answered.current) advance(mem); setEnded((e) => (e === "done" ? "done" : "pause")); };
 
   const game = step.kind === "learn" ? "learn" : step.game;
-  // pour « quelle règle ? » : seulement les idées déjà présentées
+  // pour « quelle règle ? » : des idées voisines du livre, de préférence déjà présentées
   const book = diagramsOf();
-  const others = book.filter((x) => x.id === real.id || (x.rule && prog?.[ruleKey(x.book, x.rule.trim())]));
+  const seen = (r: string) => !!prog?.[ruleKey(real.book, r)];
   const worked = mem.done.filter((x) => x.ok !== null).length;
   const right = mem.done.filter((x) => x.ok).length;
   return (
     <CoachNote.Provider value={note}>
       <SessionStep.Provider value={worked ? `♔ ${right}/${worked} juste${right > 1 ? "s" : ""}` : "♔ Coach"}>
-        <DiagramPlayer key={`p-${n}`} diagram={d} bookTitle={bookTitle} game={game} others={others.length >= 4 ? others : book}
+        <DiagramPlayer key={`p-${n}`} diagram={d} bookTitle={bookTitle} game={game} others={book} seen={seen}
           onResult={record} onDone={pause} onNext={next} />
       </SessionStep.Provider>
     </CoachNote.Provider>

@@ -182,6 +182,21 @@ describe("les règles du livre", () => {
     expect(ruleChoices(all[0]!, all)).toEqual(ch);
     expect(ruleChoices(all[6]!, all)).toEqual([]);
   });
+  it("« quelle règle ? » : les leurres voisins (même section, puis même chapitre), de préférence déjà vus", () => {
+    const R = (n: number) => `Règle ${n} : une idée du livre.`;
+    const book = [
+      diag("k1", { chapter: "Ch. 1 · Cases clés", rule: R(1) }), diag("k2", { chapter: "Ch. 1 · Cases clés", rule: R(2) }),
+      diag("o1", { chapter: "Ch. 1 · Opposition", rule: R(3) }), diag("o2", { chapter: "Ch. 1 · Opposition", rule: R(4) }),
+      diag("t1", { chapter: "Ch. 9 · Tours", rule: R(5) }), diag("t2", { chapter: "Ch. 9 · Tours", rule: R(6) }),
+    ];
+    // rien de vu : la même section, puis le même chapitre (jamais les tours pour une finale de pions)
+    expect(new Set(ruleChoices(book[0]!, book))).toEqual(new Set([R(1), R(2), R(3), R(4)]));
+    // une règle de tour déjà vue ne passe pas devant une voisine du chapitre
+    const seen = (r: string) => r === R(5) || r === R(4);
+    const ch = ruleChoices(book[0]!, book, seen);
+    expect(ch).toHaveLength(4);
+    expect(ch).not.toContain(R(5));
+  });
   it("le jeu « quelle règle ? » vient en premier quand le diagramme porte une règle", () => {
     expect(gamesOf(all[0]!)[0]).toBe("rule");
     expect(gamesOf(all[6]!)).not.toContain("rule");

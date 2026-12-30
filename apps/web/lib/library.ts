@@ -358,11 +358,17 @@ export function rulesOf(diagrams: readonly Diagram[]): Array<{ rule: string; cha
  * Les choix d'une question « quelle règle ? » : la bonne et jusqu'à trois autres du même livre (du même chapitre
  * d'abord), mélangées de façon stable pour un diagramme donné.
  */
-export function ruleChoices(d: Diagram, all: readonly Diagram[]): string[] {
+export function ruleChoices(d: Diagram, all: readonly Diagram[], seen?: (rule: string) => boolean): string[] {
   const right = d.rule?.trim();
   if (!right) return [];
-  const others = rulesOf(all).filter((x) => x.rule !== right)
-    .sort((a, b) => Number(b.chapter === d.chapter) - Number(a.chapter === d.chapter));
+  // les leurres qu'on confond vraiment : la même section, puis le même chapitre (« Ch. 7 »), puis le reste ;
+  // à niveau égal, une idée déjà vue, puis la plus proche dans le livre
+  const rules = rulesOf(all);
+  const at = Math.max(0, rules.findIndex((x) => x.rule === right));
+  const chap = (c?: string) => /^Ch\.\s*(\d+)/.exec(c ?? "")?.[1] ?? c ?? "";
+  const tier = (c?: string) => (c === d.chapter ? 0 : chap(c) === chap(d.chapter) ? 1 : 2);
+  const others = rules.map((x, i) => ({ ...x, i })).filter((x) => x.rule !== right)
+    .sort((a, b) => tier(a.chapter) - tier(b.chapter) || Number(seen ? !seen(a.rule) : 0) - Number(seen ? !seen(b.rule) : 0) || Math.abs(a.i - at) - Math.abs(b.i - at));
   const pick = [right, ...others.slice(0, 3).map((x) => x.rule)];
   let h = 0;
   for (const ch of d.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

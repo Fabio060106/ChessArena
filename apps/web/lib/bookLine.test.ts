@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { looksFrench, mainLine, parseLine, positionAt, serialize, tokenize, toEnglish } from "./bookLine";
+import { formatLine, isQuestion, isReviewQuestion, looksFrench, mainLine, parseLine, positionAt, serialize, tokenize, toEnglish, trainLines } from "./bookLine";
 
 const LUCENA = "1K6/1P2k3/8/8/8/8/r7/3R4 w - - 0 1";
 
@@ -54,7 +54,6 @@ describe("arbre de l'exposé", () => {
   });
 });
 
-import { formatLine, trainLines } from "./bookLine";
 describe("lignes à rejouer de mémoire", () => {
   const fen = "1k6/8/1K6/1P6/8/8/8/8 w - - 0 1";
   it("la suite principale d'abord, puis chaque variante avec le bon camp", () => {
@@ -134,3 +133,23 @@ describe("coups qui comptent ($8)", () => {
     expect(serialize(r.tree, "none")).toBe("Ka6! $8 Ka8 b6 $8 Kb8");
   });
 });
+
+describe("une faute du livre ne se joue jamais de mémoire", () => {
+  // 1-6, Spielmann – Duras 1907 : la partie continue par la faute 1 Tf4 ??, punie par 1...Rg5 !
+  const FEN = "8/8/5pk1/5r2/R7/5K2/8/8 w - - 0 1";
+  it("la suite principale qui commence par une faute : on joue le camp qui la punit", () => {
+    const r = parseLine(FEN, "1. Rf4?? Kg5! 2. Rxf5+ Kxf5 3. Kf2 Kf4 *");
+    if ("error" in r) throw new Error(r.error);
+    const [main] = trainLines(FEN, r.tree);
+    expect(main).toMatchObject({ start: 0, side: "b" });
+    expect(isQuestion(r.tree.k[0]!, true)).toBe(false);
+    expect(isReviewQuestion(r.tree.k[0]!, true)).toBe(false);
+    expect(isQuestion(r.tree.k[0]!.k[0]!, true)).toBe(true);
+  });
+  it("sans faute au premier coup, rien ne change", () => {
+    const r = parseLine(FEN, "1. Ke3 Kg5 *");
+    if ("error" in r) throw new Error(r.error);
+    expect(trainLines(FEN, r.tree)[0]).toMatchObject({ side: "w" });
+  });
+});
+

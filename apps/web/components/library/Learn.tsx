@@ -230,8 +230,12 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
   const num = (i: number, force = true) => label(fen, i, force);
   const mv = (n: LineNode, i: number) => <>{num(i)}<San san={n.m} /><Glyph g={n.g} /></>;
   const where = li === 0 ? "Suite principale" : `Variante ${li} sur ${lines.length - 1}`;
-  const goal = li === 0 && diagram?.forged && diagram.forged !== "unsure"
-    ? (diagram.forged.outcome === "draw" ? "tenir la nulle" : diagram.forged.outcome === me ? "gagner" : null) : null;
+  // nulle : « tenir la nulle » pour le camp qui défend ; pour celui qui a l'avantage matériel, dire que le gain n'y est pas
+  const stronger = (() => { const v: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 }; let d = 0; for (const ch of fen.split(" ")[0]!) { const x = v[ch.toLowerCase()]; if (x) d += (ch === ch.toUpperCase()) === (me === "w") ? x : -x; } return d > 0; })();
+  // la suite principale commence par une faute du livre : on joue le camp qui la punit
+  const punishing = li === 0 && !!line && line.side !== orient;
+  const goal = punishing ? "punir la faute" : li === 0 && diagram?.forged && diagram.forged !== "unsure"
+    ? (diagram.forged.outcome === "draw" ? (stronger ? "nulle, le gain n'y est pas" : "tenir la nulle") : diagram.forged.outcome === me ? "gagner" : null) : null;
   const dev = line && li > 0 ? nodes[line.start] : null;
   const next = lines[li + 1];
   const nextDev = (() => {
@@ -323,7 +327,7 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
     <div className="flex flex-col gap-3 text-sm">
       <div className="panel p-4">
         <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-muted">{title}</p>
-        <p className="mt-0.5 text-xs"><b>{where}</b> · tu joues {SIDE[me]}{goal ? <> · objectif : <b>{goal}</b></> : null}</p>
+        <p className="mt-0.5 text-xs"><b>{where}</b> · tu joues {SIDE[me]}{goal ? <> · {goal.startsWith("nulle") ? "résultat juste" : "objectif"} : <b>{goal}</b></> : null}</p>
         {dev && li > 0 ? <p className="mt-1 text-xs text-muted">Écart : {mv(dev, line!.start)}{dev.c ? <> — {dev.c}</> : null}</p> : null}
         <div className="mt-3 min-h-[5.5rem]" aria-live="polite">{cardView}</div>
       </div>
@@ -338,7 +342,7 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
     <FocusShell progress={totalQ ? Math.min(1, asked.length / totalQ) : finished ? 1 : 0} onExit={onDone} errors={failed} flashKey={failed} flash={finished ? (failed ? "bad" : "ok") : null}
       onReplay={onReplay} before={line && line.start > 0 ? linePos.slice(0, line.start) : undefined} onPeek={() => { if (asking) setPeek(true); }}
       keys={[["Entrée", "continuer"], ["H", "un indice"], ["S", "passer la variante"]]}
-      board={<Board fen={pos.fen} color={me} orientation={orient} interactive={asking} last={pos.last} arrows={arrows} onMove={onMove} />}
+      board={<Board fen={pos.fen} color={me} orientation={lines[0]?.side ?? orient} interactive={asking} last={pos.last} arrows={arrows} onMove={onMove} />}
       side={side}
       controls={finished ? (
         onNext ? <FocusBtn primary label="Suite (Entrée)" onClick={onNext}>Suivante ▶</FocusBtn> : <FocusBtn primary label="Retour (Entrée)" onClick={onDone}>Retour</FocusBtn>

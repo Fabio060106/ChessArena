@@ -184,7 +184,7 @@ export default function Home() {
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} required className="mt-0.5 accent-[var(--neon,#22d3ee)]" />
                 <span>
-                  J'accepte les <a href="/conditions" target="_blank" className="text-neon underline">conditions de la bêta</a>{STAKES_TAB ? " : parties en jetons sans valeur," : " :"}
+                  J'accepte les <a href="/conditions" target="_blank" className="text-neon underline">conditions de la bêta</a>{STAKES_TAB ? " : parties en jetons sans valeur, " : " : "}
                   pas d'aide extérieure (moteur, autre personne) pendant les parties.
                 </span>
               </label>

@@ -36,12 +36,12 @@ export function BookStudy({ steps, bookTitle, diagramsOf, prog, onRecord, onExit
 
   const d = step.diagram;
   const title = [bookTitle(d.book), where(d)].filter(Boolean).join(" · ");
-  // pour « quelle règle ? » : seulement les propriétés déjà présentées (sinon on devinerait au hasard)
-  const others = diagramsOf(d.book).filter((x) => x.id === d.id || (x.rule && prog?.[ruleKey(x.book, x.rule.trim())]));
+  // pour « quelle règle ? » : des propriétés voisines du livre, de préférence déjà présentées
+  const seen = (r: string) => !!prog?.[ruleKey(d.book, r)];
   const game = step.kind === "learn" ? "learn" : step.game;
   return (
     <SessionStep.Provider value={`Séance ${progress}`}>
-      <DiagramPlayer key={`p-${i}`} diagram={d} bookTitle={bookTitle(d.book)} game={game} others={others.length >= 4 ? others : diagramsOf(d.book)}
+      <DiagramPlayer key={`p-${i}`} diagram={d} bookTitle={bookTitle(d.book)} game={game} others={diagramsOf(d.book)} seen={seen}
         onResult={(ok) => onRecord(d.id, ok)} onDone={quit} onNext={next} />
     </SessionStep.Provider>
   );

@@ -200,6 +200,10 @@ export interface TrainLine {
  * faute marquée ?), tu joues l'autre camp, celui qui la punit. Une variante sans réponse à jouer (un seul coup) est
  * laissée de côté : elle se lit dans l'exposé.
  */
+/** Signes du livre qui marquent une faute : on ne demande jamais de jouer ces coups, on les montre. */
+export const BAD_GLYPHS: ReadonlySet<string> = new Set(["?", "??", "?!"]);
+export const isBad = (n: LineNode | undefined) => !!n?.g && BAD_GLYPHS.has(n.g);
+
 export function trainLines(fen: string, tree: LineNode): TrainLine[] {
   const first: "w" | "b" = fen.split(" ")[1] === "b" ? "b" : "w";
   const other = (s: "w" | "b") => (s === "w" ? "b" : "w");
@@ -207,7 +211,10 @@ export function trainLines(fen: string, tree: LineNode): TrainLine[] {
   const toEnd = (n: LineNode, path: number[]) => { const p = [...path]; while (n.k[0]) { n = n.k[0]; p.push(0); } return p; };
   const playable = (l: TrainLine) => l.path.some((_, i) => i >= l.start && sideAt(i) === l.side);
   const out: TrainLine[] = [];
-  const main: TrainLine = { path: toEnd(tree, []), start: 0, side: first };
+  // la suite principale commence par une faute du livre (la partie, souvent) : on joue le camp qui la punit
+  const mainPath = toEnd(tree, []);
+  const punish: TrainLine = { path: mainPath, start: 0, side: other(first) };
+  const main: TrainLine = isBad(tree.k[0]) && playable(punish) ? punish : { path: mainPath, start: 0, side: first };
   if (main.path.length) out.push(main);
   const visit = (from: LineNode, path: number[], ply: number) => {
     let n = from, p = path, k = ply;
@@ -231,11 +238,13 @@ export function trainLines(fen: string, tree: LineNode): TrainLine[] {
  * Les autres (plusieurs coups marchent, reprises évidentes) se jouent tout seuls.
  */
 export function isQuestion(node: LineNode, firstOfLine: boolean): boolean {
+  if (isBad(node)) return false;
   return firstOfLine || !!node.o || node.g === "!" || node.g === "!!" || !!node.c;
 }
 
 /** Pour la révision : seulement les coups qui comptent, les « ! » et « !! » du livre, et le premier coup de la ligne. */
 export function isReviewQuestion(node: LineNode, firstOfLine: boolean): boolean {
+  if (isBad(node)) return false;
   return firstOfLine || !!node.o || node.g === "!" || node.g === "!!";
 }
 
