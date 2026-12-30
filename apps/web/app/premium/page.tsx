@@ -71,7 +71,7 @@ export default function PremiumPage() {
           <h2 className="font-semibold">S&apos;abonner</h2>
           <ol className="mt-3 grid gap-3 text-sm sm:grid-cols-3">
             <li className="flex gap-3"><b className="grid size-7 shrink-0 place-items-center rounded-full bg-gold/15 text-gold">1</b><span>Choisis ta formule, puis demande les coordonnées de paiement à la personne qui t&apos;a fait découvrir ChessAurum.</span></li>
-            <li className="flex gap-3"><b className="grid size-7 shrink-0 place-items-center rounded-full bg-gold/15 text-gold">2</b><span>Paie par Lydia, Wero ou virement, en indiquant ton pseudo{me ? <> : <b className="font-mono text-text">{me.userId}</b></> : ""}.</span></li>
+            <li className="flex gap-3"><b className="grid size-7 shrink-0 place-items-center rounded-full bg-gold/15 text-gold">2</b><span>Paie par virement ou Lydia, en indiquant ton pseudo{me ? <> : <b className="font-mono text-text">{me.userId}</b></> : ""}.</span></li>
             <li className="flex gap-3"><b className="grid size-7 shrink-0 place-items-center rounded-full bg-gold/15 text-gold">3</b><span>Ton compte passe Premium dans la journée. Cette page affiche alors la date de fin.</span></li>
           </ol>
           {p?.enforced && p.trialAvailable && p.trialDays > 0 && !p.active && (
