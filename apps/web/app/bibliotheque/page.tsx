@@ -163,12 +163,17 @@ export default function BibliothequePage() {
     });
   }, [oracle, update]);
   useEffect(() => {
-    if (forging || !doc || forgedThisVisit.current >= 60) return;
-    // d'abord le livre ouvert, dans l'ordre du livre
-    const all = Object.values(doc.diagrams ?? {}).filter((d) => !d.forged && !skipped.current.has(d.id)).sort((a, b) => a.created.localeCompare(b.created));
+    if (forging || !doc) return;
+    const waiting = (d: Diagram | undefined): d is Diagram => !!d && !d.forged && !skipped.current.has(d.id);
+    // d'abord la position que tu regardes, puis celles de ta séance : elles ne comptent pas dans la limite de la visite
+    const urgent = [open ? doc.diagrams?.[open] : undefined, ...(study ?? []).map((s) => (s.kind === "intro" ? undefined : doc.diagrams?.[s.diagram.id]))].find(waiting);
+    if (urgent) { void forgeOne(urgent); return; }
+    if (forgedThisVisit.current >= 60) return;
+    // ensuite le livre ouvert, dans l'ordre du livre
+    const all = Object.values(doc.diagrams ?? {}).filter(waiting).sort((a, b) => a.created.localeCompare(b.created));
     const next = all.find((d) => d.book === bookId) ?? all[0];
     if (next) void forgeOne(next);
-  }, [doc, forging, forgeOne, bookId]);
+  }, [doc, forging, forgeOne, bookId, open, study]);
 
   const addBook = (title: string) => {
     const t = title.trim();
