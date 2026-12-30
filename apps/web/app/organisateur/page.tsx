@@ -4,13 +4,14 @@ import { PageHeader } from "../../components/PageHeader";
 import { useMe } from "../../hooks/useMe";
 import type { GameHistoryDetail } from "@chessarena/shared";
 import { reviewGame, type CheatMetrics } from "../../lib/fairplay";
+import { PremiumAdmin } from "../../components/PremiumAdmin";
 
 interface Report { id: string; reporter: string; reported: string; gameId: string; message: string; at: string }
 const input = "w-full min-w-0 rounded-lg border border-line bg-surface-2 px-3 py-2 text-text outline-none focus:border-neon/60";
 const call = (action: string, extra: Record<string, unknown> = {}) =>
   fetch("/api/organizer", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
 
-/** Espace organisateur : codes de réinitialisation de mot de passe, signalements du chat, joueurs privés de chat. */
+/** Espace organisateur : Premium (activations, livre des recettes), codes de réinitialisation de mot de passe, signalements du chat, joueurs privés de chat. */
 export default function OrganizerPage() {
   const me = useMe();
   const [admin, setAdmin] = useState<boolean | null>(null);
@@ -24,7 +25,7 @@ export default function OrganizerPage() {
       <div className="mx-auto flex max-w-[760px] flex-col gap-3 px-2 pb-8 sm:px-3">
         {admin === null && <p className="panel p-4 text-sm text-muted">Chargement…</p>}
         {admin === false && <p className="panel p-4 text-sm text-danger">Cette page est réservée aux organisateurs.</p>}
-        {admin && <><FairPlay /><ResetCode /><Moderation /><ClubModeration /></>}
+        {admin && <><PremiumAdmin /><FairPlay /><ResetCode /><Moderation /><ClubModeration /></>}
       </div>
     </main>
   );

@@ -8,6 +8,7 @@ import { TC_LABEL } from "../../lib/social";
 import { formatMoney } from "../../lib/tournament";
 import { useWallet } from "../../lib/wallet";
 import { useStakes } from "../../lib/stakesOpen";
+import { STAKES_TAB } from "../../lib/features";
 
 const INTRO_KEY = "arena.mises.intro";
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "dès que c'est complet");
@@ -17,6 +18,8 @@ const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("fr-FR"
  * arrivent, créer le tien entre amis, et les règles en clair. En or partout, pour ne jamais confondre avec le gratuit.
  */
 export default function MisesPage() {
+  // pôle masqué (lib/features.ts) : un ancien lien ou un raccourci mène à Jouer
+  useEffect(() => { if (!STAKES_TAB) window.location.replace("/play"); }, []);
   const me = useMe();
   const w = useWallet();
   const [list, setList] = useState<TournamentCard[] | null>(null);
@@ -33,8 +36,8 @@ export default function MisesPage() {
     const t = setInterval(load, 30_000);
     return () => { alive = false; clearInterval(t); };
   }, [me]);
-  const stakes = useStakes();
-  if (!me) return null;
+  const stakes = useStakes(STAKES_TAB);
+  if (!me || !STAKES_TAB) return null;
   // fermé tant que l'administrateur n'organise pas de tournoi à mises (l'onglet reste visible, verrouillé)
   if (stakes && !stakes.open) return (
     <main className="arena-app pb-16">

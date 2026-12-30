@@ -9,7 +9,8 @@ import { BASES_MAX_BYTES, REPERTOIRE_MAX_BYTES, SETTINGS_MAX_BYTES, type GameRep
 import { TIME_CONTROLS, streakFromDays, todayIn, type ArenaJwtClaims, type DecisionRequest, type RgLimitKind, type TimeControlId } from "@chessarena/shared";
 import type { IntegrityService } from "../fairplay/integrity.js";
 import type { PgAnalysisQueue } from "../anticheat/inprocess.js";
-import { rakebackCents, type PassStore } from "../pass/PassService.js";
+import { PAY_METHODS, rakebackCents, validDays, type PassStore, type PayMethod } from "../pass/PassService.js";
+import type { PremiumGate } from "../pass/premiumGate.js";
 import type { GameServerConfig } from "../config.js";
 import { CaseAlreadyResolvedError, CaseNotFoundError, type ModerationService } from "../fairplay/ModerationService.js";
 import { WithdrawalError, type WithdrawalService } from "../settlement/withdrawals.js";
@@ -70,6 +71,8 @@ export interface ApiDeps {
   analyserActive?: boolean;
   /** Pass ChessAurum (abonnement) */
   passes?: PassStore;
+  /** interrupteur « faire payer l'entraînement » (Premium) */
+  premiumGate?: PremiumGate;
   /** import de parties depuis Lichess */
   imports?: ImportService;
   moderation: ModerationService | null;
@@ -330,6 +333,51 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
           if (url.pathname === "/auth/admin/relay-remove") {
             if (!d.relays) throw new HttpError(503, "UNAVAILABLE");
             send(200, { ok: await d.relays.remove(str(b.id)) });
+            return true;
+          }
+          // ─── Premium : activations à la main (après un paiement), livre des recettes, interrupteur ───
+          if (url.pathname === "/auth/admin/premium") {
+            const passes = need(d.passes);
+            const book = await passes.book();
+            const now = Date.now();
+            // les comptes ayant un accès en cours ou à venir, avec la fin de cet accès
+            const members = new Map<string, { userId: string; endsAt: string; source: string }>();
+            for (const x of book) {
+              if (x.revokedAt || Date.parse(x.endsAt) <= now) continue;
+              const m = members.get(x.userId) ?? { userId: x.userId, endsAt: x.endsAt, source: x.source };
+              if (Date.parse(x.endsAt) > Date.parse(m.endsAt)) m.endsAt = x.endsAt;
+              if (Date.parse(x.startsAt) <= now) m.source = x.source; // la période en cours dit d'où vient l'accès
+              members.set(x.userId, m);
+            }
+            send(200, {
+              enforced: (await d.premiumGate?.enforced()) ?? false,
+              members: [...members.values()].sort((a, b) => a.endsAt.localeCompare(b.endsAt)),
+              book: book.filter((x) => x.source !== "beta_trial" || x.revokedAt === null).slice(0, 500),
+            });
+            return true;
+          }
+          if (url.pathname === "/auth/admin/premium-grant") {
+            const target = (await accounts.find(str(b.target)))?.id;
+            if (!target) throw new AccountError("UNKNOWN_PLAYER", 404);
+            if (!validDays(b.days)) throw new HttpError(400, "BAD_DAYS");
+            const source = b.source === "gift" ? "gift" : "paid";
+            const amount = source === "paid" && Number.isInteger(b.amountCents) && (b.amountCents as number) >= 0 && (b.amountCents as number) <= 10_000_000 ? (b.amountCents as number) : null;
+            const method = source === "paid" && (PAY_METHODS as readonly string[]).includes(str(b.method)) ? (str(b.method) as PayMethod) : null;
+            const note = str(b.note).trim().slice(0, 200) || null;
+            const st = await need(d.passes).grant({ userId: target, days: b.days, source, amountCents: amount, method, note, by: str(b.by) });
+            send(200, { ok: true, userId: target, ...st });
+            return true;
+          }
+          if (url.pathname === "/auth/admin/premium-revoke") {
+            const target = (await accounts.find(str(b.target)))?.id;
+            if (!target) throw new AccountError("UNKNOWN_PLAYER", 404);
+            send(200, { ok: true, userId: target, revoked: await need(d.passes).revoke(target) });
+            return true;
+          }
+          if (url.pathname === "/auth/admin/premium-gate") {
+            if (!d.premiumGate) throw new HttpError(503, "UNAVAILABLE");
+            await d.premiumGate.set(b.enforced === true, str(b.by));
+            send(200, { ok: true, enforced: b.enforced === true });
             return true;
           }
           // ─── anti-triche : parties à revoir, revue, suspension ───
@@ -826,8 +874,12 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
     if (url.pathname === "/account/pass" && req.method === "GET") {
       const passes = need(d.passes);
       const st = await passes.status(claims.sub);
+      const enforced = (await d.premiumGate?.enforced()) ?? false;
+      const admin = d.cfg.adminUsers.some((a) => a.toLowerCase() === claims.sub.toLowerCase());
       send(200, {
         ...st, trialAvailable: st.trialAvailable && d.cfg.passTrialDays > 0, trialDays: d.cfg.passTrialDays,
+        /** Premium : l'entraînement est-il payant, et ce compte y a-t-il accès ? */
+        enforced, admin, premium: !enforced || st.active || admin,
         rakeBps: d.cfg.rakeBps, passRakeBps: d.cfg.passRakeBps,
         /** remise par entrée de 5 € (exemple affiché) */
         exampleRakebackCents: rakebackCents(500, d.cfg.rakeBps, d.cfg.passRakeBps),

@@ -1,11 +1,12 @@
 /** Recherche rapide (Ctrl+K) : les pages du site, tes fichiers, tes amis, les clubs, les tournois, un joueur. */
+import { STAKES_TAB } from "./features";
 
 export type SearchKind = "page" | "file" | "friend" | "club" | "tournament" | "player";
 export type SearchItem = { kind: SearchKind; label: string; href: string; sub?: string; keywords?: string };
 
 export const KIND_LABEL: Record<SearchKind, string> = { page: "Page", file: "Fichier", friend: "Ami", club: "Club", tournament: "Tournoi", player: "Joueur" };
 
-export const PAGES: SearchItem[] = [
+const ALL_PAGES: SearchItem[] = [
   { kind: "page", label: "Jouer", href: "/play", keywords: "partie gratuite blitz bullet rapide adversaire lancer" },
   { kind: "page", label: "Mises", href: "/mises", keywords: "argent jetons tournoi payant entrée dotation gains" },
   { kind: "page", label: "Tournois", href: "/tournois", keywords: "tournoi arena suisse inscription mise" },
@@ -27,7 +28,12 @@ export const PAGES: SearchItem[] = [
   { kind: "page", label: "Moi", href: "/moi", keywords: "compte réglages affichage thème déconnexion" },
   { kind: "page", label: "Mes parties", href: "/history", keywords: "historique parties jouées" },
   { kind: "page", label: "Mon profil", href: "/profil", keywords: "compte pseudo drapeau" },
+  { kind: "page", label: "Premium", href: "/premium", keywords: "abonnement premium tarifs prix payer s'abonner essai" },
 ];
+
+/** Sans le pôle « Mises » : ni Mises, ni jetons, ni Pass dans la recherche. */
+const STAKES_PAGES = new Set(["/mises", "/portefeuille", "/pass"]);
+export const PAGES: SearchItem[] = STAKES_TAB ? ALL_PAGES : ALL_PAGES.filter((p) => !STAKES_PAGES.has(p.href));
 
 /** minuscules, sans accents ni ponctuation superflue */
 export const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9\s'-]/g, " ").replace(/\s+/g, " ").trim();

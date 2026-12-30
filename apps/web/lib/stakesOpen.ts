@@ -36,14 +36,15 @@ function load(force = false): Promise<Stakes | null> {
 }
 
 /** null tant qu'on ne sait pas (onglet affiché fermé) ; rafraîchi chaque minute. */
-export function useStakes(): Stakes | null {
+export function useStakes(on = true): Stakes | null {
   const [v, setV] = useState<Stakes | null>(() => cache?.v ?? null);
   useEffect(() => {
+    if (!on) return;
     if (!cache) { const s = stored(); if (s) setV(s); }
     subs.add(setV);
     void load().then((x) => { if (x) setV(x); });
     const t = setInterval(() => void load(true), 60_000);
     return () => { subs.delete(setV); clearInterval(t); };
-  }, []);
+  }, [on]);
   return v;
 }

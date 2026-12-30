@@ -43,6 +43,7 @@ import { InProcessAnalyser, PgAnalysisQueue, analysisEngineCommand } from "./ant
 import { checkClearance, DEFAULT_CLEARANCE } from "./fairplay/clearance.js";
 import { IntegrityService } from "./fairplay/integrity.js";
 import { InMemoryPassStore, PgPassStore, payRakeback, type PassStore } from "./pass/PassService.js";
+import { InMemoryPremiumGate, PgPremiumGate, type PremiumGate } from "./pass/premiumGate.js";
 import { createHmac } from "node:crypto";
 import { ModerationService } from "./fairplay/ModerationService.js";
 import { handleApi } from "./http/api.js";
@@ -185,6 +186,7 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
   // ─── Argent réel, fair-play, modération (nécessitent PostgreSQL) ──────────────
   const enforcer = pool ? new FairPlayEnforcer(pool, audit) : null;
   const passes: PassStore = deps.passStore ?? (pool ? new PgPassStore(pool) : new InMemoryPassStore());
+  const premiumGate: PremiumGate = pool ? new PgPremiumGate(pool) : new InMemoryPremiumGate();
   // ─── Intégrité des tournois : empreintes (HMAC), multi-comptes, parties arrangées, sandbagging ───
   const integrity = pool
     ? new IntegrityService(pool, cfg.fingerprintSecret || createHmac("sha256", cfg.jwtSecret || "dev").update("fingerprints").digest("hex"))
@@ -247,7 +249,7 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
 
   const http = createServer((req, res) => {
     if (/^\/(admin|wallet|account|kyc|auth)\//.test(req.url ?? "")) {
-      void handleApi(req, res, { ledger, imports, relays, reviews, parseRelaySource, cfg, moderation, withdrawals, integrity, analysisQueue, analyserActive: !!analyser, passes, limits, kyc, deposits, killSwitch, geo, exporter, pool, repo, accounts, liveGameOf: (u) => games.activeGameOf(u)?.id ?? null, chatMuted,
+      void handleApi(req, res, { ledger, imports, relays, reviews, parseRelaySource, cfg, moderation, withdrawals, integrity, analysisQueue, analyserActive: !!analyser, passes, premiumGate, limits, kyc, deposits, killSwitch, geo, exporter, pool, repo, accounts, liveGameOf: (u) => games.activeGameOf(u)?.id ?? null, chatMuted,
         clubs, tournaments: { live: (id) => tournaments.get(id)?.snapshot() ?? null, store, showcase: () => tournaments.showcase(), mine: (u) => tournaments.activeFor(u)[0]?.snapshot() ?? null }, memoryReports,
       fairplayMem, isOnline: (u) => (io.of("/").adapter.rooms.get(userRoom(u))?.size ?? 0) > 0, kickUser: (u) => { for (const sk of io.of("/").sockets.values()) if (sk.data.user?.userId === u) sk.disconnect(true); } });
       return;

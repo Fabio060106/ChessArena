@@ -7,6 +7,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { ChallengeCenter } from "./ChallengeCenter";
 import { useSettings } from "../lib/settings";
 import { useStakes } from "../lib/stakesOpen";
+import { STAKES_TAB } from "../lib/features";
 import { useEffect, useState } from "react";
 
 export type PoleId = "jouer" | "mises" | "progresser" | "amis" | "moi";
@@ -17,7 +18,7 @@ type Pole = { id: PoleId; href: string; label: string; short: string; gold?: boo
  * (gratuit, en bleu) et « Mises » (jetons, en or) ; puis Progresser, Amis et clubs, Moi. Chaque pôle a ses pages,
  * affichées sous les onglets : on sait toujours où l'on est.
  */
-export const POLES: readonly Pole[] = [
+const ALL_POLES: readonly Pole[] = [
   { id: "jouer", href: "/play", label: "Jouer", short: "Jouer", links: [["/play", "Partie rapide"], ["/amis", "Défier un ami"], ["/classement", "Classement"]] },
   { id: "mises", href: "/mises", label: "Mises", short: "Mises", gold: true, links: [["/mises", "Accueil"], ["/tournois", "Tournois"], ["/portefeuille", "Mes jetons"], ["/pass", "Pass"], ["/fair-play", "Fair-play"]] },
   { id: "progresser", href: "/progresser", label: "Progresser", short: "Progresser", links: [["/progresser", "Séance du jour"], ["/repertoire", "Mes ouvertures"], ["/tactique", "Mes erreurs"], ["/bibliotheque", "Mes livres"], ["/analyse", "Analyse"]] },
@@ -25,10 +26,13 @@ export const POLES: readonly Pole[] = [
   { id: "moi", href: "/moi", label: "Moi", short: "Moi", links: [["/moi", "Mon compte"], ["/history", "Mes parties"], ["/profil", "Mon profil"]] },
 ];
 
+/** Les pôles affichés : sans « Mises » tant que l'interrupteur STAKES_TAB est coupé (lib/features.ts). */
+export const POLES: readonly Pole[] = STAKES_TAB ? ALL_POLES : ALL_POLES.filter((p) => p.id !== "mises");
+
 /** Le pôle d'une page (son adresse ou le début de son adresse). */
 export function poleOf(path: string | undefined): PoleId | null {
   if (!path) return null;
-  const extra: Record<string, PoleId> = { "/tournoi": "mises", "/club": "amis", "/defi": "jouer", "/partie": "moi", "/conditions": "moi", "/organisateur": "moi", "/admin": "moi" };
+  const extra: Record<string, PoleId> = { "/tournoi": STAKES_TAB ? "mises" : "jouer", "/tournois": STAKES_TAB ? "mises" : "jouer", "/portefeuille": "moi", "/pass": "moi", "/fair-play": "moi", "/club": "amis", "/defi": "jouer", "/partie": "moi", "/conditions": "moi", "/organisateur": "moi", "/admin": "moi" };
   for (const p of POLES) if (p.href === path || p.links.some(([h]) => h === path)) {
     // « Défier un ami » mène aux amis : la page Amis appartient au pôle Amis
     if (p.id === "jouer" && path === "/amis") continue;
@@ -59,7 +63,7 @@ export function SiteNav({ active }: { active?: string }) {
   }, []);
   const tone = (p: Pole, on: boolean) => (on ? (p.gold ? "text-gold" : "text-neon") : "text-muted");
   // « Mises » reste visible, en or et en surbrillance, mais ne s'ouvre que quand l'administrateur organise un tournoi à mises
-  const stakes = useStakes();
+  const stakes = useStakes(STAKES_TAB); // pôle masqué : aucun appel
   const locked = (p: Pole) => p.id === "mises" && !stakes?.open;
   const [tip, setTip] = useState(false);
   useEffect(() => { if (!tip) return; const t = setTimeout(() => setTip(false), 4500); return () => clearTimeout(t); }, [tip]);

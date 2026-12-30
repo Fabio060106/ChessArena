@@ -5,6 +5,7 @@ import { PageHeader } from "../../components/PageHeader";
 import { useMe } from "../../hooks/useMe";
 import { TournamentCardView as Card } from "../../components/TournamentCard";
 import { filterTournaments, NO_FILTER, type TournamentFilter } from "../../lib/tournament";
+import { STAKES_TAB } from "../../lib/features";
 
 const SYSTEMS: Array<[TournamentFilter["system"], string]> = [["all", "Tous"], ["swiss", "Suisse"], ["ko", "Élimination"]];
 const PACES: Array<[TournamentFilter["pace"], string]> = [["all", "Toutes cadences"], ["bullet", "Bullet"], ["blitz", "Blitz"], ["rapid", "Rapide"]];
@@ -45,7 +46,7 @@ export default function TournamentsPage() {
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <a href="/play?onglet=tournoi" className="neon-btn inline-block rounded-xl px-4 py-2.5 font-semibold">＋ Créer un tournoi</a>
-            <a href="/pass" className="inline-block rounded-xl border border-gold/50 px-4 py-2.5 text-sm font-semibold text-gold hover:bg-gold/10">🎟️ Pass ChessAurum : commission réduite et freerolls</a>
+            {STAKES_TAB && <a href="/pass" className="inline-block rounded-xl border border-gold/50 px-4 py-2.5 text-sm font-semibold text-gold hover:bg-gold/10">🎟️ Pass ChessAurum : commission réduite et freerolls</a>}
             <a href="/fair-play" className="text-xs text-muted underline-offset-2 hover:text-text hover:underline">🛡️ Fair-play</a>
           </div>
         </section>

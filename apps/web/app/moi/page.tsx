@@ -4,6 +4,7 @@ import { DisplaySettings } from "../../components/SiteNav";
 import { useMe } from "../../hooks/useMe";
 import { formatMoney } from "../../lib/tournament";
 import { useWallet } from "../../lib/wallet";
+import { STAKES_TAB } from "../../lib/features";
 
 /** Le pôle « Moi » : ton profil, tes parties, tes jetons, tes réglages d'affichage, et la déconnexion. */
 export default function MoiPage() {
@@ -13,8 +14,11 @@ export default function MoiPage() {
   const links: Array<[string, string, string, string, boolean?]> = [
     ["/profil", "👤", "Mon profil", "Ton Elo, tes résultats, ce que voient les autres."],
     ["/history", "♟", "Mes parties", "Toutes tes parties, à rejouer et analyser avec Stockfish."],
-    ["/portefeuille", "🪙", "Mes jetons", w ? `Solde : ${formatMoney(w.balanceCents, "PLAY")}` : "Solde et mouvements.", true],
-    ["/pass", "⭐", "Pass ChessAurum", "Commission réduite, freerolls réservés.", true],
+    ...(STAKES_TAB ? [
+      ["/portefeuille", "🪙", "Mes jetons", w ? `Solde : ${formatMoney(w.balanceCents, "PLAY")}` : "Solde et mouvements.", true],
+      ["/pass", "⭐", "Pass ChessAurum", "Commission réduite, freerolls réservés.", true],
+    ] as Array<[string, string, string, string, boolean?]> : []),
+    ["/premium", "⭐", "Premium", "Ton abonnement à l'entraînement.", true],
     ["/fair-play", "🛡", "Fair-play", "Ce qui est interdit et ce que le site contrôle."],
     ["/conditions", "📄", "Conditions", "Les règles de la bêta."],
   ];

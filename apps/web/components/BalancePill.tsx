@@ -1,9 +1,14 @@
 "use client";
 import { formatMoney } from "../lib/tournament";
 import { useWallet } from "../lib/wallet";
+import { STAKES_TAB } from "../lib/features";
 
-/** Solde de jetons, toujours visible dans l'en-tête : un clic ouvre le portefeuille. */
+/** Solde de jetons, visible dans l'en-tête quand le pôle « Mises » est ouvert : un clic ouvre le portefeuille. */
 export function BalancePill() {
+  return STAKES_TAB ? <Pill /> : null;
+}
+
+function Pill() {
   const w = useWallet();
   if (!w) return null;
   return (

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { SngStatus, SngSystem, TimeControlId } from "@chessarena/shared";
 import { TC_LABEL } from "../lib/social";
 import { formatMoney, remaining, startsIn, startsLabel } from "../lib/tournament";
+import { STAKES_TAB } from "../lib/features";
 
 interface Showcase {
   nextOfficial: { id: string; name: string | null; system: SngSystem; timeControl: TimeControlId; status: SngStatus; startsAt: string | null; arenaEndsAt: string | null; players: number; buyInCents?: number; prizePoolCents?: number } | null;
@@ -19,7 +20,9 @@ export function LandingShowcase() {
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
   }, []);
-  const t = d?.nextOfficial;
+  // pôle « Mises » masqué : pas de vitrine d'un tournoi à entrée ou à dotation
+  const o = d?.nextOfficial;
+  const t = o && (STAKES_TAB || (!o.buyInCents && !o.prizePoolCents)) ? o : null;
   return (
     <div className="flex flex-col gap-2">
       {t && (
