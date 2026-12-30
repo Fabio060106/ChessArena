@@ -40,10 +40,22 @@ export async function judgeMove(oracle: Oracle, fen: string, mine: { from: strin
 
 const VERB: Record<TbCategory, string> = { win: "gagne", draw: "tient la nulle", loss: "perd" };
 
+/**
+ * Le coup hors du livre est pardonné (pas compté comme une faute) seulement si les tables de finales, exactes,
+ * le disent aussi bon. Au-delà de 7 pièces, Stockfish peut se tromper là où le livre a raison : son avis est
+ * montré, mais c'est la voie du livre qu'on apprend.
+ */
+export const forgives = (j: Judgement | null | undefined | "pending"): boolean =>
+  !!j && j !== "pending" && j.source === "tables" && (j.kind === "same" || j.kind === "better");
+
 /** La phrase du jugement (sans le coup lui-même, qui est affiché devant). */
 export function judgementText(j: Judgement): string | null {
   if (j.kind === "unknown" || !j.mine || !j.book) return null;
   const by = j.source === "tables" ? "les tables de finales" : "Stockfish";
+  if (j.source !== "tables" && (j.kind === "same" || j.kind === "better")) {
+    if (j.kind === "same" && j.mine === "loss") return null;
+    return `${VERB[j.mine]} ${j.kind === "same" ? "aussi" : "même mieux"} d'après Stockfish. Mais avec plus de 7 pièces, le moteur se trompe parfois là où le livre a raison : retiens la voie du livre.`;
+  }
   if (j.kind === "same") {
     if (j.mine === "loss") return null;
     return `${VERB[j.mine]} aussi, d'après ${by} : ce n'est pas une faute. Le livre suit une autre voie, c'est elle qu'on apprend.`;
@@ -57,6 +69,7 @@ export function judgementText(j: Judgement): string | null {
 export function judgementShort(j: Judgement): string | null {
   if (j.kind === "unknown" || !j.mine || !j.book) return null;
   const by = j.source === "tables" ? "📚" : "🖥";
+  if (j.source !== "tables" && (j.kind === "same" || j.kind === "better")) return j.kind === "same" && j.mine === "loss" ? null : `${j.kind === "same" ? "tient aussi" : "mieux"} selon ${by}, mais le livre fait foi`;
   if (j.kind === "same") return j.mine === "loss" ? null : `${j.mine === "win" ? "gagne aussi" : "tient aussi la nulle"} ${by}`;
   if (j.kind === "better") return `${VERB[j.mine]}, mieux que le livre ${by}`;
   return `${j.book === "win" && j.mine === "draw" ? "laisse filer le gain" : "perd"}${j.reply ? ` (${j.reply})` : ""} ${by}`;

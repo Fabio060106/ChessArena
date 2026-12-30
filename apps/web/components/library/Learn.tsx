@@ -12,7 +12,7 @@ import { RuleCard } from "./RuleCard";
 import { plyOfView, replayPoint } from "../../lib/bookReplay";
 import type { Pos } from "../Rewind";
 import { useJudge } from "./useJudge";
-import { judgementText, type Judgement } from "../../lib/judge";
+import { forgives, judgementText, type Judgement } from "../../lib/judge";
 
 const SIDE = { w: "les Blancs", b: "les Noirs" } as const;
 const PIECE: Record<string, string> = { k: "le roi", q: "la dame", r: "une tour", b: "un fou", n: "un cavalier", p: "un pion" };
@@ -181,7 +181,7 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
     if (book < 0) {
       void judge(pos.fen, from, to, promotion, n.m).then((j) => {
         setCard((c) => (c?.k === "wrong" && c.uci === uci && c.judge === "pending" ? { ...c, judge: j } : c));
-        if (j.kind === "same" || j.kind === "better") setTries((t) => Math.max(0, t - 1));
+        if (forgives(j)) setTries((t) => Math.max(0, t - 1));
       });
     }
     return false;
@@ -220,7 +220,7 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
 
   const arrows = [
     ...(asking && hint >= 4 && expected ? [{ from: expected.from, to: expected.to, color: "#22c55e" }] : []),
-    ...(card?.k === "wrong" && asking ? [{ from: card.uci.slice(0, 2), to: card.uci.slice(2, 4), color: card.judge && card.judge !== "pending" && (card.judge.kind === "same" || card.judge.kind === "better") ? "#eab308" : "#ef4444" }] : []),
+    ...(card?.k === "wrong" && asking ? [{ from: card.uci.slice(0, 2), to: card.uci.slice(2, 4), color: forgives(card.judge) ? "#eab308" : "#ef4444" }] : []),
   ];
   const totalQ = useMemo(() => lines.reduce((t, l) => {
     let fm = -1; for (let i = l.start; i < l.path.length; i++) if (sideAt(i) === l.side) { fm = i; break; }
@@ -286,7 +286,7 @@ export function LearnTrainer({ fen, tree, title, onResult, onDone, onNext, diagr
           </> : (() => {
             const j = card.judge && card.judge !== "pending" ? card.judge : null;
             const said = j ? judgementText(j) : null;
-            const fine = j && (j.kind === "same" || j.kind === "better");
+            const fine = forgives(j);
             return <>
               {card.judge === "pending" && <p className="text-sm text-muted">L&apos;ordi vérifie ton coup…</p>}
               {said && <p className={`text-[15px] leading-snug ${fine ? "text-win" : "text-danger"}`}><b><San san={card.san} /></b> {said}</p>}

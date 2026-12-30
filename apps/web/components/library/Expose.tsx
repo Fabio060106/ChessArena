@@ -12,7 +12,7 @@ import { San } from "../San";
 import { bestMove, EngineStrip, EvalBar, useEngineAll, useLiveEngine } from "../LiveEngine";
 import { plyOfView, replayPoint } from "../../lib/bookReplay";
 import { useJudge } from "./useJudge";
-import { judgementShort, type Judgement } from "../../lib/judge";
+import { forgives, judgementShort, type Judgement } from "../../lib/judge";
 
 export const startTurn = (fen: string): "w" | "b" => (fen.split(" ")[1] === "b" ? "b" : "w");
 /** numéro du coup d'indice `i` (0 = premier coup après le diagramme) ; « 12. » pour les Blancs, « 12… » pour les Noirs */
@@ -240,12 +240,12 @@ export function LineTrainer({ fen, tree, title, onResult, onDone, onNext, diagra
     // l'ordi dit si ton coup garde le résultat : alors ce n'est pas une faute (on joue quand même celui du livre)
     void judge(pos.fen, from, to, promotion, sans[ply]!).then((j) => {
       setWrong((w) => (w && w.uci === uci && w.judge === "pending" ? { ...w, judge: j } : w));
-      if (counted && (j.kind === "same" || j.kind === "better")) setErrors((n) => Math.max(0, n - 1));
+      if (counted && forgives(j)) setErrors((n) => Math.max(0, n - 1));
     });
     return false;
   };
   const expected = useMemo(() => { if (lineDone || !wrong) return null; try { const m = new Chess(pos.fen).move(sans[ply]!); return { from: m.from, to: m.to }; } catch { return null; } }, [wrong, pos.fen, sans, ply, lineDone]);
-  const fine = !!wrong?.judge && wrong.judge !== "pending" && (wrong.judge.kind === "same" || wrong.judge.kind === "better");
+  const fine = forgives(wrong?.judge);
   const arrows = wrong && expected ? [{ from: wrong.uci.slice(0, 2), to: wrong.uci.slice(2, 4), color: fine ? "#eab308" : "#ef4444" }, { ...expected, color: "#22c55e" }] : [];
   // avancement : les coups à jouer de toutes les lignes
   const mine = (l: TrainLine, upto = l.path.length) => asks(l).filter((i) => i < upto).length;

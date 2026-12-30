@@ -16,7 +16,7 @@ import { BookStudy } from "../../components/library/BookStudy";
 import { bookCourse, chapterOf, chapterQueue, chapterStats, groupChapters, keyQueue, mastered, ruleState, searchBook, type CourseSection, type RuleState, type Step } from "../../lib/bookCourse";
 import { coachBrief, FRESH_PER_DAY, PACES } from "../../lib/coach";
 import { CoachSession } from "../../components/library/CoachSession";
-import { bookNote, diagramsOf, fitLine, lineOf, forgeDiagram, gamesOf, importPlan, newId, parseDiagramPgn, positionProblem, reviewQueue, RULE_MAX, type Book, type Diagram, type Game, type ImportedDiagram } from "../../lib/library";
+import { bookEnd, needsForge, bookNote, diagramsOf, fitLine, lineOf, forgeDiagram, gamesOf, importPlan, newId, parseDiagramPgn, positionProblem, reviewQueue, RULE_MAX, type Book, type Diagram, type Game, type ImportedDiagram } from "../../lib/library";
 import { makeOracle } from "../../lib/oracle";
 import { asDoc, dayOf, recordBook, streakOf, type RepertoireDoc } from "../../lib/repertoire";
 import { afterSave, saveRepertoire } from "../../lib/repertoireSync";
@@ -149,7 +149,7 @@ export default function BibliothequePage() {
   const forgeOne = useCallback(async (d: Diagram) => {
     setForging(d.id);
     let forged: Awaited<ReturnType<typeof forgeDiagram>>;
-    try { forged = await forgeDiagram(d.fen, oracle); } catch { forged = null; }
+    try { forged = await forgeDiagram(d.fen, oracle, new Date(), bookEnd(d)); } catch { forged = null; }
     forgedThisVisit.current += 1;
     // un temps de pause entre deux diagrammes : on ménage les tables de finales de Lichess
     await new Promise((r) => setTimeout(r, 1200));
@@ -164,7 +164,7 @@ export default function BibliothequePage() {
   }, [oracle, update]);
   useEffect(() => {
     if (forging || !doc) return;
-    const waiting = (d: Diagram | undefined): d is Diagram => !!d && !d.forged && !skipped.current.has(d.id);
+    const waiting = (d: Diagram | undefined): d is Diagram => !!d && needsForge(d) && !skipped.current.has(d.id);
     // d'abord la position que tu regardes, puis celles de ta séance : elles ne comptent pas dans la limite de la visite
     const urgent = [open ? doc.diagrams?.[open] : undefined, ...(study ?? []).map((s) => (s.kind === "intro" ? undefined : doc.diagrams?.[s.diagram.id]))].find(waiting);
     if (urgent) { void forgeOne(urgent); return; }
@@ -358,7 +358,7 @@ export default function BibliothequePage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="font-display text-xl font-semibold">📖 {book.title}</h2>
-                <p className="text-xs text-muted">{allRules.length ? `${allRules.length} propriété${allRules.length > 1 ? "s" : ""} · ` : ""}{diagrams.length} diagramme{diagrams.length > 1 ? "s" : ""}{forging ? ` · ⚒ la forge travaille (${diagrams.filter((d) => !d.forged).length} en attente)` : ""}</p>
+                <p className="text-xs text-muted">{allRules.length ? `${allRules.length} propriété${allRules.length > 1 ? "s" : ""} · ` : ""}{diagrams.length} diagramme{diagrams.length > 1 ? "s" : ""}{forging ? ` · ⚒ la forge travaille (${diagrams.filter(needsForge).length} en attente)` : ""}</p>
                 {(() => {
                   const st = streakOf(doc);
                   const td = doc?.log?.[dayOf(new Date())];
@@ -630,7 +630,7 @@ export default function BibliothequePage() {
               {openD.rule && <p className="rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-sm"><b className="text-gold">📜 Règle du livre : </b>{openD.rule}</p>}
               {bookNote(openD) && <p className="rounded-xl bg-surface-2/60 px-3 py-2 text-sm leading-relaxed"><b>📖 Le livre : </b>{bookNote(openD)}</p>}
               {openD.note && <p className="text-sm"><b>Ton idée : </b>{openD.note}</p>}
-              {openD.forged === "unsure" && <p className="text-xs text-muted">Trop de pièces pour les tables de finales, et le moteur n&apos;est pas assez sûr de lui : pas de verdict ni de paire pour cette position{openD.line ? " (l'exposé, lui, se rejoue)" : ""}.</p>}
+              {openD.forged === "unsure" && <p className="text-xs text-muted">Plus de 7 pièces : les tables de finales ne tranchent pas, et sur ces positions le livre a souvent raison contre le moteur. Pas de verdict automatique{openD.line ? " : on apprend la voie du livre" : ""}.</p>}
               {!openD.forged && <p className="text-xs text-muted">⚒ La forge travaille sur cette position…</p>}
               {f && (
                 <details className="rounded-lg bg-surface-2/50 px-3 py-2 text-xs">

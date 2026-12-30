@@ -55,6 +55,25 @@ describe("forge d'un diagramme", () => {
     const down: Oracle = async () => ({ category: "win", moves: null, best: null, source: "moteur", cp: 180, fallback: true });
     expect(await forgeDiagram(LUCENA, down)).toBeNull();
   });
+  it("au-delà de 7 pièces, le livre fait foi : un gain du moteur seulement si la suite du livre le confirme", async () => {
+    // position à 9 pièces (fictive pour l'oracle) ; la suite du livre fait 4 demi-coups
+    const START = "8/5k2/8/8/8/8/1PPP4/1K2R3 w - - 0 1";
+    const END = { fen: "8/5k2/8/8/8/8/1PPP4/1K2R3 w - - 0 3", plies: 4 };
+    const engine = (start: number, end: number): Oracle => async (fen) => {
+      const cp = fen === START ? start : end;
+      return { category: cp >= 250 ? "win" : cp <= -250 ? "loss" : "draw", moves: null, best: null, source: "moteur", cp };
+    };
+    const ok = await forgeDiagram(START, engine(600, 700), new Date(), END);
+    expect(ok).toMatchObject({ source: "moteur", category: "win", pair: null, v: 2 });
+    expect(ok && ok !== "unsure" && ok.unique).toBeUndefined();
+    // forteresse : le moteur dit gagné au départ, la fin du livre est nulle
+    expect(await forgeDiagram(START, engine(600, 10), new Date(), END)).toBe("unsure");
+    // une « nulle » du moteur n'est jamais prise (les études gagnent là où il voit 0,00)
+    expect(await forgeDiagram(START, engine(0, 0), new Date(), END)).toBe("unsure");
+    // sans suite du livre assez longue : pas de verdict
+    expect(await forgeDiagram(START, engine(600, 700), new Date(), null)).toBe("unsure");
+    expect(await forgeDiagram(START, engine(600, 700), new Date(), { ...END, plies: 2 })).toBe("unsure");
+  });
 });
 
 const diag = (id: string, extra: Partial<Diagram> = {}): Diagram => ({

@@ -24,6 +24,25 @@ export interface Forged {
   unique?: { uci: string; san: string };
   /** paire minimale trouvée par la forge (null : cherchée, aucune) */
   pair?: { fen: string; tweak: Tweak; category: TbCategory; outcome: Outcome } | null;
+  /** version des règles de la forge (2 : au-delà de 7 pièces, le livre fait foi) */
+  v?: number;
+}
+
+/** Version actuelle de la forge : un verdict du moteur forgé avant elle est refait. */
+export const FORGE_V = 2;
+
+/** À (re)forger : jamais forgé, ou jugé par le moteur avec les anciennes règles. */
+export const needsForge = (d: Pick<Diagram, "forged">) =>
+  !d.forged || (d.forged !== "unsure" && d.forged.source === "moteur" && d.forged.v !== FORGE_V);
+
+/** La fin de la suite principale du livre (position et nombre de demi-coups), pour vérifier le verdict du moteur. */
+export function bookEnd(d: Pick<Diagram, "fen" | "line">): { fen: string; plies: number } | null {
+  const t = lineOf(d);
+  if (!t) return null;
+  const c = new Chess(d.fen);
+  const ns = mainNodes(t);
+  try { for (const n of ns) c.move(n.m); } catch { return null; }
+  return ns.length ? { fen: c.fen(), plies: ns.length } : null;
 }
 
 export interface Diagram {
@@ -137,17 +156,39 @@ export function positionProblem(fen: string): string | null {
  * Tout ce que la forge sait tirer d'une position : verdict, coup unique, paire minimale.
  * null : les tables étaient injoignables et le moteur pas assez sûr — on réessaiera plus tard (rien n'est enregistré).
  */
-export async function forgeDiagram(fen: string, oracle: Oracle, now = new Date()): Promise<Forged | "unsure" | null> {
+export async function forgeDiagram(fen: string, oracle: Oracle, now = new Date(), end: { fen: string; plies: number } | null = null): Promise<Forged | "unsure" | null> {
   const base = await oracle(fen);
   if (!base) return null;
   const fallback = !!base.fallback;
   if (!confident(base)) return fallback ? null : "unsure";
+  if (base.source === "moteur") {
+    if (fallback) return null; // les tables auraient dû répondre : on réessaiera
+    // Au-delà de 7 pièces, le livre fait foi : Dvoretsky est plein de positions où le moteur se trompe (études,
+    // forteresses, pat). On ne garde qu'un gain (ou une perte) que la suite du livre confirme, sans « coup unique »
+    // ni paire (le moteur n'est pas assez sûr pour ça) ; une nulle du moteur n'est jamais prise.
+    if (base.category === "draw" || !end || end.plies < 4) return "unsure";
+    const e = new Chess(end.fen);
+    if (e.isGameOver()) {
+      const mated = e.isCheckmate() ? e.turn() : null;
+      if (!mated) return "unsure";
+      const winnerIsStart = (mated === "w" ? "b" : "w") === fen.split(" ")[1];
+      if ((base.category === "win") !== winnerIsStart) return "unsure";
+    } else {
+      const r = await oracle(end.fen);
+      if (!r || (r.source === "moteur" && !confident(r))) return "unsure";
+      // le verdict à la fin, ramené au camp qui avait le trait au départ
+      const atEnd = end.plies % 2 === 0 ? r.category : r.category === "win" ? "loss" : r.category === "loss" ? "win" : "draw";
+      if (atEnd !== base.category) return "unsure";
+    }
+    return { at: now.toISOString(), source: "moteur", category: base.category, outcome: outcome(fen, base.category), pair: null, v: FORGE_V };
+  }
   const u = uniqueMove(base);
   const p = await findPair(fen, oracle);
   return {
     at: now.toISOString(), source: base.source, category: base.category, outcome: outcome(fen, base.category),
     ...(u ? { unique: { uci: u.uci, san: u.san } } : {}),
     pair: p ? { fen: p.b.fen, tweak: p.tweak, category: p.b.category, outcome: p.b.outcome } : null,
+    v: FORGE_V,
   };
 }
 
