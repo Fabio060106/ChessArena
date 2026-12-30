@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookCourse, chapterOf, chapterQueue, chapterStats, groupChapters, dailyBookSteps, keyQueue, pickGame, ruleKey, ruleState, ruleTitle, searchBook, studyQueue } from "./bookCourse";
+import { bookCourse, chapterOf, chapterQueue, chapterStats, groupChapters, dailyBookSteps, keyQueue, pickGame, ruleKey, ruleState, ruleTitle, searchBook, studyQueue, exerciseSections, type CourseRule, type CourseSection } from "./bookCourse";
 import { reviewCard, type CardProgress } from "./finales";
 import type { Diagram } from "./library";
 
@@ -102,5 +102,15 @@ describe("les chapitres du livre", () => {
     const g = groupChapters(secs);
     expect(g.map((c) => [c.name, c.sections.length])).toEqual([["Ch. 1", 2], ["Ch. 2", 1]]);
     expect(chapterStats(g[0]!.sections, {}, now).rules).toBe(2);
+  });
+});
+
+describe("les exercices de fin de chapitre attendent tout le chapitre", () => {
+  const rule = (key: string) => ({ key }) as unknown as CourseRule;
+  const sec = (name: string, rules: string[]) => ({ name, rules: rules.map(rule), others: [] }) as unknown as CourseSection;
+  const book = [sec("Ch. 9 · Lucena", ["a"]), sec("Ch. 9 · Philidor", ["b"]), sec("Ch. 9 · Exercices, tour sur le côté", []), sec("Ch. 10 · Exercices, cavalier seul", [])];
+  it("une section d'exercices sans idée vient quand toutes les idées de son chapitre sont vues", () => {
+    expect(exerciseSections(book, (r) => r.key === "a").map((s) => s.name)).toEqual(["Ch. 9 · Lucena"]);
+    expect(exerciseSections(book, () => true).map((s) => s.name)).toEqual(["Ch. 9 · Lucena", "Ch. 9 · Philidor", "Ch. 9 · Exercices, tour sur le côté"]);
   });
 });

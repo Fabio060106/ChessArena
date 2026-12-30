@@ -1,5 +1,5 @@
 import { reviewCard, type CardProgress } from "./finales";
-import { pickGame, type CourseRule, type CourseSection, type Step } from "./bookCourse";
+import { exerciseSections, pickGame, type CourseRule, type CourseSection, type Step } from "./bookCourse";
 import { gamesOf, lineOf, type Diagram, type Game } from "./library";
 
 /**
@@ -186,8 +186,7 @@ export function coachNext(sections: readonly CourseSection[], prog: Record<strin
     return { step: { kind: "play", diagram: d, game: "prove" }, why: `Tu connais cette position par cœur. Maintenant ${win ? "gagne-la" : "tiens la nulle"} contre la défense parfaite.` };
   }
   // 4c. les exercices du livre, quand toutes les idées de leur chapitre ont été vues
-  for (const s of sections) {
-    if (!s.rules.every((r) => introduced(r))) continue;
+  for (const s of exerciseSections(sections, (r) => introduced(r))) {
     for (const d of s.others) {
       if (p(d) || doneIds.has(d.id)) continue;
       const step = practice(d, undefined);

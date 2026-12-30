@@ -155,7 +155,7 @@ export function studyQueue(sections: readonly CourseSection[], prog: Record<stri
   // 3. le reste à revoir, puis les nouveaux diagrammes dont la propriété est présentée (ou qui n'en ont pas)
   const all = sections.flatMap((s) => [...s.rules.flatMap((r) => r.diagrams), ...s.others]);
   // un exercice du livre attend que les idées de sa section aient été présentées
-  const ready = new Set(sections.filter((s) => s.rules.every((r) => introduced.has(r.key))).flatMap((s) => s.others.map((d) => d.id)));
+  const ready = new Set(exerciseSections(sections, (r) => introduced.has(r.key)).flatMap((s) => s.others.map((d) => d.id)));
   for (const d of all.filter(due).sort((a, b) => dueAt(a) - dueAt(b))) play(d);
   for (const d of all) {
     if (full()) break;
@@ -212,6 +212,19 @@ export function chapterOf(section: string): { chapter: string; section: string }
   const m = CHAP.exec(section.trim());
   return m ? { chapter: m[1]!.replace(/\s+/g, " "), section: m[2]!.trim() } : { chapter: section, section };
 }
+/**
+ * Les sections dont les exercices peuvent venir : toutes les idées de la section ont été présentées ; une section
+ * sans idée (les exercices de fin de chapitre) attend que tout son chapitre l'ait été.
+ */
+export function exerciseSections(sections: readonly CourseSection[], introduced: (r: CourseRule) => boolean): CourseSection[] {
+  return sections.filter((s) => {
+    if (s.rules.length) return s.rules.every(introduced);
+    const ch = chapterOf(s.name).chapter;
+    const mine = sections.filter((x) => chapterOf(x.name).chapter === ch).flatMap((x) => x.rules);
+    return mine.length > 0 && mine.every(introduced);
+  });
+}
+
 export function groupChapters(sections: readonly CourseSection[]): CourseChapter[] {
   const out: CourseChapter[] = [];
   for (const s of sections) {
