@@ -23,6 +23,8 @@ import { afterSave, saveRepertoire } from "../../lib/repertoireSync";
 
 const EMPTY = "8/8/8/8/8/8/8/8 w - - 0 1";
 const SUGGESTED = "Manuel des finales (Dvoretsky)";
+/** diagrammes forgés au plus par visite (on ménage les tables de finales de Lichess, avec une pause entre deux) */
+const FORGE_PER_VISIT = 400;
 const GAME_LABEL: Record<Game, string> = { spar: "♟ Contre l'ordi", rule: "📜 Quelle règle ?", line: "🧠 Rejouer de mémoire", verdict: "⚡ Verdict", key: "🔑 Coup unique", pair: "⚖ Paire minimale", prove: "♟ Démontre-le" };
 const SHORT: Record<string, string> = { w: "1-0", draw: "½-½", b: "0-1" };
 
@@ -168,7 +170,7 @@ export default function BibliothequePage() {
     // d'abord la position que tu regardes, puis celles de ta séance : elles ne comptent pas dans la limite de la visite
     const urgent = [open ? doc.diagrams?.[open] : undefined, ...(study ?? []).map((s) => (s.kind === "intro" ? undefined : doc.diagrams?.[s.diagram.id]))].find(waiting);
     if (urgent) { void forgeOne(urgent); return; }
-    if (forgedThisVisit.current >= 60) return;
+    if (forgedThisVisit.current >= FORGE_PER_VISIT) return;
     // ensuite le livre ouvert, dans l'ordre du livre
     const all = Object.values(doc.diagrams ?? {}).filter(waiting).sort((a, b) => a.created.localeCompare(b.created));
     const next = all.find((d) => d.book === bookId) ?? all[0];
@@ -358,7 +360,7 @@ export default function BibliothequePage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="font-display text-xl font-semibold">📖 {book.title}</h2>
-                <p className="text-xs text-muted">{allRules.length ? `${allRules.length} propriété${allRules.length > 1 ? "s" : ""} · ` : ""}{diagrams.length} diagramme{diagrams.length > 1 ? "s" : ""}{forging ? ` · ⚒ la forge travaille (${diagrams.filter(needsForge).length} en attente)` : ""}</p>
+                <p className="text-xs text-muted">{allRules.length ? `${allRules.length} propriété${allRules.length > 1 ? "s" : ""} · ` : ""}{diagrams.length} diagramme{diagrams.length > 1 ? "s" : ""}{forging ? ` · ⚒ exercices préparés : ${diagrams.length - diagrams.filter(needsForge).length} / ${diagrams.length}` : ""}</p>
                 {(() => {
                   const st = streakOf(doc);
                   const td = doc?.log?.[dayOf(new Date())];

@@ -4,6 +4,7 @@ import { LandingShowcase } from "../components/LandingShowcase";
 import { Logo } from "../components/Logo";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { useRouter } from "next/navigation";
+import { STAKES_TAB } from "../lib/features";
 
 const FLAGS = ["", "FR", "BE", "CH", "CA", "MA", "DZ", "TN", "SN", "CI", "DE", "ES", "IT", "PT", "GB", "US", "BR", "SG"];
 
@@ -80,21 +81,35 @@ export default function Home() {
       {/* ordinateur : la promesse à gauche, le formulaire à droite */}
       <div className="hidden lg:flex lg:flex-col lg:gap-5">
         <p className="font-display text-5xl font-bold tracking-tight"><Logo /></p>
-        <p className="max-w-[30ch] font-display text-3xl font-bold leading-tight">Les échecs en compétition, tous les soirs.</p>
-        <p className="max-w-[46ch] text-muted">Des parties gratuites comme partout, et des tournois à mise tous les soirs avec une dotation garantie : tes tournois entre amis programmés en 30 secondes. Chaque partie analysée par Stockfish 19.</p>
-        <LandingShowcase />
-        <ul className="grid gap-2 text-sm text-muted">
-          <li>🏆 Suisse ou élimination directe, de 3 à 128 joueurs : entrée, dotation, podium payé</li>
-          <li>♟ Parties rapides gratuites et classées, comme sur tout site d&apos;échecs</li>
-          <li>🏛 La page de ton club : classement du mois, annonces, batailles contre d'autres clubs</li>
-          <li>🔗 « Joue contre moi » : un lien WhatsApp, ton ami joue même sans compte</li>
-          <li>📈 Progresser : tes ouvertures sues par cœur, tes erreurs de partie, tes livres en exercices · <a href="/progresser" className="font-semibold text-neon hover:underline">découvrir</a></li>
-        </ul>
+        {STAKES_TAB ? <>
+          <p className="max-w-[30ch] font-display text-3xl font-bold leading-tight">Les échecs en compétition, tous les soirs.</p>
+          <p className="max-w-[46ch] text-muted">Des parties gratuites comme partout, et des tournois à mise tous les soirs avec une dotation garantie : tes tournois entre amis programmés en 30 secondes. Chaque partie analysée par Stockfish 19.</p>
+          <LandingShowcase />
+          <ul className="grid gap-2 text-sm text-muted">
+            <li>🏆 Suisse ou élimination directe, de 3 à 128 joueurs : entrée, dotation, podium payé</li>
+            <li>♟ Parties rapides gratuites et classées, comme sur tout site d&apos;échecs</li>
+            <li>🏛 La page de ton club : classement du mois, annonces, batailles contre d'autres clubs</li>
+            <li>🔗 « Joue contre moi » : un lien WhatsApp, ton ami joue même sans compte</li>
+            <li>📈 Progresser : tes ouvertures sues par cœur, tes erreurs de partie, tes livres en exercices · <a href="/progresser" className="font-semibold text-neon hover:underline">découvrir</a></li>
+          </ul>
+        </> : <>
+          <p className="max-w-[28ch] font-display text-3xl font-bold leading-tight">Progresse aux échecs, comme avec un coach.</p>
+          <p className="max-w-[48ch] text-muted">Tes livres deviennent des cours, tes fichiers d&apos;ouvertures se révisent tout seuls, tes erreurs de partie deviennent des exercices. Avec Stockfish et les tables de finales dans chaque position, et tout en français.</p>
+          <ul className="grid gap-2 text-sm text-muted">
+            <li>📚 <b className="text-text">Mes livres</b> : les règles du livre en français, ses diagrammes rejoués coup par coup, un coach qui dose chaque séance</li>
+            <li>♞ <b className="text-text">Mes ouvertures</b> : tes fichiers ChessBase ou tes études Lichess, toutes les variantes rejouées de mémoire</li>
+            <li>🎯 <b className="text-text">Mes erreurs</b> : Stockfish relit tes parties, chaque faute devient un exercice</li>
+            <li>🥊 <b className="text-text">Sparring</b> : un adversaire à ton niveau, depuis n&apos;importe quelle position</li>
+            <li>♟ Et des parties gratuites : entre amis par un lien, en club, en tournoi de club</li>
+          </ul>
+          <a href="/progresser" className="w-fit text-sm font-semibold text-neon hover:underline">Découvrir l&apos;entraînement sans compte →</a>
+          <LandingShowcase />
+        </>}
       </div>
       <div className="w-full">
         <div className="mb-4 text-center">
           <h1 className="font-display text-4xl font-bold tracking-tight lg:sr-only"><Logo /></h1>
-          <p className="mt-1 text-sm text-muted">Duels et tournois d'échecs · bêta en jetons, sans valeur</p>
+          <p className="mt-1 text-sm text-muted">{STAKES_TAB ? "Duels et tournois d'échecs · bêta en jetons, sans valeur" : "L'entraînement aux échecs, en français · parties gratuites"}</p>
           {invited && <p className="mt-2 rounded-lg border border-neon/30 bg-neon/10 px-3 py-2 text-sm text-neon">{invited === "club" ? "Tu es invité à rejoindre un club : crée ton compte (30 secondes) pour le rejoindre." : invited === "duel" ? "On te défie aux échecs : crée ton compte (30 secondes) et la partie commence." : "Tu es invité à un tournoi : crée ton compte (30 secondes) pour le rejoindre."}</p>}
         </div>
 
@@ -169,7 +184,7 @@ export default function Home() {
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} required className="mt-0.5 accent-[var(--neon,#22d3ee)]" />
                 <span>
-                  J'accepte les <a href="/conditions" target="_blank" className="text-neon underline">conditions de la bêta</a> : parties en jetons sans valeur,
+                  J'accepte les <a href="/conditions" target="_blank" className="text-neon underline">conditions de la bêta</a>{STAKES_TAB ? " : parties en jetons sans valeur," : " :"}
                   pas d'aide extérieure (moteur, autre personne) pendant les parties.
                 </span>
               </label>
@@ -196,7 +211,17 @@ export default function Home() {
 
         {/* présentation publique (lue aussi par les moteurs de recherche) */}
         <section className="mt-6 text-sm text-muted lg:sr-only" aria-label="Présentation">
-          <h2 className="mb-2 text-center font-semibold text-text">Les échecs en ligne, entre amis ou en tournoi</h2>
+          <h2 className="mb-2 text-center font-semibold text-text">{STAKES_TAB ? "Les échecs en ligne, entre amis ou en tournoi" : "Progresser aux échecs, comme avec un coach"}</h2>
+          {!STAKES_TAB ? (
+          <ul className="grid gap-1.5">
+            <li>📚 Mes livres : un livre d&apos;échecs devient un cours, avec ses règles en français, ses diagrammes rejoués et un coach qui dose les séances.</li>
+            <li>♞ Mes ouvertures : tes fichiers ChessBase et tes études Lichess, toutes les variantes rejouées de mémoire, en révisions espacées.</li>
+            <li>🎯 Mes erreurs : Stockfish relit tes parties ; chaque faute devient un exercice.</li>
+            <li>🥊 Sparring : un adversaire à ton niveau, depuis n&apos;importe quelle position.</li>
+            <li>♟ Parties gratuites en bullet, blitz et rapide, défis entre amis, clubs et tournois de club.</li>
+            <li>👥 Ton historique et tes fichiers restent privés.</li>
+          </ul>
+          ) : (
           <ul className="grid gap-1.5">
             <li>♟ Parties rapides en bullet, blitz et rapide, avec classement Elo.</li>
             <li>🏆 Tournois suisse ou à élimination directe, de 3 à 128 joueurs, avec entrée et dotation : programmés à l'heure que tu veux, chaque semaine si tu veux, partagés par un lien.</li>
@@ -206,6 +231,7 @@ export default function Home() {
             <li>📈 Progresser : tes fichiers ChessBase et Lichess à mémoriser, la tactique tirée de tes propres parties, les diagrammes de tes livres en exercices · <a href="/progresser" className="font-semibold text-neon hover:underline">découvrir</a>.</li>
             <li>👥 Amis, chat, revanche, profils ; ton historique reste privé.</li>
           </ul>
+          )}
         </section>
         <div className="mt-4 lg:hidden"><LandingShowcase /></div>
       </div>
