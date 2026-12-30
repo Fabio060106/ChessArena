@@ -8,8 +8,8 @@ import { useEffect, useState } from "react";
 export interface Plan { id: string; label: string; days: number; cents: number; founder?: boolean }
 
 export const PLANS: readonly Plan[] = [
-  { id: "mois", label: "1 mois", days: 31, cents: 999 },
-  { id: "an", label: "1 an", days: 365, cents: 7999 },
+  { id: "mois", label: "1 mois", days: 31, cents: 700 },
+  { id: "an", label: "1 an", days: 365, cents: 6000 },
   { id: "fondateur-mois", label: "Fondateur · 1 mois", days: 31, cents: 499, founder: true },
   { id: "fondateur-an", label: "Fondateur · 1 an", days: 365, cents: 4900, founder: true },
 ];

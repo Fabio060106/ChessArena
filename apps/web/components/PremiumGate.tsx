@@ -1,7 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { PageHeader } from "./PageHeader";
-import { PREMIUM_FEATURES, PLANS, euros, startTrial, usePremium } from "../lib/premium";
+import { PREMIUM_FEATURES, PLANS, euros, perMonth, startTrial, usePremium } from "../lib/premium";
 
 /**
  * Verrou des outils d'entraînement. Tant que l'organisateur n'a pas activé « faire payer l'entraînement »,
@@ -50,7 +50,7 @@ export function PremiumPitch({ title, trialAvailable, trialDays }: { title: stri
           </button>
         )}
         <a href="/premium" className="rounded-xl border border-gold/50 px-5 py-2.5 font-semibold text-gold hover:bg-gold/10">
-          S&apos;abonner : {euros(month.cents)}/mois ou {euros(year.cents)}/an
+          S&apos;abonner : {euros(month.cents)}/mois, ou {perMonth(year)}/mois à l&apos;année
         </a>
       </div>
       {err && <p role="alert" className="text-sm text-danger">{err}</p>}

@@ -42,8 +42,8 @@ export default function PremiumPage() {
           <li className="panel relative flex flex-col gap-2 border-gold/60 p-4 ring-1 ring-gold/40">
             <span className="absolute -top-2.5 right-3 rounded-full bg-gold px-2 py-0.5 text-[11px] font-bold text-ink">−{saving} %</span>
             <h2 className="font-semibold text-gold">Annuel</h2>
-            <p><b className="font-display text-3xl">{euros(year.cents)}</b> <span className="text-sm text-muted">/ an</span></p>
-            <p className="text-xs text-muted">Soit {perMonth(year)} par mois : le meilleur choix pour une saison de tournois.</p>
+            <p><b className="font-display text-3xl">{perMonth(year)}</b> <span className="text-sm text-muted">/ mois</span></p>
+            <p className="text-xs text-muted">Payé en une fois : {euros(year.cents)} pour l&apos;année. Le meilleur choix pour une saison de tournois.</p>
           </li>
           <li className="panel flex flex-col gap-2 p-4">
             <h2 className="font-semibold">Membre fondateur</h2>
