@@ -72,6 +72,11 @@ export function pieceName(code: string): string {
 /** Une question sur la position cachée : où est une pièce (une seule de son espèce), ou qu'y a-t-il sur une case. */
 export type BlindQuestion = { kind: "where"; code: string; answer: string } | { kind: "what"; square: string; answer: string | null; options: Array<string | null> };
 
+/** Case foncée ? a1 est foncée, h1 claire (le repère de base : « la case blanche à droite »). */
+export function isDarkSquare(sq: string): boolean {
+  return ("abcdefgh".indexOf(sq[0]!) + Number(sq[1])) % 2 === 1;
+}
+
 export function blindQuestions(pieces: PieceMap, rand: () => number, n = 5): BlindQuestion[] {
   const entries = Object.entries(pieces);
   const count = (code: string) => entries.filter(([, c]) => c === code).length;

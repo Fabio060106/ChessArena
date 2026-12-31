@@ -9,7 +9,7 @@ import { asDoc } from "../../../lib/repertoire";
 import { markTrainingDay } from "../../../lib/repertoireSync";
 import { sound } from "../../../lib/sound";
 import type { PieceCode } from "../../../lib/moves";
-import { blindQuestions, CLASSICS, FILES, isKnightMove, knightTask, pieceName, piecesOf, randomSquare, type BlindQuestion, type PieceMap } from "../../../lib/vision";
+import { blindQuestions, CLASSICS, FILES, isDarkSquare, isKnightMove, knightTask, pieceName, piecesOf, randomSquare, type BlindQuestion, type PieceMap } from "../../../lib/vision";
 
 type Mode = "coords" | "blind" | "knight";
 const BEST_KEY = "arena.vision.best";
@@ -90,8 +90,7 @@ function VBoard({ orientation, pieces, onSquare, marks = {}, label }: { orientat
       <PieceDefs />
       <div className="grid size-full grid-cols-8 grid-rows-8">
         {order.map((sq) => {
-          const f = FILES.indexOf(sq[0]!), r = Number(sq[1]);
-          const dark = (f + r) % 2 === 0;
+          const dark = isDarkSquare(sq);
           const p = pieces?.[sq];
           return (
             <button key={sq} type="button" onClick={() => onSquare?.(sq)} aria-label={sq} disabled={!onSquare}

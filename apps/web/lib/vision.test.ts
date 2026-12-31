@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blindQuestions, CLASSICS, isKnightMove, knightDistance, knightTask, pieceName, piecesOf, seeded } from "./vision";
+import { blindQuestions, CLASSICS, isKnightMove, knightDistance, knightTask, pieceName, piecesOf, isDarkSquare, seeded } from "./vision";
 import { Chess } from "chess.js";
 
 describe("vision", () => {
@@ -25,5 +25,12 @@ describe("vision", () => {
   });
   it("les positions classiques sont légales", () => {
     for (const c of CLASSICS) expect(() => new Chess(c.fen)).not.toThrow();
+  });
+});
+
+describe("couleur des cases", () => {
+  it("a1 foncée, h1 claire, a8 claire, h8 foncée, d4 foncée, e4 claire", () => {
+    expect(["a1", "h8", "d4", "e5", "c1", "f8"].every(isDarkSquare)).toBe(true);
+    expect(["h1", "a8", "e4", "d5", "f1", "c8"].some(isDarkSquare)).toBe(false);
   });
 });
