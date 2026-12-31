@@ -40,5 +40,5 @@ export class PgPremiumGate implements PremiumGate {
 export class InMemoryPremiumGate implements PremiumGate {
   constructor(private v = false) {}
   async enforced() { return this.v; }
-  async set(enforced: boolean) { this.v = enforced; }
+  async set(enforced: boolean, _by?: string) { this.v = enforced; }
 }

@@ -1,8 +1,9 @@
 import type { RepertoireGame } from "@chessarena/shared";
+import { chesscomGames } from "./chesscomImport.js";
 
 /** Une partie importée d'un autre site, vue par le joueur qui l'a importée. */
 export interface ImportedGame {
-  source: "lichess" | "pgn";
+  source: "lichess" | "pgn" | "chesscom";
   extId: string;
   account: string;
   playedAt: string;
@@ -100,9 +101,13 @@ export function importedToRepertoire(g: ImportedGame): RepertoireGame {
   };
 }
 
+export type ImportSite = "lichess" | "chesscom";
+
 export interface ImportStatus {
   state: "idle" | "running" | "done" | "error";
   account: string | null;
+  /** site du dernier import */
+  site?: ImportSite;
   /** parties trouvées / nouvelles lors du dernier import */
   found: number;
   added: number;
@@ -118,8 +123,11 @@ export class ImportService {
   private readonly jobs = new Map<string, ImportStatus>();
   constructor(private readonly o: {
     fetchText: (url: string) => Promise<string | null>;
+    /** pages de l'API Chess.com (JSON) */
+    fetchChesscom?: (url: string) => Promise<string | null>;
     save: (userId: string, games: ImportedGame[]) => Promise<number>;
     lichess?: string;
+    chesscom?: string;
     now?: () => number;
   }) {}
   private now() { return this.o.now?.() ?? Date.now(); }
@@ -129,18 +137,27 @@ export class ImportService {
   }
 
   /** Lance l'import ; renvoie l'état (ou une erreur si un import tourne déjà ou vient de se terminer). */
-  start(userId: string, username: string, max: number, speeds: readonly ImportSpeed[]): ImportStatus | "BUSY" | "TOO_SOON" {
+  start(userId: string, username: string, max: number, speeds: readonly ImportSpeed[], site: ImportSite = "lichess"): ImportStatus | "BUSY" | "TOO_SOON" {
     const cur = this.jobs.get(userId);
     if (cur?.state === "running") return "BUSY";
     if (cur && this.now() - cur.at < 60_000) return "TOO_SOON";
-    const st: ImportStatus = { state: "running", account: username, found: 0, added: 0, error: null, at: this.now() };
+    const st: ImportStatus = { state: "running", account: username, site, found: 0, added: 0, error: null, at: this.now() };
     this.jobs.set(userId, st);
     if (this.jobs.size > 5000) this.jobs.delete(this.jobs.keys().next().value!);
     void (async () => {
       try {
-        const text = await this.o.fetchText(lichessGamesUrl(this.o.lichess ?? "https://lichess.org", username, max, speeds));
-        if (text === null) throw new Error("NOT_FOUND");
-        const games = parseLichessExport(text, username);
+        let games: ImportedGame[];
+        if (site === "chesscom") {
+          const fetchCc = this.o.fetchChesscom;
+          if (!fetchCc) throw new Error("FAILED");
+          const g = await chesscomGames(fetchCc, this.o.chesscom ?? "https://api.chess.com", username, Math.min(Math.max(1, Math.floor(max)), IMPORT_MAX_GAMES), speeds);
+          if (g === null) throw new Error("NOT_FOUND");
+          games = g;
+        } else {
+          const text = await this.o.fetchText(lichessGamesUrl(this.o.lichess ?? "https://lichess.org", username, max, speeds));
+          if (text === null) throw new Error("NOT_FOUND");
+          games = parseLichessExport(text, username);
+        }
         st.found = games.length;
         st.added = games.length ? await this.o.save(userId, games) : 0;
         st.state = "done";

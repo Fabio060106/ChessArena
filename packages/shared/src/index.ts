@@ -445,7 +445,7 @@ export interface RepertoireGame {
   timeControl: TimeControlId;
   pgn: string;
   /** partie importée d'un autre site (absent : jouée sur le site) */
-  source?: "lichess" | "pgn";
+  source?: "lichess" | "pgn" | "chesscom";
 }
 
 /** GET /account/imports : parties importées (Lichess) et état du dernier import. */
@@ -453,9 +453,11 @@ export interface ImportsResponse {
   count: number;
   /** comptes Lichess importés */
   accounts: string[];
-  /** parties par origine (Lichess, fichiers PGN) */
-  sources?: { lichess: number; pgn: number };
-  status: { state: "idle" | "running" | "done" | "error"; account: string | null; found: number; added: number; error: string | null };
+  /** comptes Chess.com importés */
+  chesscomAccounts?: string[];
+  /** parties par origine (Lichess, fichiers PGN, Chess.com) */
+  sources?: { lichess: number; pgn: number; chesscom?: number };
+  status: { state: "idle" | "running" | "done" | "error"; account: string | null; site?: "lichess" | "chesscom"; found: number; added: number; error: string | null };
   /** ouvertures les plus jouées dans les parties importées */
   openings: Array<{ name: string; color: Color; games: number; score: number }>;
 }

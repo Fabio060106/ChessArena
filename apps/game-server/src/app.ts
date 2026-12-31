@@ -58,6 +58,7 @@ import { KycService, type KycProvider } from "./auth/kyc.js";
 import { DepositService } from "./settlement/deposits.js";
 import { RegulatoryExporter } from "./audit/regulatoryExport.js";
 import { fetchLichessExport, ImportService } from "./imports/lichessImport.js";
+import { fetchChesscom } from "./imports/chesscomImport.js";
 import { InMemoryBetStore, PgBetStore, type Bet, type BetStore } from "./odds/BetStore.js";
 import { BetError, PredictionService } from "./odds/PredictionService.js";
 import { defaultEngineCommand, WdlEngine, type Evaluate } from "./odds/wdlEngine.js";
@@ -389,6 +390,7 @@ export function createGameServer(cfg: GameServerConfig, deps: GameServerDeps = {
   const reviews = pool ? new PgReviewStore(pool) : new InMemoryReviewStore();
   const imports = new ImportService({
     fetchText: deps.importFetch ?? fetchLichessExport,
+    fetchChesscom: deps.importFetch ?? fetchChesscom,
     save: (u, g) => repo.saveImportedGames(u, g),
     lichess: deps.relayLichess ?? (process.env.LICHESS_URL || undefined),
   });

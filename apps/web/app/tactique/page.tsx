@@ -16,6 +16,7 @@ import { frSan, moveNumber } from "../../lib/course";
 import { getJson } from "../../lib/fetchRetry";
 import { diagnose, fmtPoints, trend, type Area, type Leak } from "../../lib/diagnosis";
 import { ImportPgn } from "../../components/ImportPgn";
+import { useAutoImport } from "../../lib/autoImport";
 import { ImportLichess } from "../../components/ImportLichess";
 import { afterSave, saveRepertoire } from "../../lib/repertoireSync";
 
@@ -357,6 +358,8 @@ function Diagnosis({ doc, games, onTrain, onImported }: { doc: RepertoireDoc; ga
   const maxArea = Math.max(0.01, ...Object.values(dx.byArea));
   const enough = dx.games >= 5;
   const pgnCount = games.filter((g) => g.source === "pgn").length;
+  // tes nouvelles parties Chess.com / Lichess arrivent d'elles-mêmes
+  const syncing = useAutoImport(() => onImported());
   return (
     <section className="panel flex flex-col gap-3 p-4 sm:p-5" aria-label="Où partent tes points">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -364,8 +367,9 @@ function Diagnosis({ doc, games, onTrain, onImported }: { doc: RepertoireDoc; ga
           <h2 className="font-display text-lg font-semibold">Où partent tes points</h2>
           <p className="text-xs text-muted">{enough ? `Sur tes ${dx.games} dernières parties relues par Stockfish : une faute coûte la baisse de tes chances qu'elle provoque.` : `Il faut au moins 5 parties relues pour un diagnostic fiable (${scannedGames.length} pour l'instant).`}</p>
         </div>
-        <button type="button" onClick={() => setImp((x) => !x)} aria-expanded={imp} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold hover:border-neon/50">{imp ? "Fermer" : "＋ Ajouter mes parties (tournois, Lichess)"}</button>
+        <button type="button" onClick={() => setImp((x) => !x)} aria-expanded={imp} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold hover:border-neon/50">{imp ? "Fermer" : "＋ Ajouter mes parties (Chess.com, Lichess, tournois)"}</button>
       </div>
+      {syncing && <p role="status" className="text-xs text-muted">🔄 Tes nouvelles parties {syncing} arrivent : Stockfish les relira ensuite.</p>}
       {imp && (
         <div className="grid gap-3 md:grid-cols-2">
           <ImportPgn count={pgnCount} onImported={onImported} />

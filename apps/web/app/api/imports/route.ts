@@ -18,5 +18,5 @@ export async function POST(req: NextRequest) {
 /** Supprime les parties importées (toutes, ou celles d'une origine : ?source=lichess|pgn). */
 export async function DELETE(req: NextRequest) {
   const source = req.nextUrl.searchParams.get("source");
-  return proxyToGameServer(req, `/account/imports${source === "lichess" || source === "pgn" ? `?source=${source}` : ""}`, { method: "DELETE" });
+  return proxyToGameServer(req, `/account/imports${source === "lichess" || source === "pgn" || source === "chesscom" ? `?source=${source}` : ""}`, { method: "DELETE" });
 }

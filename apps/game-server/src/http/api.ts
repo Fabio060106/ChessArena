@@ -4,6 +4,7 @@ import type pg from "pg";
 import type { RelayService } from "../relay/RelayService.js";
 import { parsePgnImport, PGN_IMPORT_MAX_BYTES } from "../imports/pgnImport.js";
 import { IMPORT_SPEEDS, importedToRepertoire, validLichessName, type ImportService, type ImportSpeed } from "../imports/lichessImport.js";
+import { validChesscomName } from "../imports/chesscomImport.js";
 import { REVIEW_MAX_BYTES, reviewStoreKey, validReview, type ReviewStore } from "../relay/ReviewStore.js";
 import { BASES_MAX_BYTES, REPERTOIRE_MAX_BYTES, SETTINGS_MAX_BYTES, type GameRepository } from "../persistence/GameRepository.js";
 import { TIME_CONTROLS, streakFromDays, todayIn, type ArenaJwtClaims, type DecisionRequest, type RgLimitKind, type TimeControlId } from "@chessarena/shared";
@@ -954,10 +955,11 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
       }
       const openings = [...by.values()].sort((a, b) => b.games - a.games).slice(0, 40)
         .map((e) => ({ name: e.name, color: e.color, games: e.games, score: Math.round((100 * e.pts) / e.games) }));
+      const accountsOf = (src: string) => [...new Set(imported.filter((g) => g.source === src).map((g) => g.account))];
       send(200, {
-        count: imported.length, accounts: [...new Set(imported.filter((g) => g.source === "lichess").map((g) => g.account))],
-        sources: { lichess: imported.filter((g) => g.source === "lichess").length, pgn: imported.filter((g) => g.source === "pgn").length },
-        status: { state: st.state, account: st.account, found: st.found, added: st.added, error: st.error }, openings,
+        count: imported.length, accounts: accountsOf("lichess"), chesscomAccounts: accountsOf("chesscom"),
+        sources: { lichess: imported.filter((g) => g.source === "lichess").length, pgn: imported.filter((g) => g.source === "pgn").length, chesscom: imported.filter((g) => g.source === "chesscom").length },
+        status: { state: st.state, account: st.account, site: st.site ?? "lichess", found: st.found, added: st.added, error: st.error }, openings,
       });
       return true;
     }
@@ -966,14 +968,15 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
       need(d.repo);
       const b = await body(req, 2048);
       const username = typeof b.username === "string" ? b.username.trim() : "";
-      if (!validLichessName(username)) throw new HttpError(400, "BAD_USERNAME");
+      const site = b.site === "chesscom" ? "chesscom" : "lichess";
+      if (!(site === "chesscom" ? validChesscomName(username) : validLichessName(username))) throw new HttpError(400, "BAD_USERNAME");
       const max = typeof b.max === "number" && Number.isFinite(b.max) ? b.max : 300;
       const speeds = (Array.isArray(b.speeds) ? b.speeds : ["blitz", "rapid"]).filter((x): x is ImportSpeed => (IMPORT_SPEEDS as readonly unknown[]).includes(x));
       if (!speeds.length) throw new HttpError(400, "BAD_SPEEDS");
-      const r = d.imports.start(claims.sub, username, max, speeds);
+      const r = d.imports.start(claims.sub, username, max, speeds, site);
       if (r === "BUSY") throw new HttpError(409, "IMPORT_RUNNING");
       if (r === "TOO_SOON") throw new HttpError(429, "IMPORT_TOO_SOON");
-      send(202, { ok: true, status: { state: r.state, account: r.account, found: r.found, added: r.added, error: r.error } });
+      send(202, { ok: true, status: { state: r.state, account: r.account, site, found: r.found, added: r.added, error: r.error } });
       return true;
     }
     if (url.pathname === "/account/imports/pgn" && req.method === "POST") {
@@ -989,7 +992,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, d: Ap
     }
     if (url.pathname === "/account/imports" && req.method === "DELETE") {
       const source = url.searchParams.get("source");
-      send(200, { deleted: await need(d.repo).deleteImportedGames(claims.sub, source === "lichess" || source === "pgn" ? source : undefined) });
+      send(200, { deleted: await need(d.repo).deleteImportedGames(claims.sub, source === "lichess" || source === "pgn" || source === "chesscom" ? source : undefined) });
       return true;
     }
     // ─── Bases d'ouvertures du joueur (créées dans l'outil) ───────────────────────
